@@ -57,6 +57,8 @@ Keine.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- 2026-12-02: Firmware mit FSM und LED-Engine auf dem Board, Boot-Log `READY hold=1000 ms`. **Manueller Gerätetest (Kurzklick, kurzes Halten, 1 s Halten, Prellen) offen**, weil der Nutzer abwesend ist. Erwartete Logzeilen: `EV arm`, `EV record start`, `EV record stop dur=…`, `EV short click`, `EV discard`, `EV cancel`.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -69,12 +71,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** `button_fsm` (IDLE/ARMED/RECORDING/FINALIZE, Callback-Ereignisse ARM, SHORT_CLICK, CANCEL, RECORD_START, RECORD_STOP, DISCARD) und `led_pattern` (Hintergrund-Schleife + Einmal-Muster) im Kern, 22 Host-Tests. `main.c` tickt alle 5 ms und simuliert den Recorder per Log. Zusätzliche Ereignisse CANCEL und Muster DISCARDED/STATUS_OK, weil sonst „zu lang für Klick, zu kurz für Aufnahme“ und „verworfen“ keine Rückmeldung hätten. Manueller Gerätetest steht aus (Nutzer abwesend).
+- **Learnings & Stolpersteine:** Eine noch nicht entprellte Loslass-Flanke kurz vor der Haltezeit darf die Aufnahme weder starten noch durch einen Glitch verhindern → `release_pending` in `button_fsm_tick`. Zeitvergleiche immer als `now - t` in `uint32_t` (Überlauf nach 49 Tagen getestet).
+- **Wichtige Entscheidungen und ihre Gründe:** Mindestlänge gilt für die Druckdauer inkl. Pre-Roll (Audio ab Druckzeitpunkt). Nach Ende eines Einmal-Musters startet die Hintergrundschleife neu (deterministisch testbar).
+- **Auswirkungen auf Folge-Tasks:** Task_07 hängt den echten Recorder an `on_button` in `main.c` (ARM = Pre-Roll-Start, RECORD_START, RECORD_STOP/DISCARD). Task_09: Der 5-ms-Polling-Loop muss im Sleep durch GPIO-Wake + Tick bei Bedarf ersetzt werden; die FSM braucht dazu nur Zeitstempel. Task_16 (App) stellt `button_fsm_set_hold_ms` über CONFIG ein.
+- **Hinweise zu Tests und Befehlen:** `ctest --test-dir tests/firmware/build -R button_fsm|led_pattern`.

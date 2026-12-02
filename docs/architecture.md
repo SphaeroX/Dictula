@@ -62,6 +62,42 @@ Bekannte Eigenheiten (akzeptiert):
 | Handy | **Android** (Flutter). Hintergrund-Sync per Foreground Service. |
 | Claude-Pipeline | App lädt Audio (+ Transkript) in Cloud-Speicher (Google Drive oder R2, offen). Claude-Routine im Abo holt neue Dateien geplant/ereignisbasiert ab. **Claude kann Audio nicht selbst transkribieren** → Transkription auf dem Handy (whisper.cpp / sherpa-onnx) oder in der Pipeline nötig. |
 
+## Bedienung und LED-Muster
+
+Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04); die Konstanten im Header sind maßgeblich.
+
+| Zeitkonstante | Wert | Bedeutung |
+|---|---|---|
+| Entprellen | 25 ms | Rohpegel muss so lange stabil sein; Ereigniszeit = Zeit der Rohflanke |
+| Kurzklick | Druckdauer < 300 ms | → Status-Muster (ab Task_11 auch BLE-Advertising) |
+| Haltezeit | 1000 ms (500–2000, in der App einstellbar) | → Aufnahme startet; Audio ab Druckzeitpunkt (Pre-Roll) |
+| Mindestlänge | Druckdauer < 1000 ms → verwerfen | relevant nur bei Haltezeit < 1 s |
+| Nachlauf | 250 ms nach dem Loslassen | Ende des letzten Wortes wird noch aufgenommen |
+
+| Zustand | Übergang | Ereignis |
+|---|---|---|
+| IDLE | Druck entprellt | `ARM` → ARMED |
+| ARMED | gehalten ≥ Haltezeit | `RECORD_START` → RECORDING |
+| ARMED | losgelassen, < 300 ms | `SHORT_CLICK` → IDLE |
+| ARMED | losgelassen, sonst | `CANCEL` → IDLE |
+| RECORDING | losgelassen | → FINALIZE |
+| FINALIZE | 250 ms vorbei | `RECORD_STOP` bzw. `DISCARD` → IDLE; ein Druck während FINALIZE zählt erst nach erneutem Loslassen |
+
+| Muster | Art | LED-Folge |
+|---|---|---|
+| Armed | Schleife | grün 20 ms / aus 180 ms |
+| Aufnahme | Schleife | rot 40 ms / aus 960 ms |
+| Gespeichert | einmal | grün 300 ms |
+| Verworfen | einmal | rot 80 – 120 – 80 ms |
+| Status OK (Kurzklick) | einmal | grün 80 – 120 – 80 ms |
+| Speicher voll | einmal | rot 3 × 100 ms |
+| Akku schwach | einmal | rot 2 × 50 ms |
+| Advertising | Schleife | grün 20 ms / aus 1980 ms |
+| Sync | Schleife | grün 40 ms / aus 460 ms |
+| Fehler | einmal | rot+grün 3 × 500 ms |
+
+Schleifenmuster bleiben unter 10 % Einschaltdauer (Test `test_every_pattern_has_low_duty_cycle`), weil Dauerlicht ~4 mA kostet.
+
 ## Kennzahlen (200 mAh, 85 % nutzbar)
 
 | Zustand | Strom | Laufzeit |
