@@ -6,7 +6,7 @@
 
 | Teil | Ordner | Sprache / Runtime | Framework / Werkzeuge |
 |---|---|---|---|
-| Firmware | `firmware/` | C (C11) | ESP-IDF (stabile Linie, Version wird in Task_03 festgelegt und hier eingetragen), NimBLE, `esp_pm` |
+| Firmware | `firmware/` | C (C11) | ESP-IDF **v6.1.1** (gepinnt), NimBLE, `esp_pm` |
 | Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
 | CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot; BLE später über `bleak` |
 | App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android; BLE z. B. `flutter_blue_plus` (Task_12 entscheidet) |
@@ -15,13 +15,14 @@
 ## Umgebung
 
 - **Python:** ausschließlich über die projektlokale `.venv`, verwaltet mit `uv` (`uv sync`, `uv run …`). Nie global installieren.
-- **ESP-IDF:** noch nicht installiert; Installation (Espressif Installation Manager / offizieller Windows-Installer) ist der erste Schritt von Task_03. Version danach hier eintragen.
+- **ESP-IDF:** v6.1.1, geklont nach `%USERPROFILE%\esp\esp-idf-v6.1.1` (`git clone -b v6.1.1 --depth 1 --recursive --shallow-submodules`), Tools per `install.ps1 esp32c3` nach `%USERPROFILE%\.espressif`. **Python 3.12 nötig** (ESP-IDF unterstützt die systemweite 3.15 nicht); verwendet wird der von uv verwaltete Interpreter `%APPDATA%\uv\python\cpython-3.12-windows-x86_64-none`. Aufruf immer über den Wrapper `tools/scripts/idf.ps1` (setzt Python, sourct `export.ps1`, ruft `idf.py` mit dem IDF-venv auf); Pfade über `DICTULA_IDF_PATH` / `DICTULA_IDF_PYTHON_DIR` überschreibbar.
+- **Serielle Konsole ohne Terminal:** `tools/scripts/serial_capture.py <COM> [sek] [--reset]` (läuft mit dem IDF-venv-Python, das pyserial mitbringt). Das Board meldet sich als USB-Serial-JTAG (VID 303A, PID 1001), am Entwicklungs-PC als COM5.
 - **Flutter/Dart:** systemweit installiert (`flutter --version`).
-- **Host-C:** MinGW-w64 gcc + CMake + Ninja (vorhanden); `clang-format` wird mit ESP-IDF bzw. LLVM nachinstalliert.
+- **Host-C:** MinGW-w64 gcc + CMake + Ninja (vorhanden). `clang-format` 23 kommt als Python-Dev-Abhängigkeit (`uv run clang-format`), weil ESP-IDF es nicht mitliefert und so die Version gepinnt ist.
 
-## Erster Implementierungsschritt (nicht ausgeführt)
+## Erster Implementierungsschritt
 
-- Firmware (Task_03): Projekt mit `idf.py create-project` bzw. von Hand unter `firmware/` anlegen, `idf.py set-target esp32c3`.
+- Firmware (Task_03, erledigt): Projekt von Hand unter `firmware/` angelegt, Ziel `esp32c3` in `sdkconfig.defaults`; Partitionstabelle `firmware/partitions.csv` (nvs, otadata, phy_init, ota_0/ota_1 je 1,875 MB).
 - App (Task_12): `flutter create --platforms=android --org <org> app`.
 
 Taschen-Diktiergerät: Button 1 s halten → Aufnahme, solange gehalten. Aufnahmen werden komprimiert im externen Flash gespeichert, per BLE mit der Android-App synchronisiert, von dort in die Cloud geladen und von einer Claude-Routine (Abo) weiterverarbeitet.

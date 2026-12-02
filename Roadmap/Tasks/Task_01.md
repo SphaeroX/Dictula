@@ -66,6 +66,9 @@ Keine.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- 2026-12-02: Erster Entwurf als Artefakt vom Typ „Design System“ veröffentlicht: https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6 (Version 2). Inhalt: 29 Farb-Tokens hell/dunkel (M3-`ColorScheme`-Namen + 8 Status-Tokens + `record`), Roboto-M3-Typoskala + `time-display`, Abstände 4–32 px, Radien 8/12/28/full, zwei Schatten, State-Opacities, 10 Komponenten (Button, StatusChip, RecordingTile, SyncProgress, PlayerBar, TextField, Switch/Segmented, Dialog, Snackbar, AppBar + Geräte-Pille) mit Zuständen, jeweils hell und dunkel nebeneinander. Kontraste per Skript geprüft (alle Textpaare ≥ 5,3:1, outline ≥ 4,1:1).
+- **Abnahme offen.** Der Nutzer war beim Erstellen nicht da und hat angeordnet, die Tasks selbständig weiterzuarbeiten. Deshalb wurde die Datei zurück in `Task_01.md` umbenannt (wartet auf Abnahme) und mit den Firmware-Tasks (ab Task_03, ohne UI-Bezug) fortgefahren. Task_02 baut auf diesem Entwurf auf und wird nach der Abnahme bearbeitet.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitte "Design-Abnahme" und "Abschluss- und Archivierungs-Workflow".

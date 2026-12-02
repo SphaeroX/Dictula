@@ -23,13 +23,13 @@ Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten st
 
 ## Aktueller Status
 
-Stand: 2026-12-02 – Roadmap angelegt, noch kein Task begonnen.
+Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erledigt. Auf Anweisung des Nutzers („alle Tasks nacheinander abarbeiten, ich bin eine Weile weg“) laufen die Firmware-Tasks weiter, während die Design-Tasks 01/02 auf die Abnahme warten.
 
 | Task | Titel | Status |
 |---|---|---|
-| 01 | Design-System festlegen (Abnahme) | offen |
+| 01 | Design-System festlegen (Abnahme) | Entwurf vorgelegt, Abnahme offen |
 | 02 | Kern-Screens entwerfen (Abnahme) | offen |
-| 03 | Firmware-Durchstich: Bring-up | offen |
+| 03 | Firmware-Durchstich: Bring-up | erledigt |
 | 04 | Button-State-Machine und LED-Muster | offen |
 | 05 | I2S-Capture, DSP und CLI `dump-pcm` | offen |
 | 06 | Flash-Log-Ring (Research) | offen |
@@ -53,7 +53,7 @@ Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (
 
 Verbindlich für alle Oberflächen-Tasks (Regeln: [AGENTS.md](AGENTS.md), Abschnitt "Design-Abnahme"). Die abgenommenen Werte stehen in `docs/design.md`.
 
-- **Design-System:** noch nicht abgenommen – entsteht in Task_01.
+- **Design-System:** Entwurf (nicht abgenommen): https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6
 - **Kern-Screens (Aufnahmeliste + Sync, Aufnahme-Detail, Pairing/Einrichtung):** noch nicht abgenommen – entstehen in Task_02.
 - **Screen „Gerät & Energie“:** noch nicht abgenommen – entsteht in Task_15.
 
@@ -68,10 +68,14 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Planung]** Ein transportagnostisches Binärprotokoll für USB-CDC und BLE; Testvektoren werden von C, Python und Dart gemeinsam genutzt.
 - **[Planung]** Uhrzeit: kein RTC-Quarz; App/CLI senden bei jedem Connect UTC (`SET_TIME`), Aufnahmen tragen `(boot_id, rtc_ms)` und werden nachträglich korrigiert.
 
+- **[Task_03]** ESP-IDF v6.1.1 mit Python 3.12; Firmware immer über `tools/scripts/idf.ps1` bauen/flashen, Logs mit `tools/scripts/serial_capture.py` lesen (Board = COM5). Details: `docs/architecture.md`, `docs/testing.md`.
+- **[Task_03]** Peripherie-Bring-up nachgewiesen (IMU, NOR-Flash): `docs/hardware/bring-up.md`.
+
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 steht noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

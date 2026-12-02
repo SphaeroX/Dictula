@@ -28,11 +28,25 @@ uv run pytest                                   # alle Tool-Tests
 uv run pytest tests/tools/test_<modul>.py       # eine Datei
 uv run pytest tests/tools/test_<modul>.py::test_<name>   # ein Test
 
-# Firmware-Kern (Host) – CMakeLists.txt in tests/firmware/ entsteht in Task_03
+# Firmware-Kern (Host) – Unity 2.6.0 liegt vendored in tests/firmware/third_party/unity
 cmake -S tests/firmware -B tests/firmware/build -G Ninja
 cmake --build tests/firmware/build
 ctest --test-dir tests/firmware/build --output-on-failure            # alle
 ctest --test-dir tests/firmware/build -R <name> --output-on-failure  # gezielt
+
+# C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)
+uv run clang-format --dry-run --Werror firmware/main/*.c firmware/components/*/src/*.c firmware/components/*/include/*.h tests/firmware/test_*.c
+```
+
+```powershell
+# Firmware bauen/flashen (aus firmware/)
+..\tools\scripts\idf.ps1 build
+..\tools\scripts\idf.ps1 -p COM5 flash
+# Boot-Log ohne interaktiven Monitor (IDF-venv-Python bringt pyserial mit)
+& "$env:USERPROFILE\.espressif\python_env\idf6.1_py3.12_env\Scripts\python.exe" ..\tools\scripts\serial_capture.py COM5 8 --reset
+```
+
+```bash
 
 # App – Testpaket tests/app/ entsteht in Task_12
 cd tests/app && flutter test                     # alle
@@ -70,6 +84,7 @@ Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
 ## Teststruktur
 
 - Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.
+- Jede `tests/firmware/test_*.c` wird automatisch ein eigenes CTest-Programm (Glob in `tests/firmware/CMakeLists.txt`) mit eigenem `main()` (`UNITY_BEGIN/RUN_TEST/UNITY_END`). Gemeinsame Fakes liegen in `tests/firmware/support/`. Der Kern wird dort mit `-Wall -Wextra -Werror -Wconversion` gebaut.
 - Testvektoren: ein Ordner pro Thema (`tests/vectors/protocol/`, `tests/vectors/flash/`, `tests/vectors/audio/`); Dateien werden nie stillschweigend geändert, Änderungen gelten als Protokolländerung.
 - Zeit wird immer injiziert (keine echte Uhr in Unit-Tests).
 

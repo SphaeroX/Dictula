@@ -64,6 +64,9 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- Annahme bestätigt: Flashen über USB-Serial-JTAG klappt ohne BOOT-Halten.
+- Hardware-Ergebnisse (2026-12-02, Log): WHO_AM_I 0x6A OK, JEDEC EF 40 18 OK, LED-Ablauf und Button-Ruhepegel im Log OK. Sichtprüfung der LEDs und echtes Drücken des Buttons konnte der Agent nicht selbst sehen; der Nutzer war abwesend. Offen in `docs/hardware/bring-up.md` vermerkt, wird bei der nächsten Anwesenheit nachgeholt.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -76,12 +79,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** ESP-IDF v6.1.1 installiert, `firmware/` mit `main`, `dictula_core` (CRC32) und `dictula_hal` (LED, Button, IMU-I2C, NOR-SPI, Pins in `hal_pins.h`). Host-Tests mit vendored Unity 2.6.0. Statt `idf.py create-project` von Hand angelegt. Sichtprüfung LEDs/Button durch den Nutzer steht noch aus.
+- **Learnings & Stolpersteine:** ESP-IDF 6.1 läuft nicht mit Python 3.15 → Python 3.12 aus uv. Die von `export.ps1` definierte `idf.py`-Funktion nahm im Skript-Scope ein falsches `python` → Wrapper ruft den IDF-venv-Python direkt. `idf.py monitor` ist interaktiv; für Agenten `tools/scripts/serial_capture.py` nutzen. In IDF v6 gibt es nur noch den neuen I2C-Treiber (`driver/i2c_master.h`), Komponenten brauchen explizite `REQUIRES esp_driver_*`.
+- **Wichtige Entscheidungen und ihre Gründe:** CRC-32/ISO-HDLC mit 16-Eintrag-Nibble-Tabelle (klein, für Header/Frames schnell genug). Partitionstabelle schon mit zwei OTA-Slots (Task_19 braucht keine Umpartitionierung). clang-format 23 als uv-Dev-Abhängigkeit (IDF liefert keins).
+- **Auswirkungen auf Folge-Tasks:** Neue Kernmodule einfach als `src/*.c` + `include/*.h` in `dictula_core` ablegen, Host-Test `tests/firmware/test_<modul>.c` wird automatisch gefunden. Der Kern wird host-seitig mit `-Wconversion` gebaut. NOR-HAL kann bisher nur JEDEC lesen; Task_06 ergänzt Read/Program/Erase. Button-Polling in `main.c` wird in Task_04 durch die FSM ersetzt.
+- **Hinweise zu Tests und Befehlen:** Siehe `docs/testing.md` (Host-Tests, `tools/scripts/idf.ps1`, `serial_capture.py`, clang-format).
