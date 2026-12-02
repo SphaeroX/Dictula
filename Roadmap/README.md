@@ -1,0 +1,78 @@
+# Dictula – Roadmap
+
+Projektübergreifendes Gedächtnis. Agenten lesen diese Datei vor jedem Task und aktualisieren sie, wenn sich etwas ergibt, das über einen einzelnen Task hinausgeht. Regeln für die Arbeit: [AGENTS.md](AGENTS.md).
+
+## Projektziel
+
+Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten startet eine Aufnahme, die läuft, solange der Button gehalten wird. Aufnahmen werden komprimiert auf dem Gerät gespeichert, später per Bluetooth mit einer Android-App synchronisiert, dort auf Deutsch transkribiert und in die Cloud geladen, wo eine Claude-Routine (Abo des Nutzers) sie weiterverarbeitet. Die Akkulaufzeit im Standby soll Wochen betragen.
+
+**Was die Software tut:**
+- **Firmware (ESP32-C3, ESP-IDF):** Button-/LED-Bedienung, I2S-Aufnahme beider Mikrofone (gemischt zu mono), Opus-Kompression (16 kbps), Speicherung in einem stromausfallsicheren Log-Ring auf dem 16-MB-SPI-Flash, Energiesparen über zwei wählbare Sleep-Modi (Light Sleep mit Button-Wake oder Deep Sleep mit IMU-Wake), ein binäres Sync-Protokoll über USB und BLE, OTA-Updates.
+- **Python-CLI (`tools/dictula_cli`):** Referenz-Client für Entwicklung und Tests (PCM-Dump, Aufnahmen ziehen, Flash inspizieren, OTA).
+- **Android-App (Flutter):** Gerät koppeln, Aufnahmen synchronisieren, abspielen, löschen, Geräteeinstellungen (Sleep-Modus, Haltezeit, IMU-Schwelle), on-device Transkription (Whisper, Deutsch), Upload von Audio + Transkript nach Cloudflare R2.
+- **Pipeline:** Eine Claude-Routine holt neue Transkripte aus R2 und verarbeitet sie.
+
+**Zielgruppe:** Der Entwickler selbst (Einzelnutzer, ein Gerät, ein Android-Handy).
+
+**Nicht-Ziele:**
+- Hardware-Änderungen (Platine ist final, siehe `docs/architecture.md`).
+- iOS-App.
+- Wi-Fi-Transfer (SoftAP-Turbo) – nur bei Bedarf in einer späteren Roadmap, falls BLE in der Praxis zu langsam ist.
+- Audio-Verarbeitung durch Claude selbst (Claude kann Audio nicht transkribieren; Transkription passiert auf dem Handy).
+- Mehrere Nutzer, Benutzerkonten, eigener Server außer R2 (ggf. ein kleiner Worker).
+
+## Aktueller Status
+
+Stand: 2026-12-02 – Roadmap angelegt, noch kein Task begonnen.
+
+| Task | Titel | Status |
+|---|---|---|
+| 01 | Design-System festlegen (Abnahme) | offen |
+| 02 | Kern-Screens entwerfen (Abnahme) | offen |
+| 03 | Firmware-Durchstich: Bring-up | offen |
+| 04 | Button-State-Machine und LED-Muster | offen |
+| 05 | I2S-Capture, DSP und CLI `dump-pcm` | offen |
+| 06 | Flash-Log-Ring (Research) | offen |
+| 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | offen |
+| 08 | Sync-Protokoll über USB und `dictula pull` | offen |
+| 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | offen |
+| 10 | Deep Sleep mit IMU-Wake (Research) | offen |
+| 11 | BLE-Transport | offen |
+| 12 | App-Durchstich: Design-Tokens und Pairing | offen |
+| 13 | App: Aufnahmeliste und Sync | offen |
+| 14 | App: Aufnahme-Detail und Player | offen |
+| 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | offen |
+| 16 | App: Gerät & Energie | offen |
+| 17 | On-device-Transkription Deutsch (Research) | offen |
+| 18 | R2-Upload und Claude-Routine | offen |
+| 19 | OTA A/B mit Rollback | offen |
+
+Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
+
+## Design-Referenz
+
+Verbindlich für alle Oberflächen-Tasks (Regeln: [AGENTS.md](AGENTS.md), Abschnitt "Design-Abnahme"). Die abgenommenen Werte stehen in `docs/design.md`.
+
+- **Design-System:** noch nicht abgenommen – entsteht in Task_01.
+- **Kern-Screens (Aufnahmeliste + Sync, Aufnahme-Detail, Pairing/Einrichtung):** noch nicht abgenommen – entstehen in Task_02.
+- **Screen „Gerät & Energie“:** noch nicht abgenommen – entsteht in Task_15.
+
+## Taskübergreifende Entwicklungsinfos
+
+Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamte Projekt gilt. Wird laufend ergänzt; jeden Eintrag mit dem Task kennzeichnen, aus dem er stammt.
+
+- **[Planung]** Vollständige Architektur, Pinout, Strombudget und Begründungen: `docs/architecture.md`. Hardware-Unterlagen (Schaltplan, STLs, ScanRuler-Projekt): `docs/hardware/`.
+- **[Planung]** Firmware-Framework ESP-IDF (nicht Zephyr, nicht Arduino). Portabler, host-testbarer C-Kern `firmware/components/dictula_core` (Ring, Protokoll, FSMs, Zeitbasis, Akkumodell) ohne IDF-Abhängigkeiten; Hardware hinter `dictula_hal`-Interfaces.
+- **[Planung]** Konsole ausschließlich über USB-Serial-JTAG (GPIO20/21 sind Flash-Pins). RTC-Watchdog immer aktiv (kein Reset-Taster, kein Schalter).
+- **[Planung]** LEDs sind aktiv LOW (GPIO10 rot, GPIO8 grün). Button GPIO9 aktiv LOW mit internem Pull-up.
+- **[Planung]** Ein transportagnostisches Binärprotokoll für USB-CDC und BLE; Testvektoren werden von C, Python und Dart gemeinsam genutzt.
+- **[Planung]** Uhrzeit: kein RTC-Quarz; App/CLI senden bei jedem Connect UTC (`SET_TIME`), Aufnahmen tragen `(boot_id, rtc_ms)` und werden nachträglich korrigiert.
+
+## Auffälligkeiten & Details
+
+Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
+
+- Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
+- GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
+- Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.
+- Deep Sleep kann beim ESP32-C3 nur über GPIO0–5 geweckt werden → Button (GPIO9) weckt nur aus Light Sleep; Deep Sleep nutzt IMU INT1 (GPIO5).

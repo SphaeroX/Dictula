@@ -1,0 +1,89 @@
+# Task_18: R2-Upload und Claude-Routine
+
+> ## ⚠️ PFLICHT – BEVOR DU IRGENDETWAS ANDERES TUST
+>
+> 1. **Lies als Allererstes die Datei `AGENTS.md` im übergeordneten Ordner `Roadmap/`** (von hier: `../AGENTS.md`) und befolge sie strikt.
+> 2. **Deine allererste Aktion** ist, diese Datei in `RUN_Task_18.md` umzubenennen, um den Task als laufend zu markieren. Das passiert **noch bevor irgendein Code geschrieben** wird.
+
+## Ziel
+
+Die App lädt Transkript (.md) und Audio jeder Aufnahme nach Cloudflare R2. Eine Claude-Routine im Abo des Nutzers erkennt neue Dateien und verarbeitet sie. Die Kette Aufnahme → Handy → R2 → Claude funktioniert Ende zu Ende.
+
+## Kontext & Abhängigkeiten
+
+- **Voraussetzung:** Task_17 archiviert.
+- **Relevantes Vorwissen:** Abgenommenes Design: `Roadmap/README.md`, Abschnitt "Design-Referenz", und `docs/design.md`. Gestaltungswerte nur aus den zentralen Design-Tokens. Pairing/Einrichtungs-Screen enthält bereits einen Platzhalter für den R2-Zugang (Task_02/12).
+
+## Umfang
+
+**Gehört dazu:**
+
+- Entscheidung und Dokumentation (ADR in `docs/adr/`): App lädt direkt mit eingeschränktem R2-API-Token (S3-API) **oder** über einen kleinen Cloudflare Worker, der signierte Upload-URLs ausstellt.
+- Bucket-Layout, z. B. `inbox/YYYY/MM/<datum>_<zeit>_<rec_id>.{md,ogg}` plus Verarbeitungsmarker (z. B. `processed/` oder Metadatei).
+- Upload-Warteschlange in der App mit Wiederholung, nur über WLAN optional einstellbar, Status „hochgeladen“.
+- R2-Zugang im Einrichtungs-Screen (sicher gespeichert, z. B. Android Keystore / flutter_secure_storage).
+- Claude-Routine: Prompt/Anleitung im Repo (z. B. `pipeline/routine.md`), wie neue Dateien gefunden, gelesen, verarbeitet und als verarbeitet markiert werden; Einrichtung als geplante Routine bzw. Event-Trigger dokumentiert.
+- Ergebnisablage der Routine (z. B. Zusammenfassung/Todos als .md zurück nach R2 oder in ein Repo – mit dem Nutzer festlegen).
+
+**Gehört nicht dazu:**
+
+- Eigener Backend-Server über den optionalen Worker hinaus.
+- Audioverarbeitung durch Claude.
+
+## Umsetzungsschritte
+
+1. Mit dem Nutzer klären: Token direkt oder Worker; was die Routine mit den Transkripten tun soll und wohin Ergebnisse gehen.
+2. ADR schreiben; R2-Bucket und Zugang einrichten (Anleitung in `docs/`).
+3. Upload-Client in der App hinter Interface (Fake für Tests) implementieren.
+4. Upload-Warteschlange und Status-UI anbinden; Einrichtungs-Screen-Felder aktivieren.
+5. Routine-Anleitung schreiben und als Claude-Routine einrichten (Zugriff auf R2 über S3-API-Zugangsdaten in der Routine-Umgebung oder Worker-Endpunkt).
+6. Ende-zu-Ende-Test mit einer echten Aufnahme.
+
+## Tests
+
+Alle Tests dieses Tasks werden permanent in `tests/` im Hauptverzeichnis des Projekts abgelegt (siehe `AGENTS.md`).
+
+- Upload-Warteschlange: Wiederholung bei Netzfehler, keine Doppel-Uploads (idempotente Schlüssel), Status-Übergänge.
+- Schlüssel-/Pfaderzeugung gegen Beispiele (Datum, Zeitzone, geschätzte Zeit).
+- Falls Worker: Tests für Signatur/Autorisierung des Workers in `tests/`.
+
+## Akzeptanzkriterien
+
+Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder einen konkreten Befehl belegt sind:
+
+- Neue Aufnahme erscheint nach Sync, Transkription und Upload als `.md` + Audio im Bucket.
+- Die Claude-Routine verarbeitet die neue Datei beim nächsten Lauf und markiert sie als verarbeitet (im Task mit Beispiel belegt).
+- Zugangsdaten liegen nicht im Klartext in der App oder im Repo.
+- Alle Tests grün.
+
+## Offene Fragen / Annahmen
+
+- Offen: Direkter R2-Token vs. Worker mit signierten URLs (im Task entscheiden, ADR).
+- Offen: Was genau die Routine tun soll (z. B. Zusammenfassung, Todos, Einsortieren) und wohin ihre Ergebnisse gehen – im ersten Schritt mit dem Nutzer klären.
+- Annahme: Die Claude-Routine kann über bereitgestellte Zugangsdaten (S3-kompatibel) oder einen HTTP-Endpunkt auf R2 zugreifen; im Task verifizieren.
+
+## Notizen zu diesem Task
+
+Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
+
+## Abschluss-Checkliste
+
+Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
+
+- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
+- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+
+## Erkenntnisse für Folge-Agenten
+
+<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
+
+Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
+
+- **Umgesetzt (und Abweichungen vom Plan):**
+- **Learnings & Stolpersteine:**
+- **Wichtige Entscheidungen und ihre Gründe:**
+- **Auswirkungen auf Folge-Tasks:**
+- **Hinweise zu Tests und Befehlen:**

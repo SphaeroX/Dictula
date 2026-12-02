@@ -1,0 +1,89 @@
+# Dictula – Tech-Stack und Architektur (Stand 2026-12-02)
+
+> Wann lesen: vor Strukturänderungen, neuen Komponenten oder Abhängigkeiten, und immer, wenn du Hardware, Pins, Codec, Speicherformat, Transfer oder Sleep anfasst.
+
+## Tech-Stack
+
+| Teil | Ordner | Sprache / Runtime | Framework / Werkzeuge |
+|---|---|---|---|
+| Firmware | `firmware/` | C (C11) | ESP-IDF (stabile Linie, Version wird in Task_03 festgelegt und hier eingetragen), NimBLE, `esp_pm` |
+| Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
+| CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot; BLE später über `bleak` |
+| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android; BLE z. B. `flutter_blue_plus` (Task_12 entscheidet) |
+| Cloud | – | – | Cloudflare R2, ggf. Worker (Task_18), Claude-Routine |
+
+## Umgebung
+
+- **Python:** ausschließlich über die projektlokale `.venv`, verwaltet mit `uv` (`uv sync`, `uv run …`). Nie global installieren.
+- **ESP-IDF:** noch nicht installiert; Installation (Espressif Installation Manager / offizieller Windows-Installer) ist der erste Schritt von Task_03. Version danach hier eintragen.
+- **Flutter/Dart:** systemweit installiert (`flutter --version`).
+- **Host-C:** MinGW-w64 gcc + CMake + Ninja (vorhanden); `clang-format` wird mit ESP-IDF bzw. LLVM nachinstalliert.
+
+## Erster Implementierungsschritt (nicht ausgeführt)
+
+- Firmware (Task_03): Projekt mit `idf.py create-project` bzw. von Hand unter `firmware/` anlegen, `idf.py set-target esp32c3`.
+- App (Task_12): `flutter create --platforms=android --org <org> app`.
+
+Taschen-Diktiergerät: Button 1 s halten → Aufnahme, solange gehalten. Aufnahmen werden komprimiert im externen Flash gespeichert, per BLE mit der Android-App synchronisiert, von dort in die Cloud geladen und von einer Claude-Routine (Abo) weiterverarbeitet.
+
+> Strom-/Laufzeitzahlen sind Rechnungen aus Datenblatt-Typwerten, keine Messungen. Werden in M4 gemessen.
+
+## Hardware (final, nicht änderbar)
+
+| Funktion | Bauteil | GPIO |
+|---|---|---|
+| MCU | ESP32-C3-MINI-1-N4 (4 MB intern, RISC-V 160 MHz, Wi-Fi, BLE 5) | – |
+| Mikrofone | 2× ICS-43434 I2S (U4 = links, LR=GND; U5 = rechts, LR=3V3) | SCK=2, WS=3, SD=4 (100k Pulldown) |
+| IMU | LSM6DSL, I2C 0x6A, 4,7k Pullups | SDA=6, SCL=7, INT1=5 |
+| Audio-Flash | W25Q128JV 16 MB, SPI2 | CS=21, CLK=0, MOSI=20, MISO=1 |
+| LED rot / grün | Anode an 3V3, 330 Ω, **aktiv LOW** | 10 / 8 |
+| Button | gegen GND, interner Pull-up (auch BOOT-Strap) | 9 |
+| USB-C | USB-Serial/JTAG (Konsole + Flashen) | D−=18, D+=19 |
+| Power | 1S LiPo **200 mAh**, TP4054-Lader (CHRG n.c.), LDO AP2112K/ME6211 (EN fest an BAT) | – |
+
+Bekannte Eigenheiten (akzeptiert):
+- Kein Akkuspannungs-Messpfad → Akkustand nur per Software-Schätzung (Zustandszeiten × Ströme) + späte Brownout-Warnung.
+- GPIO20/21 = UART0-Pins sind Flash-Pins → Konsole **nur** über USB-Serial-JTAG.
+- Kein Reset-Taster / Schalter → RTC-Watchdog immer aktiv.
+- Kein 32-kHz-Quarz → Uhrzeit wird bei jedem App-Connect synchronisiert, Zeitstempel nachträglich linear korrigiert.
+
+## Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Framework | **ESP-IDF** (stabile Version pinnen), NimBLE, `esp_pm`. Portabler C-Kern (`dictula_core`) mit Host-Tests (Unity). |
+| Codec | **Opus** 16 kbps, SILK, 16 kHz mono, 20 ms Frames, Complexity 0, Fixed-Point → ~132 min auf 16 MB. Fallback IMA-ADPCM (~35 min), falls Echtzeitfaktor auf dem C3 < 1,5. Codec-ID im Header. |
+| Audio-DSP | Beide Mics stereo einlesen, (L+R)/2, Hochpass ~100 Hz, feste Verstärkung + Soft-Limiter. |
+| Speicher | Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
+| Transfer | **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
+| Sleep | In der App wählbar (`sleep_mode`): **LIGHT_BUTTON** (Default, ~215 µA, ~33 Tage Standby) oder **DEEP_IMU** (Deep Sleep, Wake über LSM6DSL INT1/GPIO5, danach Wachfenster im Light Sleep; ~96–136 µA, ~50–74 Tage). GPIO9 kann beim C3 nicht aus Deep Sleep wecken. |
+| Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. |
+| Handy | **Android** (Flutter). Hintergrund-Sync per Foreground Service. |
+| Claude-Pipeline | App lädt Audio (+ Transkript) in Cloud-Speicher (Google Drive oder R2, offen). Claude-Routine im Abo holt neue Dateien geplant/ereignisbasiert ab. **Claude kann Audio nicht selbst transkribieren** → Transkription auf dem Handy (whisper.cpp / sherpa-onnx) oder in der Pipeline nötig. |
+
+## Kennzahlen (200 mAh, 85 % nutzbar)
+
+| Zustand | Strom | Laufzeit |
+|---|---|---|
+| Aufnahme | ~25 mA | ~6,8 h (Speicher begrenzt bei ~2,2 h) |
+| LIGHT_BUTTON Standby | ~215 µA | ~33 Tage |
+| DEEP_IMU, liegt still | ~96 µA | ~74 Tage |
+| DEEP_IMU, 8 h/Tag getragen | ~136 µA | ~52 Tage |
+| BLE-Sync 1 h Audio (~7,6 MB) | ~40 mA | ~2–3 min |
+
+## Monorepo
+
+```
+firmware/          ESP-IDF: main/, components/{dictula_core,dictula_hal,audio,transport_ble,transport_usb,transport_wifi,ota}, test_host/, test_hil/
+app/               Flutter (Android)
+tools/dictula_cli/ Python: pull, dump-pcm, flash-inspect, ota, bench (Referenz-Client bis die App steht)
+docs/hardware/     schematic.png, mechanics/ (STLs, ScanRuler), Bring-up-Checkliste, Strommessungen
+docs/              architecture.md, protocol.md, flash-format.md, adr/
+```
+
+## Umsetzung
+
+Arbeitspakete und Reihenfolge stehen ausschließlich in der Roadmap: `Roadmap/README.md` und `Roadmap/Tasks/`.
+
+---
+Pflege: Bei Änderungen an Stack, Architektur, Pinout-Nutzung oder Kennzahlen diese Datei sofort aktualisieren.

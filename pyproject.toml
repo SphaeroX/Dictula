@@ -1,0 +1,28 @@
+[project]
+name = "dictula-cli"
+version = "0.0.0"
+description = "Referenz-Client für das Dictula-Diktiergerät (USB/BLE)"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests/tools"]
+pythonpath = ["tools"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["tools", "tests/tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

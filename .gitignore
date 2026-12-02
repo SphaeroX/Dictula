@@ -1,0 +1,59 @@
+# --- ESP-IDF (firmware/) ---
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/dependencies.lock.bak
+
+# --- Host tests (CMake) ---
+build/
+tests/firmware/build/
+CMakeUserPresets.json
+
+# --- Python (tools/) ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# --- Flutter / Dart / Android (app/, tests/app/) ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/app/release/
+*.jks
+*.keystore
+**/build/
+
+# --- Lokale Umgebung / Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Aufnahmen / Testausgaben lokal ---
+recordings/
+*.wav.tmp
+
+# --- Agent-Dateien (lokal) ---
+CLAUDE.local.md
+.claude/settings.local.json
+
+# --- IDE / OS ---
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini

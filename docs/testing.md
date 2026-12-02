@@ -1,0 +1,77 @@
+# Testing-Strategie
+
+> Wann lesen: bevor du Tests schreibst, Tests ausführst oder die Test-Konfiguration änderst.
+
+## Testing-Suiten
+
+Alle Tests liegen ausschließlich unter `tests/` im Projektroot (Vorgabe der Roadmap), nie in `firmware/`, `app/` oder `tools/`.
+
+| Bereich | Ort | Suite | Warum |
+|---|---|---|---|
+| Firmware-Kern (`dictula_core`) | `tests/firmware/` | Unity + CMake/CTest, Host-Build mit MinGW-gcc | Kern ist plattformfrei; schnelle TDD-Zyklen ohne Board, Fakes für Flash/Zeit/Transport |
+| Python-CLI | `tests/tools/` | pytest | Ökosystem-Standard, über `uv run` in der `.venv` |
+| Flutter-App | `tests/app/` | flutter_test | eigenes Dart-Paket mit `path:`-Abhängigkeit auf `../../app` (entsteht in Task_12) |
+| Gemeinsame Testvektoren | `tests/vectors/` | – | Protokoll-/Formatvektoren, von C, Python und Dart identisch geprüft |
+| Hardware-in-the-Loop | `tests/hil/` (bei Bedarf) | pytest + echtes Gerät per USB | nur für Verhalten, das Hardware braucht; als `hil` markiert und nicht Teil des Standardlaufs |
+
+## TDD-Ablauf (verbindlich, siehe `AGENTS.md`)
+
+1. Red: Test schreiben, ausführen, Fehlschlag prüfen.
+2. Green: minimalen Code schreiben, bis der Test besteht.
+3. Refactor: aufräumen, Tests bleiben grün.
+
+## Befehle
+
+```bash
+# Python-CLI
+uv run pytest                                   # alle Tool-Tests
+uv run pytest tests/tools/test_<modul>.py       # eine Datei
+uv run pytest tests/tools/test_<modul>.py::test_<name>   # ein Test
+
+# Firmware-Kern (Host) – CMakeLists.txt in tests/firmware/ entsteht in Task_03
+cmake -S tests/firmware -B tests/firmware/build -G Ninja
+cmake --build tests/firmware/build
+ctest --test-dir tests/firmware/build --output-on-failure            # alle
+ctest --test-dir tests/firmware/build -R <name> --output-on-failure  # gezielt
+
+# App – Testpaket tests/app/ entsteht in Task_12
+cd tests/app && flutter test                     # alle
+cd tests/app && flutter test test/<datei>_test.dart   # eine Datei
+```
+
+Befehle, die erst mit einem Task entstehen, trägt der jeweilige Agent hier nach, sobald sie laufen.
+
+## Welche Tests wann ausführen
+
+- Änderungen in `firmware/components/dictula_core/` → `ctest` in `tests/firmware/`.
+- Änderungen in `tools/` → `uv run pytest`.
+- Änderungen in `app/` → `flutter test` in `tests/app/`.
+- Änderungen am Protokoll, Flash-Format oder an `tests/vectors/` → **alle drei** Suiten.
+- Firmware-Code außerhalb von `dictula_core` (HAL, `main`) → `idf.py build` muss durchlaufen; Verhalten wird am Gerät geprüft und im Task protokolliert.
+
+## Fertig-Kriterien
+
+Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
+
+1. Die Suiten der betroffenen Bereiche laufen grün (Befehle oben).
+2. `uv run ruff check .` und `uv run ruff format --check .` ohne Befund (bei Python-Änderungen).
+3. `flutter analyze` ohne Befund und `dart format --set-exit-if-changed .` sauber (bei App-Änderungen).
+4. `clang-format --dry-run --Werror` ohne Befund und `idf.py build` erfolgreich (bei Firmware-Änderungen).
+5. Kein bestehender Test wurde geändert, gelöscht oder abgeschwächt (außer ausdrücklich beauftragt).
+
+## Harte Regeln
+
+- Bei fehlschlagendem Test wird die Implementierung korrigiert, nicht der Test.
+- Höchstens 3 Reparaturversuche pro fehlschlagendem Test; danach anhalten und berichten.
+- Muss ein bestehender Test geändert werden: Grund nennen und Freigabe abwarten.
+- Kernlogik (Ring, Protokoll, FSMs, Zeitbasis, Akkumodell, Codec-Verpackung) wird immer auf dem Host getestet, nicht nur am Gerät.
+- Hardware wird im Kern nie direkt angesprochen; Tests nutzen Fakes (z. B. NOR-Flash-Simulator mit Stromausfall-Injektion).
+
+## Teststruktur
+
+- Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.
+- Testvektoren: ein Ordner pro Thema (`tests/vectors/protocol/`, `tests/vectors/flash/`, `tests/vectors/audio/`); Dateien werden nie stillschweigend geändert, Änderungen gelten als Protokolländerung.
+- Zeit wird immer injiziert (keine echte Uhr in Unit-Tests).
+
+---
+Pflege: Bei Änderungen an Testing-Suiten, Befehlen oder Teststruktur diese Datei sofort aktualisieren.
