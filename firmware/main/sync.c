@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "nvs.h"
+#include "power.h"
 #include "proto.h"
 #include "recorder.h"
 #include "storage.h"
@@ -95,7 +96,7 @@ static uint8_t be_status(void *c, proto_status_t *s)
         .sectors_free = (uint16_t)(st.erased + st.free),
         .recs = (uint16_t)recs,
         .recording = recorder_busy(),
-        .battery_pct = 255, /* Akkumodell folgt in Task_09 */
+        .battery_pct = power_battery_percent(),
         .uptime_s = now_ms() / 1000,
     };
     return PROTO_ST_OK;

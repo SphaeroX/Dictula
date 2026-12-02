@@ -14,6 +14,7 @@
 #include "hal_nor.h"
 #include "led_pattern.h"
 #include "pcm_dump.h"
+#include "power.h"
 #include "recorder.h"
 #include "storage.h"
 #include "sync.h"
@@ -40,6 +41,9 @@ static void selftest(void)
     if (err == ESP_OK) {
         err = hal_imu_read(LSM6DSL_REG_WHO_AM_I, &who, 1);
     }
+    /* IMU im Power-down halten (Beschleunigung und Gyro aus), bis Task_10 sie nutzt */
+    hal_imu_write(0x10, 0x00);
+    hal_imu_write(0x11, 0x00);
     ESP_LOGI(TAG, "SELFTEST imu who_am_i=0x%02x %s", who,
              who == LSM6DSL_WHO_AM_I_VALUE ? "OK" : "FAIL");
 
@@ -92,7 +96,7 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
         ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
         recorder_cancel();
         led_request(LED_PAT_OFF);
-        led_request(LED_PAT_STATUS_OK);
+        led_request(power_battery_low() ? LED_PAT_BATTERY_LOW : LED_PAT_STATUS_OK);
         break;
     case BUTTON_EV_CANCEL:
         recorder_cancel();
@@ -127,6 +131,7 @@ void app_main(void)
         led_request(LED_PAT_ERROR);
     }
     sync_init();
+    power_init();
     recorder_init(on_recorder);
     pcm_dump_init();
 
@@ -152,6 +157,20 @@ void app_main(void)
             hal_led_set(HAL_LED_GREEN, out & LED_GREEN);
             last_out = out;
         }
-        vTaskDelay(pdMS_TO_TICKS(5));
+        bool fsm_idle = button_fsm_state(&fsm) == BUTTON_STATE_IDLE;
+        if (fsm_idle) {
+            power_rearm_button();
+        }
+        power_inputs_t in = {
+            .recording = recorder_busy() || pcm_dump_active(),
+            .button_active = !fsm_idle || hal_button_is_pressed(),
+            .led_busy = out != 0 || led_engine_busy(&s_leds, now) || s_leds.bg != LED_PAT_OFF,
+        };
+        if (power_update(&in)) {
+            /* Nichts zu tun: blockieren, Light Sleep übernimmt; Button weckt per Interrupt */
+            power_wait_button(60000);
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
     }
 }

@@ -63,6 +63,10 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- Host: `test_battery_model` (12 Tests inkl. Sleep-Regeln aus `power_policy`) grün.
+- Gerät (2026-12-02): `AUTOSLEEP 30` → 29 998 ms von 30 000 ms im automatischen Light Sleep, 1 Aufwachen; `SLEEPTEST 20` (manueller Light Sleep) ebenfalls 100 %, danach Neustart und USB wieder da. Aufnahme mit PM-Locks: `REC 5` ohne Drops. Wake-to-Record 122 ms (Druck → erster Audioblock). `dictula status` zeigt „Akku 100 % (geschätzt)“.
+- **Offen (Nutzer):** 50/50 Button-Wake ohne USB (Gerät vom PC trennen, 50× kurz drücken, jedes Mal muss das Status-Muster kommen; danach an USB `BATT` → `sleeps` und `auto_sleep` prüfen); „erstes gesprochenes Wort in der Aufnahme“ hörbar prüfen; 24-h-Standby-Test ohne USB. Ohne µA-Messgerät bleibt der Ruhestrom „gerechnet, nicht gemessen“ (PPK2 o. ä. würde die Tabelle `BM_CURRENT_UA` kalibrieren).
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -75,12 +79,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** `dictula_core/battery_model`, `dictula_core/power_policy`, `main/power.c` (esp_pm, GPIO-Wake, Locks, Akkukonto, Testbefehle `SLEEPTEST`, `AUTOSLEEP`, `SLEEPSTAT`, `BATT`), Flash Deep-Power-Down, IMU Power-down, Writer schläft bei vollem Pool, `STATUS` mit Akku. 50/50-Button-Test und 24-h-Test stehen aus (Nutzer abwesend, USB muss dafür getrennt sein).
+- **Learnings & Stolpersteine:** USB-Serial-JTAG fällt im Light Sleep aus und kommt danach nicht zuverlässig zurück → Sleep nur ohne USB; Tests mit USB enden immer mit `esp_restart()`. Ergebnisse über den Neustart in `RTC_NOINIT_ATTR`-Variablen retten. `gpio_wakeup_enable` macht den Pin-Interrupt zum Level-Interrupt → im ISR sperren und erst nach dem Loslassen wieder freigeben. `CONFIG_PM_LIGHT_SLEEP_CALLBACKS` liefert die tatsächliche Schlafzeit für das Akkukonto.
+- **Wichtige Entscheidungen und ihre Gründe:** Sleep-Entscheidung im Kern (testbar), Durchsetzung über einen `NO_LIGHT_SLEEP`-Lock der Hauptschleife. Akku nur geschätzt (kein Messpfad); Reset auf 100 % nach 90 min USB am Stück.
+- **Auswirkungen auf Folge-Tasks:** Task_10: Deep Sleep mit IMU-Wake ergänzt `power.c`; ein CONFIG-Schlüssel `sleep_mode` muss in `docs/protocol.md` + Vektoren ergänzt werden. Task_11: BLE-Sync muss `syncing` in `power_inputs_t` setzen; Advertising-Schleifenmuster verhindert derzeit Schlaf (`led_busy`) → für BLE die LED zeitgesteuert ohne Hauptschleifen-Polling lösen oder Muster nur kurz zeigen. Kalibrierte Ströme gehören in `BM_CURRENT_UA`.
+- **Hinweise zu Tests und Befehlen:** `ctest -R battery_model`; Gerät: `BATT`, `AUTOSLEEP 30` + 35 s warten + `SLEEPSTAT` (siehe `docs/testing.md`).

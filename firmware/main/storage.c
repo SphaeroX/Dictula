@@ -96,10 +96,12 @@ void storage_note_next_rec(void)
 void storage_lock(void)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    hal_nor_power_up(); /* aus Deep Power-Down (3 µs) */
 }
 
 void storage_unlock(void)
 {
+    hal_nor_power_down(); /* ~1 µA statt ~10 µA Standby */
     xSemaphoreGive(s_lock);
 }
 
@@ -121,6 +123,7 @@ bool storage_init(void)
     ESP_LOGI(TAG, "boot_id=%lu next_rec=%lu", (unsigned long)s_boot_id,
              (unsigned long)s_log.next_rec);
     log_stats(err == DLOG_OK ? "MOUNT ok" : "MOUNT FAIL", esp_timer_get_time() - t0);
+    hal_nor_power_down();
     return err == DLOG_OK;
 }
 
@@ -129,15 +132,18 @@ dlog_t *storage_log(void)
     return &s_log;
 }
 
-void storage_maintain(unsigned n)
+bool storage_maintain(unsigned n)
 {
-    xSemaphoreTake(s_lock, portMAX_DELAY);
+    storage_lock();
     dlog_stats_t st;
     dlog_stats(&s_log, &st);
-    if (st.erased < DLOG_POOL_TARGET) {
-        dlog_maintain(&s_log, n);
+    bool more = false;
+    if (st.erased < DLOG_POOL_TARGET && st.free > 0) {
+        int k = dlog_maintain(&s_log, n);
+        more = k > 0 && st.erased + (uint32_t)k < DLOG_POOL_TARGET && st.free > (uint32_t)k;
     }
-    xSemaphoreGive(s_lock);
+    storage_unlock();
+    return more;
 }
 
 static uint32_t pattern_word(uint32_t addr)
@@ -265,7 +271,7 @@ bool storage_command(const char *line)
 {
     unsigned long n = 0;
     bool handled = true;
-    xSemaphoreTake(s_lock, portMAX_DELAY);
+    storage_lock();
     if (strcmp(line, "NORTEST") == 0) {
         nor_test();
         int64_t t0 = esp_timer_get_time();
@@ -293,6 +299,6 @@ bool storage_command(const char *line)
     } else {
         handled = false;
     }
-    xSemaphoreGive(s_lock);
+    storage_unlock();
     return handled;
 }

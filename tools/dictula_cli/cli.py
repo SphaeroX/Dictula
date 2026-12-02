@@ -101,7 +101,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(
             f"Aufnahmen: {s.recs}, Sektoren belegt {s.sectors_used}/{s.sectors_total}, "
             f"frei {s.sectors_free}, nimmt auf: {'ja' if s.recording else 'nein'}, "
-            f"Laufzeit {s.uptime_s} s"
+            f"Laufzeit {s.uptime_s} s, Akku "
+            f"{'unbekannt' if s.battery_pct == 255 else str(s.battery_pct) + ' % (geschätzt)'}"
         )
         for e in dev.list_all() if args.list else []:
             print(

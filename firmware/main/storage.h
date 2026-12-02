@@ -17,7 +17,7 @@ void storage_note_next_rec(void);
 void storage_lock(void);
 void storage_unlock(void);
 dlog_t *storage_log(void);
-/* Leerlauf-Pflege: bis zu n Sektoren in den Pool löschen. */
-void storage_maintain(unsigned n);
+/* Leerlauf-Pflege: bis zu n Sektoren in den Pool löschen. Rückgabe: noch mehr zu tun. */
+bool storage_maintain(unsigned n);
 /* Entwicklungsbefehle über USB: NORTEST, DLOGFILL <frames>, DLOGSTAT. true = erkannt. */
 bool storage_command(const char *line);

@@ -13,6 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal_mic.h"
+#include "power.h"
 #include "recorder.h"
 #include "storage.h"
 #include "sync.h"
@@ -183,7 +184,8 @@ static void cmd_task(void *arg)
             }
         } else if (sscanf(line, "BENCH %lu %c", &ms, &mode) == 2) {
             codec_bench(mode == 'a' ? CODEC_ADPCM : CODEC_OPUS, (unsigned)ms);
-        } else if (n == 0 && line[0] && !storage_command(line) && !recorder_command(line)) {
+        } else if (n == 0 && line[0] && !storage_command(line) && !recorder_command(line) &&
+                   !power_command(line)) {
             ESP_LOGW(TAG, "unbekannter Befehl: %s", line);
         }
     }

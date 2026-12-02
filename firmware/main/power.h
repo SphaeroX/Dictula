@@ -1,0 +1,26 @@
+/* Energiesparen (Task_09): automatischer Light Sleep mit Button-Wake (GPIO9, Level LOW),
+ * PM-Locks, Akkumodell. Regeln im Kern: dictula_core/power_policy, battery_model. */
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "power_policy.h"
+
+void power_init(void);
+/* Aus der Hauptschleife: aktueller Zustand; hält bzw. gibt den Sleep-Lock frei, bucht Akkuzeit.
+ * Rückgabe: true, wenn das Gerät jetzt schlafen darf (Hauptschleife soll dann blockieren). */
+bool power_update(power_inputs_t *in);
+/* Blockiert bis zum nächsten Button-Ereignis oder Timeout (ms); Light Sleep geschieht dabei. */
+void power_wait_button(uint32_t timeout_ms);
+/* Nach dem Loslassen: Button-Interrupt wieder scharf schalten. */
+void power_rearm_button(void);
+bool power_usb_connected(void);
+/* Zeitpunkt (esp_timer, µs) des letzten Button-Interrupts (Wake). */
+int64_t power_button_isr_us(void);
+uint8_t power_battery_percent(void);
+bool power_battery_low(void);
+/* Aufnahme/Sync: CPU auf Maximaltakt und kein Light Sleep (I2S braucht die PLL). */
+void power_busy_acquire(void);
+void power_busy_release(void);
+/* Entwicklungsbefehle: SLEEPTEST <s>, BATT. true = erkannt. */
+bool power_command(const char *line);

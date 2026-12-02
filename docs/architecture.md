@@ -88,6 +88,16 @@ Bekannte Eigenheiten (akzeptiert):
 - CONFIG key 1 = Haltezeit (NVS `hold_ms`), wird in der Hauptschleife übernommen, sobald die FSM im Ruhezustand ist.
 - CLI: `dictula status|set-time|pull` (`tools/dictula_cli/client.py`, `pull.py`, `media.py`); Ogg-Opus-Verpackung nach RFC 7845 mit Pre-Skip 312, ADPCM wird zu WAV dekodiert.
 
+## Energiesparen und Akku (Task_09)
+
+- `esp_pm` mit automatischem Light Sleep (Tickless Idle, 40–160 MHz). Wake: GPIO9 Level LOW (`gpio_wakeup_enable` + Level-Interrupt, der sich bis zum Loslassen selbst sperrt). Pull-up von GPIO9 und CS des Flash bleiben im Schlaf aktiv (`gpio_sleep_sel_dis`).
+- Schlafregeln im Kern (`dictula_core/power_policy`): kein Schlaf bei Aufnahme (inkl. Pre-Roll), BLE-Sync, laufendem LED-Muster, aktivem Button und solange USB verbunden ist bzw. vor weniger als 3 s getrennt wurde (USB-Serial-JTAG funktioniert im und nach dem Light Sleep nicht).
+- Während Aufnahme: PM-Locks `ESP_PM_CPU_FREQ_MAX` + `NO_LIGHT_SLEEP` (`power_busy_acquire/release`).
+- Peripherie im Standby: W25Q128 in Deep Power-Down außerhalb von `storage_lock/unlock`, LSM6DSL im Power-down (CTRL1_XL = CTRL2_G = 0), Mics ohne Takt (I2S-Kanal gelöscht). Der Writer-Task schläft, sobald der Pool voll ist.
+- Akkumodell `dictula_core/battery_model`: Zeit je Zustand (Sleep/Aktiv/Aufnahme/Funk/USB) × Strom aus Tabelle `BM_CURRENT_UA` (Startwerte = gerechnete Kennzahlen); USB lädt mit angenommenen 100 mA, ≥ 90 min USB am Stück = 100 %; Brownout-Reset → ≤ 5 %, „niedrig“. Gespeichert in NVS (`battery`) alle 10 min; Ausgabe in `STATUS` und `dictula status`, Kurzklick zeigt bei „niedrig“ das Muster „Akku schwach“.
+- Gemessen am Gerät (2026-12-02, mit USB, per Testbefehl erzwungen): automatischer Light Sleep 29 998 von 30 000 ms bei einem einzigen Aufwachen; Wake-to-Record (Druck bis erster Audioblock) 122 ms = Mic-Start + 100 ms Einschwingen. Der Ruhestrom ist mangels µA-Messgerät **gerechnet, nicht gemessen**.
+- Watchdogs: Task-WDT 5 s, Interrupt-WDT 300 ms, RTC-WDT im Bootloader; Brownout-Erkennung Stufe 7.
+
 ## Bedienung und LED-Muster
 
 Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04); die Konstanten im Header sind maßgeblich.

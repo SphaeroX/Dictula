@@ -35,7 +35,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 06 | Flash-Log-Ring (Research) | erledigt |
 | 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | erledigt (Buttontest durch Nutzer offen) |
 | 08 | Sync-Protokoll über USB und `dictula pull` | erledigt |
-| 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | offen |
+| 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | erledigt (Button-/24-h-Test durch Nutzer offen) |
 | 10 | Deep Sleep mit IMU-Wake (Research) | offen |
 | 11 | BLE-Transport | offen |
 | 12 | App-Durchstich: Design-Tokens und Pairing | offen |
@@ -80,11 +80,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 
 - **[Task_08]** Protokoll v1 (`docs/protocol.md`) mit gemeinsamen Vektoren in `tests/vectors/protocol/`; `uv run dictula pull --port COM5 --out recordings` holt Aufnahmen als Ogg Opus + JSON und markiert sie als synchronisiert. `recordings/` ist git-ignoriert (keine echten Aufnahmen committen).
 
+- **[Task_09]** Light Sleep nur ohne USB (USB-Serial-JTAG überlebt ihn nicht); Tests mit USB über `AUTOSLEEP`/`SLEEPTEST` mit anschließendem Neustart. Akkustand ist eine Schätzung (`dictula_core/battery_model`).
+
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 und Aufnahme per echtem Button aus Task_07 stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

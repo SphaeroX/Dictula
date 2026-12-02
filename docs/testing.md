@@ -41,6 +41,9 @@ uv run dictula console --port COM5 "REC 30" --until "REC saved" --timeout 70    
 uv run dictula console --port COM5 "BENCH 250 o" --until "BENCH codec" --timeout 60     # Opus-Echtzeitfaktor (a = ADPCM)
 uv run dictula status --port COM5 --list                                   # Protokoll: HELLO, STATUS, LIST
 uv run dictula pull --port COM5 --out recordings                           # holen + COMMIT (recordings/ ist git-ignoriert)
+uv run dictula console --port COM5 BATT --until BATT                         # Akku-Schätzung + Auto-Sleep-Statistik
+uv run dictula console --port COM5 "AUTOSLEEP 30" --until AUTOSLEEP --timeout 5   # Auto-Light-Sleep trotz USB 30 s, dann Neustart
+uv run dictula console --port COM5 SLEEPSTAT --until SLEEPSTAT                 # Ergebnis nach dem Neustart (Port ~35 s später öffnen)
 uv run dictula console --port COM5 NORTEST --until "NORTEST done" --timeout 900    # 16-MB-Mustertest, LÖSCHT ALLES
 
 # C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)

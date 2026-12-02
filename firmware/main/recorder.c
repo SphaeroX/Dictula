@@ -12,6 +12,7 @@
 #include "freertos/ringbuf.h"
 #include "freertos/task.h"
 #include "hal_mic.h"
+#include "power.h"
 #include "storage.h"
 
 static const char *TAG = "rec";
@@ -61,11 +62,21 @@ static void capture_task(void *arg)
             for (int i = 0; i < SETTLE_BLOCKS; i++) {
                 hal_mic_read(s_lr, CODEC_FRAME_SAMPLES, &got, 100);
             }
+            bool first = true;
             while (s_capture) {
                 if (hal_mic_read(s_lr, CODEC_FRAME_SAMPLES, &got, 100) != ESP_OK ||
                     got != CODEC_FRAME_SAMPLES) {
                     s_drop_i2s++;
                     continue;
+                }
+                if (first) {
+                    /* Wake-to-Record: Druck (FSM-Flanke bzw. Interrupt) bis erster Audioblock */
+                    int64_t now = esp_timer_get_time();
+                    int64_t isr = power_button_isr_us();
+                    ESP_LOGI(TAG, "LATENCY erster Audioblock %lld ms nach Druck, %lld ms nach IRQ",
+                             (long long)(now / 1000 - s_press_ms),
+                             isr ? (long long)((now - isr) / 1000) : -1LL);
+                    first = false;
                 }
                 audio_dsp_process(&dsp, s_lr, CODEC_FRAME_SAMPLES, s_cap_frame.s);
                 s_cap_frame.seq = seq++;
@@ -124,6 +135,7 @@ static void writer_task(void *arg)
     bool open = false, full = false;
     uint32_t rec_id = 0, frames = 0, bytes = 0;
     int64_t idle_since = esp_timer_get_time();
+    bool pool_full = false;
     for (;;) {
         /* Vor RECORD_START bleiben die Pakete (Pre-Roll) im Ring liegen. */
         if (s_busy && !s_started && s_capture) {
@@ -131,10 +143,13 @@ static void writer_task(void *arg)
             continue;
         }
         size_t len = 0;
-        uint8_t *it = xRingbufferReceive(s_pkt_rb, &len, pdMS_TO_TICKS(200));
+        TickType_t wait = (pool_full && !s_busy) ? portMAX_DELAY : pdMS_TO_TICKS(200);
+        uint8_t *it = xRingbufferReceive(s_pkt_rb, &len, wait);
         if (!it) {
             if (!s_busy && esp_timer_get_time() - idle_since > 1000000) {
-                storage_maintain(1); /* Pool im Leerlauf auffüllen */
+                /* Pool im Leerlauf auffüllen; ist er voll, schläft der Writer bis zum nächsten
+                 * Paket (kein periodisches Aufwachen im Standby). */
+                pool_full = !storage_maintain(1);
                 idle_since = esp_timer_get_time();
             }
             continue;
@@ -203,6 +218,7 @@ static void writer_task(void *arg)
             full = false;
             s_started = false;
             s_busy = false;
+            power_busy_release();
             idle_since = esp_timer_get_time();
         }
         vRingbufferReturnItem(s_pkt_rb, it);
@@ -235,6 +251,7 @@ void recorder_arm(uint32_t press_ms)
     s_end = END_KEEP;
     s_press_ms = press_ms;
     s_drop_i2s = s_drop_pcm = s_drop_pkt = 0;
+    power_busy_acquire(); /* PLL für I2S, volle CPU für Opus; bis zum Ende der Aufnahme */
     codec_reset();
     s_capture = true;
     xTaskNotifyGive(s_cap_task);
