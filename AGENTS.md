@@ -48,7 +48,9 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/project-brief.md](docs/project-brief.md) – Lies das, wenn Ziel, Umfang oder Nicht-Ziele unklar sind.
 - [docs/hardware/README.md](docs/hardware/README.md) – Lies das, wenn du Schaltplan, Gehäuse oder Platinenmaße brauchst.
 - `docs/design.md` – Lies das, bevor du an der Oberfläche der App arbeitest (entsteht mit der Design-Abnahme in Task_01/02).
-- `docs/protocol.md` / `docs/flash-format.md` – Lies das, bevor du Protokoll oder Speicherformat anfasst (entstehen in Task_08 bzw. Task_06).
+- [docs/flash-format.md](docs/flash-format.md) – Lies das, bevor du den Aufnahmespeicher (`dlog`) oder das Auslesen anfasst.
+- `docs/protocol.md` – Lies das, bevor du das Protokoll anfasst (entsteht in Task_08).
+- `docs/research/` – Theorie-Aufarbeitungen der Research-Tasks; lesen, bevor du das jeweilige Modul änderst.
 - [Roadmap/AGENTS.md](Roadmap/AGENTS.md) – Lies das, bevor du einen Task anlegst oder abarbeitest.
 
 ## Grenzen

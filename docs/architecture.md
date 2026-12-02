@@ -22,7 +22,7 @@
 
 ## Erster Implementierungsschritt
 
-- Firmware (Task_03, erledigt): Projekt von Hand unter `firmware/` angelegt, Ziel `esp32c3` in `sdkconfig.defaults`; Partitionstabelle `firmware/partitions.csv` (nvs, otadata, phy_init, ota_0/ota_1 je 1,875 MB).
+- Firmware (Task_03, erledigt; FreeRTOS-Tick 1 kHz seit Task_06): Projekt von Hand unter `firmware/` angelegt, Ziel `esp32c3` in `sdkconfig.defaults`; Partitionstabelle `firmware/partitions.csv` (nvs, otadata, phy_init, ota_0/ota_1 je 1,875 MB).
 - App (Task_12): `flutter create --platforms=android --org <org> app`.
 
 Taschen-Diktiergerät: Button 1 s halten → Aufnahme, solange gehalten. Aufnahmen werden komprimiert im externen Flash gespeichert, per BLE mit der Android-App synchronisiert, von dort in die Cloud geladen und von einer Claude-Routine (Abo) weiterverarbeitet.
@@ -55,7 +55,7 @@ Bekannte Eigenheiten (akzeptiert):
 | Framework | **ESP-IDF** (stabile Version pinnen), NimBLE, `esp_pm`. Portabler C-Kern (`dictula_core`) mit Host-Tests (Unity). |
 | Codec | **Opus** 16 kbps, SILK, 16 kHz mono, 20 ms Frames, Complexity 0, Fixed-Point → ~132 min auf 16 MB. Fallback IMA-ADPCM (~35 min), falls Echtzeitfaktor auf dem C3 < 1,5. Codec-ID im Header. |
 | Audio-DSP | Beide Mics stereo einlesen, (L+R)/2, Hochpass ~100 Hz, feste Verstärkung + Soft-Limiter. |
-| Speicher | Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
+| Speicher | Format: `docs/flash-format.md` (Task_06). Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
 | Transfer | **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
 | Sleep | In der App wählbar (`sleep_mode`): **LIGHT_BUTTON** (Default, ~215 µA, ~33 Tage Standby) oder **DEEP_IMU** (Deep Sleep, Wake über LSM6DSL INT1/GPIO5, danach Wachfenster im Light Sleep; ~96–136 µA, ~50–74 Tage). GPIO9 kann beim C3 nicht aus Deep Sleep wecken. |
 | Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. |

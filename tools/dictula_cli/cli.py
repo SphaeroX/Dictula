@@ -57,6 +57,37 @@ def cmd_dump_pcm(args: argparse.Namespace) -> int:
     return 0 if res.complete and res.missing_frames == 0 and res.device_dropped == 0 else 2
 
 
+def cmd_console(args: argparse.Namespace) -> int:
+    from dictula_cli.console import LineWatcher
+
+    if args.reset:
+        import serial
+
+        # Mit Standard-DTR/RTS öffnen, dann Reset-Puls (RTS bei DTR=0). Wird der Port mit
+        # DTR/RTS=0 geöffnet, liefert er nach dem Chip-Reset keine Daten mehr (am Gerät getestet).
+        s = serial.Serial(args.port, 115200, timeout=0.05)
+        s.dtr = False
+        s.rts = True
+        time.sleep(0.1)
+        s.rts = False
+    else:
+        s = open_port(args.port)
+    watcher = LineWatcher(args.until)
+    if args.command:
+        time.sleep(args.delay)
+        s.write((args.command + "\n").encode())
+    deadline = time.time() + args.timeout
+    while time.time() < deadline and not watcher.matched:
+        for line in watcher.feed(s.read(4096)):
+            if not args.filter or args.filter in line:
+                print(line, flush=True)
+    s.close()
+    if not watcher.matched:
+        print(f"Zeitlimit: '{args.until}' nicht gesehen", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dictula", description="Dictula Referenz-Client")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -67,6 +98,15 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--stereo", action="store_true", help="Rohdaten L/R statt DSP-Mono")
     d.add_argument("--button", action="store_true", help="Mitschnitt per Button statt Dauer")
     d.set_defaults(func=cmd_dump_pcm)
+    c = sub.add_parser("console", help="Entwicklungsbefehl senden und Log bis zu einer Zeile lesen")
+    c.add_argument("--port", required=True)
+    c.add_argument("command", nargs="?", default="", help="z. B. NORTEST, DLOGSTAT")
+    c.add_argument("--until", default=r"$^", help="Regex, bei dem beendet wird")
+    c.add_argument("--timeout", type=float, default=10.0)
+    c.add_argument("--reset", action="store_true", help="Gerät vorher zurücksetzen")
+    c.add_argument("--delay", type=float, default=0.3, help="Wartezeit vor dem Befehl (s)")
+    c.add_argument("--filter", default="", help="nur Zeilen mit diesem Text ausgeben")
+    c.set_defaults(func=cmd_console)
     return p
 
 

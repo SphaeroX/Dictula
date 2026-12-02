@@ -32,7 +32,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 03 | Firmware-Durchstich: Bring-up | erledigt |
 | 04 | Button-State-Machine und LED-Muster | erledigt (Gerätetest durch Nutzer offen) |
 | 05 | I2S-Capture, DSP und CLI `dump-pcm` | erledigt (Hörprobe durch Nutzer offen) |
-| 06 | Flash-Log-Ring (Research) | offen |
+| 06 | Flash-Log-Ring (Research) | erledigt |
 | 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | offen |
 | 08 | Sync-Protokoll über USB und `dictula pull` | offen |
 | 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | offen |
@@ -72,6 +72,9 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_03]** Peripherie-Bring-up nachgewiesen (IMU, NOR-Flash): `docs/hardware/bring-up.md`.
 
 - **[Task_05]** Python-CLI ist ein installierbares Paket: `uv run dictula <befehl>`. Firmware-Konsole läuft über den USB-Serial-JTAG-Treiber (`pcm_dump_init`), Binärrahmen und Logs teilen sich den Port; Hosts finden Rahmen über Magic + CRC.
+
+- **[Task_06]** Aufnahmespeicher `dlog` (Format `docs/flash-format.md`, Research `docs/research/Task_06-nor-log-ring.md`), am Gerät mit Reset-Tests bestätigt. Entwicklungsbefehle: `uv run dictula console --port COM5 <BEFEHL> --until <regex>`.
+- **[Task_06]** FreeRTOS-Tick ist 1 kHz. Nach Änderungen an `sdkconfig.defaults` `firmware/sdkconfig` löschen.
 
 ## Auffälligkeiten & Details
 

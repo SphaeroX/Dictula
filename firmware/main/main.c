@@ -14,6 +14,7 @@
 #include "hal_nor.h"
 #include "led_pattern.h"
 #include "pcm_dump.h"
+#include "storage.h"
 
 static const char *TAG = "dictula";
 
@@ -92,6 +93,9 @@ void app_main(void)
     hal_button_init();
     led_engine_init(&s_leds);
     selftest();
+    if (!storage_init()) {
+        led_engine_play(&s_leds, LED_PAT_ERROR, now_ms());
+    }
     pcm_dump_init();
 
     button_fsm_t fsm;

@@ -35,8 +35,6 @@ Aufnahmen werden stromausfallsicher in einem eigenen Log-Ring auf dem 16-MB-Flas
 
 Vom Nutzer für diesen Task gewählt. Vor dem ersten Code (aber nach der `RUN_`-Umbenennung) wird die Theorie aufgearbeitet. Erst wenn die Aufarbeitung steht, beginnen die Umsetzungsschritte.
 
-<!-- RESEARCH-OFFEN: Nach Abschluss der Aufarbeitung Link eintragen und diese Zeile löschen. -->
-
 - **Zu klärende Fragen:** Wie verhalten sich NOR-Flash (W25Q128) bei Stromausfall während Page-Program und Sector-Erase (teilweise programmierte Bits, „weiche“ Bits)? Welche Header-/Commit-Strategie ist robust (Double-Write, Sequenznummern, CRC-Abdeckung)? Wie erkennt man halb gelöschte Sektoren zuverlässig? Wie vergleichen sich bewährte Designs (z. B. Log-strukturierte FS, Ring-Logger in Zephyr/ESP-IDF)? Welche Timings sind für die Echtzeitfähigkeit realistisch?
 - **Vorgegebene Quellen / Normen / Referenzwerte:** keine vorgegeben; Ausgangspunkt sind die Quellen in `docs/architecture.md`.
 - **Freigabe durch den Nutzer vor der Umsetzung:** nein – nur informieren, wenn das Ergebnis vom Plan dieses Tasks abweicht
@@ -47,7 +45,7 @@ Vorgehen:
 2. Die Theorie in `docs/research/Task_06-<thema>.md` aufarbeiten: Modell und Formeln mit Einheiten, betrachtete Varianten mit Vor- und Nachteilen, gewählter Ansatz mit Begründung, Gültigkeitsgrenzen und Annahmen, numerische Fallstricke.
 3. **Testorakel ableiten:** Referenzwerte, analytische Lösungen, Grenzfälle oder Erhaltungsgrößen festhalten, gegen die die Tests in `tests/` prüfen. Die Tests prüfen gegen diese Werte, nicht gegen die eigene Implementierung.
 4. Weicht das Ergebnis vom Plan dieses Tasks ab, Umsetzungsschritte und Akzeptanzkriterien anpassen und den Nutzer informieren, bevor Code entsteht. Ist oben eine Freigabe verlangt, die Aufarbeitung dem Nutzer vorlegen und erst nach seiner ausdrücklichen Zustimmung mit der Umsetzung beginnen.
-5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/…`
+5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/Task_06-nor-log-ring.md`
 
 ## Umsetzungsschritte
 
@@ -83,6 +81,10 @@ Keine.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- Research ergab keine Abweichung vom Plan; konkretisiert: Lösch-Nachweis über Marker-Byte nach Blank-Check (AN500: 0xFF beweist nichts), Page-Trailer-CRC statt CRC pro Frame (3 % statt 10 % Overhead).
+- Host: 17 `dlog`-Tests grün, Stromausfall-Matrix mit 4 Zufallsvarianten je Operation. Beim ersten Lauf gefundener Fehler: Ein leerer Chunk nach Ausfall wurde `discarded` markiert und hat über die Reparaturregel die ganze Aufnahme verworfen → leere Chunks gelten jetzt nur als DIRTY.
+- Gerät (2026-12-02): NORTEST 16 MB OK, Mount 191 ms, Reset während des Schreibens 3× sauber recovered (Details `docs/hardware/bring-up.md`). Auf dem Gerät liegen danach 4 Testaufnahmen (codec 0xEE).
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -95,12 +97,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** `dictula_core/dlog` (Mount/Recovery, Aufnahme begin/append/end, Auflisten, Lesen mit Offset und Page-CRC-Prüfung, synced/discarded, Pool), NOR-Simulator `tests/firmware/support/nor_sim.c`, HAL Read/Program/Erase/Deep-Power-Down, `main/storage.c` mit Entwicklungsbefehlen (`NORTEST`, `DLOGFILL n`, `DLOGSTAT`, `DLOGPOOL n`), CLI `dictula console`. Format v1 in `docs/flash-format.md`. Zusätzlich `dlog_set_id_floor` (eine rec_id darf nach dem Löschen alter Sektoren nicht erneut vergeben werden; NVS-Anbindung folgt in Task_07).
+- **Learnings & Stolpersteine:** `pdMS_TO_TICKS(5)` war bei 100-Hz-Tick 0 → Task-Watchdog; jetzt `CONFIG_FREERTOS_HZ=1000`. Neue `sdkconfig.defaults`-Werte greifen erst nach Löschen von `firmware/sdkconfig`. Für Resets über USB-Serial-JTAG den Port mit Standard-DTR/RTS öffnen (sonst kommen danach keine Daten), für normale Befehle mit DTR/RTS = 0 (kein Reset). Reparaturregeln immer mit der Ausfall-Matrix prüfen.
+- **Wichtige Entscheidungen und ihre Gründe:** Sektor = Chunk einer Aufnahme (einfache Freigabe, kein GC). Zustände als eigene Marker-Bytes außerhalb der Header-CRC. RAM-Index 12 B × 4096 = 48 KB statisch. Markieren in beliebiger Reihenfolge, Mount vervollständigt. Pool-Ziel 64 Sektoren; bei leerem Pool löscht `dlog_rec_append` inline (bis 400 ms).
+- **Auswirkungen auf Folge-Tasks:** Task_07: `dlog_rec_*` aus einem Writer-Task aufrufen, Puffer ≥ 4 KB wegen möglichem Inline-Erase; `storage_maintain()` im Leerlauf; `next_rec` in NVS sichern und mit `dlog_set_id_floor` setzen. Task_08: `LIST` über `dlog_rec_next`, `READ` über `dlog_read` (sequentieller Lesecache), `COMMIT` → `dlog_mark_synced`; Debugbefehle hängen vorläufig an der Kommandozeile von `pcm_dump.c`. Task_09/10: `hal_nor_power_down()` vor dem Sleep.
+- **Hinweise zu Tests und Befehlen:** `ctest -R dlog` (< 1 s); Gerät: `uv run dictula console --port COM5 DLOGSTAT --until "DLOGSTAT recs" --timeout 60`. `NORTEST` löscht alle Aufnahmen.

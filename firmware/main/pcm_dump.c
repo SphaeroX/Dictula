@@ -12,6 +12,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal_mic.h"
+#include "storage.h"
 
 #define BLOCK_FRAMES 320 /* 20 ms bei 16 kHz */
 #define SETTLE_BLOCKS 5  /* erste ~100 ms nach Mic-Start verwerfen */
@@ -154,6 +155,8 @@ static void cmd_task(void *arg)
             } else {
                 start_capture();
             }
+        } else if (n == 0 && line[0] && !storage_command(line)) {
+            ESP_LOGW(TAG, "unbekannter Befehl: %s", line);
         }
     }
 }
@@ -164,5 +167,5 @@ void pcm_dump_init(void)
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
     usb_serial_jtag_vfs_use_driver();
     xTaskCreate(capture_task, "pcm_cap", 4096, NULL, 6, &s_capture_task);
-    xTaskCreate(cmd_task, "pcm_cmd", 3072, NULL, 4, NULL);
+    xTaskCreate(cmd_task, "pcm_cmd", 6144, NULL, 4, NULL);
 }

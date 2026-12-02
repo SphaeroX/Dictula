@@ -17,5 +17,15 @@ Board am USB des Entwicklungs-PCs (COM5, USB-Serial-JTAG VID 303A/PID 1001). Fla
 
 Für die Sichtprüfung: Nach einem Reset leuchtet rot 0,7 s, dann grün 0,7 s, dann beide 0,7 s. Danach leuchtet grün, solange der Button gedrückt ist (ab Task_04 ersetzt durch die Bedienlogik).
 
+## 2026-12-02 – Task_06 (Log-Ring auf dem W25Q128)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `dictula console --port COM5 NORTEST`: 16 MB Erase + Program mit Adressmuster, dann Zurücklesen | OK: Schreiben 222 s, Lesen 10 s, 0 I/O-Fehler, 0 Abweichungen, CRC geschrieben = gelesen (`10f32f0d`) |
+| Mount über 4 096 Sektoren | 191 ms |
+| `DLOGPOOL 64` | 64 Sektoren in 2,99 s (≈ 47 ms/Sektor inkl. Blank-Check) |
+| `DLOGFILL 3000` (126 KB, 33 Chunks) | 351 ms, beim Zurücklesen alle Page-CRCs und Muster ok |
+| Reset mitten in `DLOGFILL 60000` nach 0,8 / 1,7 / 3,1 s (inkl. Inline-Erase bei leerem Pool) | nach jedem Reboot Mount ok, alle Aufnahmen bis zur Abbruchstelle vollständig lesbar, 0 Fehler |
+
 ---
 Pflege: Jede Bring-up- oder Messsitzung hier mit Datum, Firmware-Stand und Ergebnis ergänzen.
