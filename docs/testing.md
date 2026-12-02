@@ -23,7 +23,7 @@ Alle Tests liegen ausschließlich unter `tests/` im Projektroot (Vorgabe der Roa
 ## Befehle
 
 ```bash
-# Python-CLI
+# Python-CLI (Paket wird mit uv sync installiert; Befehl: uv run dictula ...)
 uv run pytest                                   # alle Tool-Tests
 uv run pytest tests/tools/test_<modul>.py       # eine Datei
 uv run pytest tests/tools/test_<modul>.py::test_<name>   # ein Test

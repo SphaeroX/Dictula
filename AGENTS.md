@@ -25,6 +25,7 @@ Arbeit an Roadmap-Tasks richtet sich nach [Roadmap/AGENTS.md](Roadmap/AGENTS.md)
 ```bash
 uv sync                                          # Python-Dev-Umgebung (.venv)
 uv run pytest                                    # CLI-Tests
+uv run dictula dump-pcm --port COM5 --seconds 10 --out x.wav   # Mikrofon-Mitschnitt (Gerät per USB)
 uv run ruff check . && uv run ruff format --check .   # Python Lint/Format prüfen
 cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/firmware/build && ctest --test-dir tests/firmware/build --output-on-failure   # Firmware-Kern (ab Task_03)
 cd firmware; ..\tools\scripts\idf.ps1 build     # Firmware bauen (PowerShell-Wrapper, setzt ESP-IDF v6.1.1 + Python 3.12)

@@ -1,3 +1,3 @@
-idf_component_register(SRCS "main.c"
+idf_component_register(SRCS "main.c" "pcm_dump.c"
                        INCLUDE_DIRS "."
-                       REQUIRES dictula_core dictula_hal freertos log)
+                       REQUIRES dictula_core dictula_hal freertos log esp_driver_usb_serial_jtag esp_timer)

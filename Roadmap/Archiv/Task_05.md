@@ -62,6 +62,11 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- Probe 16/32/48 kHz am Board: 16 kHz funktioniert direkt, beide Kanäle aktiv.
+- `dictula dump-pcm --seconds 60`: 60,0 s, fehlende Rahmen 0, Geräte-Drops 0, CRC-Fehler 0. Stereo-Rohmitschnitt 5 s: L −72,5 dBFS, R −63,3 dBFS RMS (Raumrauschen, R etwas lauter).
+- **Offen (Nutzer abwesend):** Sprachverständlichkeit hören und bestätigen; L/R-Zuordnung durch Antippen der Mics prüfen (`--stereo`). Echte Sprachaufnahmen nicht ins Repo legen.
+- Low-Power-Modus des ICS-43434 nicht geklärt → Task_09.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -74,12 +79,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** `hal_mic` (I2S std, 16 kHz, Überlaufzähler), `dictula_core/audio_dsp` (10 Host-Tests), `main/pcm_dump.c` (Befehl `DUMP <ms> <m|s>` über USB-Serial-JTAG, Button-Modus mit ms=0, CRC-gerahmte Blöcke à 20 ms), Python-Paket `tools/dictula_cli` mit `dictula dump-pcm` (8 pytest-Tests). Stereo-Debug liefert die oberen 16 Bit roh. Hörprobe und L/R-Antipp-Test durch den Nutzer stehen aus.
+- **Learnings & Stolpersteine:** pyserial setzt beim Öffnen DTR/RTS; bei USB-Serial-JTAG kann das resetten → vor `open()` beide auf False (siehe `cli.open_port`). Damit Logs und Binärdaten sich vertragen, installiert die Firmware den USB-Serial-JTAG-Treiber und biegt die Konsole per `usb_serial_jtag_vfs_use_driver()` darauf um; der Parser sucht Magic + CRC und überspringt Logtext. `[tool.uv] package=false` reichte nicht für `python -m` außerhalb von pytest → Projekt ist jetzt ein Paket (hatchling) mit Skript `dictula`.
+- **Wichtige Entscheidungen und ihre Gründe:** 16 kHz direkt (kein Oversampling), Biquad-HP in Q30 mit int64 (genau, auf dem C3 schnell genug für 16 kHz). Standardverstärkung +24 dB. Debugstream bewusst getrennt vom Sync-Protokoll (Task_08 ersetzt bzw. ergänzt ihn).
+- **Auswirkungen auf Folge-Tasks:** Task_07 nutzt `audio_dsp_process` blockweise (320 Frames = 20 ms = ein Opus-Frame) und `hal_mic_overflows()` als Drop-Zähler. Task_08 muss den USB-Treiber (bereits in `pcm_dump_init`) mitnutzen statt neu zu installieren. Der Pre-Roll braucht laufende Mics ab ARM (Mic-Start + 100 ms Einschwingen).
+- **Hinweise zu Tests und Befehlen:** `uv run pytest tests/tools/test_pcm_stream.py`, `ctest -R audio_dsp`, Gerät: `uv run dictula dump-pcm --port COM5 --seconds 60 --out x.wav`.

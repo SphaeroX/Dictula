@@ -31,7 +31,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 02 | Kern-Screens entwerfen (Abnahme) | offen |
 | 03 | Firmware-Durchstich: Bring-up | erledigt |
 | 04 | Button-State-Machine und LED-Muster | erledigt (Gerätetest durch Nutzer offen) |
-| 05 | I2S-Capture, DSP und CLI `dump-pcm` | offen |
+| 05 | I2S-Capture, DSP und CLI `dump-pcm` | erledigt (Hörprobe durch Nutzer offen) |
 | 06 | Flash-Log-Ring (Research) | offen |
 | 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | offen |
 | 08 | Sync-Protokoll über USB und `dictula pull` | offen |
@@ -71,11 +71,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_03]** ESP-IDF v6.1.1 mit Python 3.12; Firmware immer über `tools/scripts/idf.ps1` bauen/flashen, Logs mit `tools/scripts/serial_capture.py` lesen (Board = COM5). Details: `docs/architecture.md`, `docs/testing.md`.
 - **[Task_03]** Peripherie-Bring-up nachgewiesen (IMU, NOR-Flash): `docs/hardware/bring-up.md`.
 
+- **[Task_05]** Python-CLI ist ein installierbares Paket: `uv run dictula <befehl>`. Firmware-Konsole läuft über den USB-Serial-JTAG-Treiber (`pcm_dump_init`), Binärrahmen und Logs teilen sich den Port; Hosts finden Rahmen über Magic + CRC.
+
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

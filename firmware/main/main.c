@@ -1,5 +1,6 @@
 /* Dictula Firmware: Boot-Selbsttest, dann Bedienschleife (Button-FSM + LED-Muster).
- * Der Recorder ist bis Task_07 nur simuliert (Log). */
+ * Der Recorder ist bis Task_07 nur simuliert (Log); der PCM-Debugmitschnitt (Task_05) hängt am
+ * Button. */
 #include <stdio.h>
 
 #include "button_fsm.h"
@@ -12,6 +13,7 @@
 #include "hal_led.h"
 #include "hal_nor.h"
 #include "led_pattern.h"
+#include "pcm_dump.h"
 
 static const char *TAG = "dictula";
 
@@ -49,10 +51,14 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
 {
     (void)ctx;
     uint32_t now = now_ms();
+    if (ev != BUTTON_EV_ARM && ev != BUTTON_EV_RECORD_START) {
+        pcm_dump_button(false);
+    }
     switch (ev) {
     case BUTTON_EV_ARM:
         ESP_LOGI(TAG, "EV arm t=%lu (pre-roll ab hier)", (unsigned long)t);
         led_engine_play(&s_leds, LED_PAT_ARMED, now);
+        pcm_dump_button(true);
         break;
     case BUTTON_EV_SHORT_CLICK:
         ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
@@ -86,6 +92,7 @@ void app_main(void)
     hal_button_init();
     led_engine_init(&s_leds);
     selftest();
+    pcm_dump_init();
 
     button_fsm_t fsm;
     button_fsm_init(&fsm, BUTTON_HOLD_DEFAULT_MS, on_button, NULL);

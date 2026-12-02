@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Firmware | `firmware/` | C (C11) | ESP-IDF **v6.1.1** (gepinnt), NimBLE, `esp_pm` |
 | Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
-| CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot; BLE später über `bleak` |
+| CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot, installierbares Paket (hatchling) mit Befehl `uv run dictula`; `pyserial` für USB; BLE später über `bleak` |
 | App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android; BLE z. B. `flutter_blue_plus` (Task_12 entscheidet) |
 | Cloud | – | – | Cloudflare R2, ggf. Worker (Task_18), Claude-Routine |
 
@@ -61,6 +61,14 @@ Bekannte Eigenheiten (akzeptiert):
 | Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. |
 | Handy | **Android** (Flutter). Hintergrund-Sync per Foreground Service. |
 | Claude-Pipeline | App lädt Audio (+ Transkript) in Cloud-Speicher (Google Drive oder R2, offen). Claude-Routine im Abo holt neue Dateien geplant/ereignisbasiert ab. **Claude kann Audio nicht selbst transkribieren** → Transkription auf dem Handy (whisper.cpp / sherpa-onnx) oder in der Pipeline nötig. |
+
+## Audio-Pegel und Mikrofone (Task_05)
+
+- I2S Philips, Master, 16 kHz, 32-Bit-Slots stereo (BCLK 1,024 MHz). Die ICS-43434 liefern bei 16 kHz auf beiden Kanälen Daten (Probe am Board: L ≈ R ≈ 1 900 LSB24 RMS Raumrauschen); 32/48 kHz + Dezimierung ist daher nicht nötig. Erste 100 ms nach Mic-Start werden verworfen.
+- DSP (`dictula_core/audio_dsp`): (L+R)/2 → Butterworth-Hochpass 100 Hz (Q30-Biquad, int64) → Verstärkung Q8 → weicher Limiter ab 24 576 → int16.
+- Standardverstärkung **+24 dB** (`AUDIO_GAIN_DEFAULT_Q8`). Gemessen mit +18 dB im ruhigen Raum: Grundrauschen −55 dBFS; Sprache in 10–30 cm landet rechnerisch bei −26 … −36 dBFS (Empfindlichkeit −26 dBFS @ 94 dB SPL). Feinabstimmung, sobald der Nutzer echte Sprachmitschnitte gehört hat.
+- Debug-Mitschnitt: `uv run dictula dump-pcm --port COM5 --seconds N [--stereo] [--button] --out x.wav`; Rahmenformat in `tools/dictula_cli/pcm_stream.py`. 60 s Mitschnitt ohne Drops belegt (2026-12-02).
+- Offen: ob der ICS-43434 bei 1 MHz BCLK in einem Low-Power-Modus läuft (Datenblatt in Task_09 prüfen, Strommessung fehlt).
 
 ## Bedienung und LED-Muster
 

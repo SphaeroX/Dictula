@@ -3,7 +3,9 @@ name = "dictula-cli"
 version = "0.0.0"
 description = "Referenz-Client für das Dictula-Diktiergerät (USB/BLE)"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pyserial>=3.5",
+]
 
 [dependency-groups]
 dev = [
@@ -12,8 +14,15 @@ dev = [
     "ruff>=0.8",
 ]
 
-[tool.uv]
-package = false
+[project.scripts]
+dictula = "dictula_cli.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tools/dictula_cli"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/tools"]
