@@ -66,6 +66,10 @@ Ersetzt bei diesem Task die automatisierten Tests. Erst ausfüllen, wenn der Nut
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- 2026-12-03: Erster Entwurf als Design-Canvas veröffentlicht: https://claude.ai/artifact/1jfWL8Mv6CoXr4M2FHHEpf (Version 3). 9 Screens à 390 × 844 hell, dieselben 9 in einer Reihe dunkel: Aufnahmeliste (Sync läuft, leer, Gerät nicht erreichbar), Detail (mit Transkript; wird transkribiert + Lösch-Dialog), Einrichtung (Pairing-Geste Dreifachklick, Suche/Kopplung, Erfolg + R2-Platzhalterfelder, Kopplung fehlgeschlagen). Alle Farben, Abstände, Radien und Komponenten aus dem Design-System-Entwurf (Task_01, https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6); neue Muster nur als Zusammensetzung (Banner = error-container, Speicherzeile = Geräte-Pille-Meter, Schritt-Punkte).
+- Inhalte aus der Firmware übernommen: Pairing nur nach Dreifachklick (120 s), Gerät nach Kurzklick 60 s sichtbar, Zeit „geschätzt“, Opus 16 kbps.
+- **Abnahme offen** (Nutzer abwesend). Setzt die Abnahme von Task_01 voraus; Änderungen am Design-System wirken sich hier aus. Datei zurück in `Task_02.md` umbenannt.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitte "Design-Abnahme" und "Abschluss- und Archivierungs-Workflow".
