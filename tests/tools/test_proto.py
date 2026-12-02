@@ -65,3 +65,18 @@ def test_hello_and_status() -> None:
     f = dict(VEC["status"]["fields"])
     f.pop("status")
     assert s.__dict__ == f
+
+
+@pytest.mark.parametrize("case", VEC["config"], ids=lambda c: f"key{c['key']}={c['value']}")
+def test_config_set_vectors(case) -> None:
+    from dictula_cli.proto import CONFIG_SET, config_set_payload, parse_config_response
+
+    req = encode_frame(CONFIG_SET, 0, config_set_payload(case["key"], case["value"]))
+    expected = bytes.fromhex(case["request"])
+    # seq unterscheidet sich (Vektor nutzt 100+i): Nutzdaten vergleichen
+    assert req[8:-4] == expected[8:-4]
+    frames = list(FrameParser().feed(bytes.fromhex(case["response"])))
+    status, value = parse_config_response(frames[0].payload)
+    assert status == case["status"]
+    if status == 0:
+        assert value == case["stored"]

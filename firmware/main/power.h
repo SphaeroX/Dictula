@@ -24,3 +24,13 @@ void power_busy_acquire(void);
 void power_busy_release(void);
 /* Entwicklungsbefehle: SLEEPTEST <s>, BATT. true = erkannt. */
 bool power_command(const char *line);
+/* Ganz am Anfang von app_main: Pin-Holds aus dem Deep Sleep lösen. */
+void power_early_init(void);
+/* Hauptschleife bereit (für die Wake-to-Ready-Messung). */
+void power_mark_ready(void);
+/* Ergebnis des IMU-Selbsttests beim Boot (WHO_AM_I). */
+void power_set_imu_ok(bool ok);
+/* DEEP_IMU gewählt, aber IMU stumm oder INT1 hängt -> Light Sleep. */
+bool power_imu_fallback(void);
+/* Wie lange die Hauptschleife höchstens blockieren darf (Wachfenster). */
+uint32_t power_wait_timeout_ms(void);

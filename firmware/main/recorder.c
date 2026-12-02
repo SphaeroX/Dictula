@@ -5,6 +5,7 @@
 
 #include "audio_dsp.h"
 #include "codec.h"
+#include "devtime.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -74,7 +75,7 @@ static void capture_task(void *arg)
                     int64_t now = esp_timer_get_time();
                     int64_t isr = power_button_isr_us();
                     ESP_LOGI(TAG, "LATENCY erster Audioblock %lld ms nach Druck, %lld ms nach IRQ",
-                             (long long)(now / 1000 - s_press_ms),
+                             (long long)((int32_t)(devtime_ms() - s_press_ms)),
                              isr ? (long long)((now - isr) / 1000) : -1LL);
                     first = false;
                 }
@@ -180,8 +181,7 @@ static void writer_task(void *arg)
             }
             if (keep) {
                 storage_lock();
-                int err = dlog_rec_append(storage_log(), &it[1], (uint16_t)(len - 1),
-                                          (uint32_t)(esp_timer_get_time() / 1000));
+                int err = dlog_rec_append(storage_log(), &it[1], (uint16_t)(len - 1), devtime_ms());
                 storage_unlock();
                 if (err == DLOG_OK) {
                     frames++;
@@ -296,7 +296,7 @@ bool recorder_command(const char *line)
         return true;
     }
     /* Simuliert: Druck, 1 s Haltezeit, dann secs Sekunden Aufnahme, 250 ms Nachlauf */
-    recorder_arm((uint32_t)(esp_timer_get_time() / 1000));
+    recorder_arm(devtime_ms());
     vTaskDelay(pdMS_TO_TICKS(1000));
     recorder_start();
     vTaskDelay(pdMS_TO_TICKS(secs * 1000));

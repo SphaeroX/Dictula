@@ -38,8 +38,8 @@
    "valid": true,
    "type": 131,
    "seq": 3,
-   "payload": "000010ab00550f0f0000ff100e0000",
-   "bytes": "d1c7018303000f00000010ab00550f0f0000ff100e00002b65760b"
+   "payload": "000010ab00550f0f0000ff100e00000501",
+   "bytes": "d1c7018303001100000010ab00550f0f0000ff100e0000050178983e87"
   },
   {
    "name": "list_req",
@@ -206,8 +206,140 @@
    "recs": 15,
    "recording": 0,
    "battery_pct": 255,
-   "uptime_s": 3600
+   "uptime_s": 3600,
+   "flags": 5,
+   "sleep_mode": 1
   },
-  "bytes": "000010ab00550f0f0000ff100e0000"
- }
+  "bytes": "000010ab00550f0f0000ff100e00000501"
+ },
+ "config": [
+  {
+   "key": 1,
+   "value": 1500,
+   "status": 0,
+   "stored": 1500,
+   "request": "d1c70109640006000100dc050000670e4b24",
+   "response": "d1c7018964000700000100dc0500006a55f50a"
+  },
+  {
+   "key": 1,
+   "value": 100,
+   "status": 0,
+   "stored": 500,
+   "request": "d1c7010965000600010064000000c7c18415",
+   "response": "d1c7018965000700000100f4010000a7a5f4a9"
+  },
+  {
+   "key": 1,
+   "value": 9000,
+   "status": 0,
+   "stored": 2000,
+   "request": "d1c7010966000600010028230000f8657a15",
+   "response": "d1c7018966000700000100d00700007d87cb1b"
+  },
+  {
+   "key": 2,
+   "value": 0,
+   "status": 0,
+   "stored": 0,
+   "request": "d1c70109670006000200000000000003a123",
+   "response": "d1c7018967000700000200000000000f85ca7f"
+  },
+  {
+   "key": 2,
+   "value": 1,
+   "status": 0,
+   "stored": 1,
+   "request": "d1c7010968000600020001000000e83f166a",
+   "response": "d1c701896800070000020001000000ac168e54"
+  },
+  {
+   "key": 2,
+   "value": 2,
+   "status": 2,
+   "stored": 0,
+   "request": "d1c701096900060002000200000038fb6197",
+   "response": "d1c701896900010002fd8f4a79"
+  },
+  {
+   "key": 3,
+   "value": 0,
+   "status": 0,
+   "stored": 0,
+   "request": "d1c701096a000600030000000000155b031d",
+   "response": "d1c701896a00070000030000000000ad1b027f"
+  },
+  {
+   "key": 3,
+   "value": 2,
+   "status": 0,
+   "stored": 2,
+   "request": "d1c701096b000600030002000000a0f8c858",
+   "response": "d1c701896b00070000030002000000e60c8514"
+  },
+  {
+   "key": 3,
+   "value": 3,
+   "status": 2,
+   "stored": 0,
+   "request": "d1c701096c000600030003000000bc84a802",
+   "response": "d1c701896c000100028d00aab1"
+  },
+  {
+   "key": 3,
+   "value": -1,
+   "status": 2,
+   "stored": 0,
+   "request": "d1c701096d0006000300ffffffff8f606421",
+   "response": "d1c701896d000100023d29ca8c"
+  },
+  {
+   "key": 4,
+   "value": 0,
+   "status": 0,
+   "stored": 0,
+   "request": "d1c701096e000600040000000000d7cbed09",
+   "response": "d1c701896e000700000400000000009758ded2"
+  },
+  {
+   "key": 4,
+   "value": 1,
+   "status": 2,
+   "stored": 0,
+   "request": "d1c701096f0006000400010000008cc7935e",
+   "response": "d1c701896f000100025d7a0af6"
+  },
+  {
+   "key": 5,
+   "value": 60,
+   "status": 0,
+   "stored": 60,
+   "request": "d1c701097000060005003c00000030ee2b41",
+   "response": "d1c70189700007000005003c000000e623ff5f"
+  },
+  {
+   "key": 5,
+   "value": 5,
+   "status": 0,
+   "stored": 15,
+   "request": "d1c70109710006000500050000002532ca23",
+   "response": "d1c70189710007000005000f00000069abef7c"
+  },
+  {
+   "key": 5,
+   "value": 3600,
+   "status": 0,
+   "stored": 600,
+   "request": "d1c70109720006000500100e00008103a4a5",
+   "response": "d1c7018972000700000500580200001d2e53b0"
+  },
+  {
+   "key": 99,
+   "value": 1,
+   "status": 2,
+   "stored": 0,
+   "request": "d1c70109730006006300010000000899f076",
+   "response": "d1c701897300010002de001a53"
+  }
+ ]
 }

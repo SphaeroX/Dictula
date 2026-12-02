@@ -126,7 +126,9 @@ static void test_hello_and_status_layout(void)
                         .recs = 15,
                         .recording = 0,
                         .battery_pct = 255,
-                        .uptime_s = 3600};
+                        .uptime_s = 3600,
+                        .flags = 0x05,
+                        .sleep_mode = 1};
     n = 1 + proto_put_status(&out[1], &s);
     TEST_ASSERT_EQUAL_size_t(sizeof pv_status, n);
     TEST_ASSERT_EQUAL_MEMORY(pv_status, out, n);
@@ -155,7 +157,7 @@ static uint8_t f_set_time(void *c, uint64_t t, uint8_t *ts)
 static uint8_t f_status(void *c, proto_status_t *s)
 {
     (void)c;
-    *s = (proto_status_t){4096, 171, 3925, 15, 0, 255, 3600};
+    *s = (proto_status_t){4096, 171, 3925, 15, 0, 255, 3600, 0x05, 1};
     return PROTO_ST_OK;
 }
 static uint8_t f_list(void *c, uint32_t after, uint8_t max, proto_list_entry_t *out, uint8_t *n)

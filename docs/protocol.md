@@ -39,7 +39,7 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 |---|---|---|---|
 | 0x01 | HELLO | – | `proto` u8, `fw` u32 (Build-Nummer), `boot_id` u32, `rtc_ms` u32, `time_state` u8, `codec` u8, `max_payload` u16 |
 | 0x02 | SET_TIME | `unix_ms` u64 | `time_state` u8 |
-| 0x03 | STATUS | – | `sectors_total` u16, `sectors_used` u16, `sectors_free` u16, `recs` u16, `recording` u8, `battery_pct` u8 (255 = unbekannt), `uptime_s` u32 |
+| 0x03 | STATUS | – | `sectors_total` u16, `sectors_used` u16, `sectors_free` u16, `recs` u16, `recording` u8, `battery_pct` u8 (255 = unbekannt), `uptime_s` u32, `flags` u8, `sleep_mode` u8 |
 | 0x04 | LIST | `after_id` u32, `max` u8 | `count` u8, dann `count` × Eintrag (32 B) |
 | 0x05 | READ | `rec_id` u32, `offset` u32, `len` u16 | `rec_id` u32, `offset` u32, Daten (0 … len B) |
 | 0x06 | COMMIT | `rec_id` u32, `crc` u32 | – |
@@ -64,11 +64,23 @@ Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und mar
 
 ## Konfiguration (CONFIG_GET/SET)
 
-| key | Name | Bereich | Default |
-|---|---|---|---|
-| 1 | hold_ms | 500 … 2000 | 1000 |
+| key | Name | Bereich | Default | Wirkung |
+|---|---|---|---|---|
+| 1 | hold_ms | 500 … 2000 (begrenzt) | 1000 | Haltezeit bis Aufnahmestart |
+| 2 | sleep_mode | 0 = LIGHT_BUTTON, 1 = DEEP_IMU | 0 | beim nächsten Einschlafen |
+| 3 | imu_wake_threshold | 0 = empfindlich (62,5 mg), 1 = mittel (156 mg), 2 = unempfindlich (312 mg) | 1 | beim nächsten Deep Sleep |
+| 4 | imu_wake_source | 0 = Bewegung (Tap reserviert, siehe `docs/research/Task_10-deep-sleep-imu.md`) | 0 | – |
+| 5 | awake_window_s | 15 … 600 (begrenzt) | 60 | Wachfenster nach Wake im DEEP_IMU-Modus |
 
-Weitere Schlüssel (Sleep-Modus, IMU-Schwelle) ergänzen Task_09/10.
+Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_source) → BAD_ARG; Bereichswerte werden begrenzt und der gespeicherte Wert zurückgegeben. Alle Werte liegen in NVS und überleben Resets.
+
+### STATUS-flags
+
+| Bit | Bedeutung |
+|---|---|
+| 0 | IMU-Fallback aktiv: DEEP_IMU gewählt, aber IMU stumm oder INT1 dauerhaft aktiv → Gerät nutzt LIGHT_BUTTON |
+| 1 | Akku niedrig (Schätzung) |
+| 2 | Uhr in dieser Boot-Sitzung synchronisiert |
 
 ## Zeitbasis
 

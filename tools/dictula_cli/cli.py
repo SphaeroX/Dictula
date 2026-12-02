@@ -77,10 +77,16 @@ def cmd_console(args: argparse.Namespace) -> int:
         time.sleep(args.delay)
         s.write((args.command + "\n").encode())
     deadline = time.time() + args.timeout
-    while time.time() < deadline and not watcher.matched:
-        for line in watcher.feed(s.read(4096)):
-            if not args.filter or args.filter in line:
-                print(line, flush=True)
+    import serial
+
+    try:
+        while time.time() < deadline and not watcher.matched:
+            for line in watcher.feed(s.read(4096)):
+                if not args.filter or args.filter in line:
+                    print(line, flush=True)
+    except serial.SerialException:
+        print("Verbindung getrennt (Gerät schläft oder startet neu)", file=sys.stderr)
+        return 0 if watcher.matched else 1
     s.close()
     if not watcher.matched:
         print(f"Zeitlimit: '{args.until}' nicht gesehen", file=sys.stderr)
@@ -101,7 +107,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(
             f"Aufnahmen: {s.recs}, Sektoren belegt {s.sectors_used}/{s.sectors_total}, "
             f"frei {s.sectors_free}, nimmt auf: {'ja' if s.recording else 'nein'}, "
-            f"Laufzeit {s.uptime_s} s, Akku "
+            f"Laufzeit {s.uptime_s} s, Schlafmodus {['LIGHT_BUTTON', 'DEEP_IMU'][s.sleep_mode]}"
+            f"{' (IMU-Fallback aktiv)' if s.flags & 1 else ''}, Akku "
             f"{'unbekannt' if s.battery_pct == 255 else str(s.battery_pct) + ' % (geschätzt)'}"
         )
         for e in dev.list_all() if args.list else []:
@@ -133,6 +140,25 @@ def cmd_pull(args: argparse.Namespace) -> int:
         f"geholt {res.pulled}, schon vorhanden {res.skipped}, als synchronisiert markiert "
         f"{res.committed}"
     )
+    return 0
+
+
+def cmd_config(args: argparse.Namespace) -> int:
+    from dictula_cli.client import UsbDevice
+    from dictula_cli.proto import CONFIG_KEYS, SLEEP_MODES
+
+    with UsbDevice(args.port) as dev:
+        if args.action == "get":
+            for name, key in CONFIG_KEYS.items():
+                print(f"{name}={dev.config(key)}")
+            return 0
+        for item in args.items:
+            name, _, raw = item.partition("=")
+            if name not in CONFIG_KEYS or not raw:
+                print(f"Unbekannt: {item} (Schlüssel: {', '.join(CONFIG_KEYS)})", file=sys.stderr)
+                return 2
+            value = SLEEP_MODES[raw] if name == "sleep_mode" and raw in SLEEP_MODES else int(raw)
+            print(f"{name}={dev.config(CONFIG_KEYS[name], value)}")
     return 0
 
 
@@ -171,9 +197,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-commit", action="store_true", help="auf dem Gerät nicht als synchronisiert markieren"
     )
     pl.set_defaults(func=cmd_pull)
+    cf = sub.add_parser("config", help="Einstellungen lesen/setzen, z. B. set sleep_mode=DEEP_IMU")
+    cf.add_argument("--port", required=True)
+    cf.add_argument("action", choices=["get", "set"])
+    cf.add_argument("items", nargs="*", help="name=wert")
+    cf.set_defaults(func=cmd_config)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    from dictula_cli.client import ProtocolError
+
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except ProtocolError as e:
+        print(f"Fehler: {e}", file=sys.stderr)
+        return 3

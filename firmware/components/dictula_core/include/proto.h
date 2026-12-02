@@ -85,7 +85,13 @@ typedef struct {
     uint16_t sectors_total, sectors_used, sectors_free, recs;
     uint8_t recording, battery_pct;
     uint32_t uptime_s;
+    uint8_t flags; /* PROTO_STATUS_F_* */
+    uint8_t sleep_mode;
 } proto_status_t;
+
+#define PROTO_STATUS_F_IMU_FALLBACK 0x01u
+#define PROTO_STATUS_F_BATTERY_LOW 0x02u
+#define PROTO_STATUS_F_TIME_SYNCED 0x04u
 
 void proto_put_list_entry(uint8_t *out, const proto_list_entry_t *e);
 void proto_get_list_entry(const uint8_t *in, proto_list_entry_t *e);

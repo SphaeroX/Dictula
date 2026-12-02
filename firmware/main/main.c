@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "button_fsm.h"
+#include "devtime.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -26,7 +27,7 @@ static QueueHandle_t s_led_q; /* LED-Wünsche aus anderen Tasks */
 
 static uint32_t now_ms(void)
 {
-    return (uint32_t)(esp_timer_get_time() / 1000);
+    return devtime_ms();
 }
 
 static void led_request(led_pattern_id_t p)
@@ -41,9 +42,10 @@ static void selftest(void)
     if (err == ESP_OK) {
         err = hal_imu_read(LSM6DSL_REG_WHO_AM_I, &who, 1);
     }
-    /* IMU im Power-down halten (Beschleunigung und Gyro aus), bis Task_10 sie nutzt */
-    hal_imu_write(0x10, 0x00);
-    hal_imu_write(0x11, 0x00);
+    /* IMU zunächst aus; power.c schaltet die Wake-Erkennung im Modus DEEP_IMU ein */
+    if (who == LSM6DSL_WHO_AM_I_VALUE) {
+        hal_imu_power_down();
+    }
     ESP_LOGI(TAG, "SELFTEST imu who_am_i=0x%02x %s", who,
              who == LSM6DSL_WHO_AM_I_VALUE ? "OK" : "FAIL");
 
@@ -122,6 +124,7 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
 
 void app_main(void)
 {
+    power_early_init();
     s_led_q = xQueueCreate(8, sizeof(led_pattern_id_t));
     hal_led_init();
     hal_button_init();
@@ -131,6 +134,7 @@ void app_main(void)
         led_request(LED_PAT_ERROR);
     }
     sync_init();
+    power_set_imu_ok(hal_imu_read(LSM6DSL_REG_WHO_AM_I, (uint8_t[1]){0}, 1) == ESP_OK);
     power_init();
     recorder_init(on_recorder);
     pcm_dump_init();
@@ -138,6 +142,7 @@ void app_main(void)
     button_fsm_t fsm;
     button_fsm_init(&fsm, sync_hold_ms(), on_button, NULL);
     ESP_LOGI(TAG, "READY hold=%lu ms", (unsigned long)button_fsm_hold_ms(&fsm));
+    power_mark_ready();
 
     uint8_t last_out = 0xFF;
     for (;;) {
@@ -168,7 +173,7 @@ void app_main(void)
         };
         if (power_update(&in)) {
             /* Nichts zu tun: blockieren, Light Sleep übernimmt; Button weckt per Interrupt */
-            power_wait_button(60000);
+            power_wait_button(power_wait_timeout_ms());
         } else {
             vTaskDelay(pdMS_TO_TICKS(5));
         }

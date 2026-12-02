@@ -16,5 +16,8 @@ bool sync_usb_feed(uint8_t b, sync_write_fn write);
 void sync_handle_frame(const uint8_t *frame, size_t len, sync_write_fn write);
 /* Aktuelle Haltezeit (CONFIG key 1). */
 uint32_t sync_hold_ms(void);
+/* Aktuelle Konfiguration (CONFIG_GET/SET, NVS). */
+#include "dconfig.h"
+const dconfig_t *sync_config(void);
 /* Zeitbasis für neue Aufnahmen. */
 uint8_t sync_time_state(void);

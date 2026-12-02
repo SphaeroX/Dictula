@@ -13,8 +13,8 @@ static const uint8_t pv_set_time_req[] = {209,199,1,2,2,0,8,0,123,174,87,56,162,
 static const uint8_t pv_set_time_req_pl[] = {123,174,87,56,162,1,0,0};
 static const uint8_t pv_status_req[] = {209,199,1,3,3,0,0,0,56,167,139,47};
 static const uint8_t pv_status_req_pl[] = {0};
-static const uint8_t pv_status_resp[] = {209,199,1,131,3,0,15,0,0,0,16,171,0,85,15,15,0,0,255,16,14,0,0,43,101,118,11};
-static const uint8_t pv_status_resp_pl[] = {0,0,16,171,0,85,15,15,0,0,255,16,14,0,0};
+static const uint8_t pv_status_resp[] = {209,199,1,131,3,0,17,0,0,0,16,171,0,85,15,15,0,0,255,16,14,0,0,5,1,120,152,62,135};
+static const uint8_t pv_status_resp_pl[] = {0,0,16,171,0,85,15,15,0,0,255,16,14,0,0,5,1};
 static const uint8_t pv_list_req[] = {209,199,1,4,4,0,5,0,0,0,0,0,16,153,160,129,177};
 static const uint8_t pv_list_req_pl[] = {0,0,0,0,16};
 static const uint8_t pv_list_resp[] = {209,199,1,132,4,0,66,0,0,2,7,0,0,0,182,169,1,0,241,11,0,0,3,0,0,0,50,239,0,0,192,120,16,107,0,2,56,1,30,0,0,0,12,0,0,0,40,0,0,0,1,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,107,210,94,100};
@@ -44,7 +44,7 @@ static const proto_vec_t proto_vectors[] = {
  {"hello_resp", true, 129, 1, pv_hello_resp, 30, pv_hello_resp_pl, 18},
  {"set_time_req", true, 2, 2, pv_set_time_req, 20, pv_set_time_req_pl, 8},
  {"status_req", true, 3, 3, pv_status_req, 12, pv_status_req_pl, 0},
- {"status_resp", true, 131, 3, pv_status_resp, 27, pv_status_resp_pl, 15},
+ {"status_resp", true, 131, 3, pv_status_resp, 29, pv_status_resp_pl, 17},
  {"list_req", true, 4, 4, pv_list_req, 17, pv_list_req_pl, 5},
  {"list_resp", true, 132, 4, pv_list_resp, 78, pv_list_resp_pl, 66},
  {"read_req", true, 5, 5, pv_read_req, 22, pv_read_req_pl, 10},
@@ -68,4 +68,24 @@ static const uint8_t pv_entry0[] = {7,0,0,0,182,169,1,0,241,11,0,0,3,0,0,0,50,23
 static const uint8_t pv_entry1[] = {12,0,0,0,40,0,0,0,1,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0};
 #define PV_ENTRY1_INIT {.rec_id = 12u, .bytes = 40u, .frames = 1u, .boot_id = 4u, .rtc_ms = 0u, .unix_s = 0u, .codec = 1u, .time_flags = 0u, .preskip = 0u, .chunks = 1u}
 static const uint8_t pv_hello[] = {0,1,8,0,0,0,4,0,0,0,64,226,1,0,2,0,0,16};
-static const uint8_t pv_status[] = {0,0,16,171,0,85,15,15,0,0,255,16,14,0,0};
+static const uint8_t pv_status[] = {0,0,16,171,0,85,15,15,0,0,255,16,14,0,0,5,1};
+typedef struct { uint16_t key; int32_t value; uint8_t status; int32_t stored; } pv_config_t;
+static const pv_config_t pv_config[] = {
+ {1, 1500, 0, 1500},
+ {1, 100, 0, 500},
+ {1, 9000, 0, 2000},
+ {2, 0, 0, 0},
+ {2, 1, 0, 1},
+ {2, 2, 2, 0},
+ {3, 0, 0, 0},
+ {3, 2, 0, 2},
+ {3, 3, 2, 0},
+ {3, -1, 2, 0},
+ {4, 0, 0, 0},
+ {4, 1, 2, 0},
+ {5, 60, 0, 60},
+ {5, 5, 0, 15},
+ {5, 3600, 0, 600},
+ {99, 1, 2, 0},
+};
+#define PV_CONFIG_COUNT (sizeof pv_config / sizeof pv_config[0])

@@ -167,7 +167,9 @@ size_t proto_put_status(uint8_t *o, const proto_status_t *s)
     o[8] = s->recording;
     o[9] = s->battery_pct;
     put32(o + 10, s->uptime_s);
-    return 14;
+    o[14] = s->flags;
+    o[15] = s->sleep_mode;
+    return 16;
 }
 
 /* ---------- Dispatcher ---------- */

@@ -98,6 +98,16 @@ Bekannte Eigenheiten (akzeptiert):
 - Gemessen am Gerät (2026-12-02, mit USB, per Testbefehl erzwungen): automatischer Light Sleep 29 998 von 30 000 ms bei einem einzigen Aufwachen; Wake-to-Record (Druck bis erster Audioblock) 122 ms = Mic-Start + 100 ms Einschwingen. Der Ruhestrom ist mangels µA-Messgerät **gerechnet, nicht gemessen**.
 - Watchdogs: Task-WDT 5 s, Interrupt-WDT 300 ms, RTC-WDT im Bootloader; Brownout-Erkennung Stufe 7.
 
+## Deep Sleep mit IMU-Wake (Task_10)
+
+Research: `docs/research/Task_10-deep-sleep-imu.md`. Kern: `dictula_core/power_fsm` (Wachfenster, Fallback, 24-h-Timer), `dconfig` (Schlüssel/Bereiche), `rtc_state`; Firmware: `main/power.c`, `main/rtcmem.c`, `main/devtime.h`.
+
+- Modus per `CONFIG_SET` (`dictula config --port COM5 set sleep_mode=DEEP_IMU`), gespeichert in NVS (`cfg1`…`cfg5`), wirkt beim nächsten Einschlafen.
+- DEEP_IMU: IMU-Wake-up (12,5 Hz Low-Power, ±2 g, Latch auf INT1/GPIO5) ist auch im Wachzustand aktiv; jede Bewegung, jeder Tastendruck, Aufnahme und USB verlängern das Wachfenster (Default 60 s). Danach: Flash-CS halten, Latch quittieren (INT1 fällt erst mit dem nächsten Sample, ≥ 80 ms warten), Akkustand + `sleep_at_ms` in RTC-Speicher, Deep Sleep mit GPIO5-HIGH- und 24-h-Timer-Wake. Kein Deep Sleep mit USB.
+- Über Deep Sleep bleiben `boot_id` und die Gerätezeit (`devtime_ms()` = RTC-Zeit) erhalten → Zeitanker und Aufnahme-Zeitstempel gelten weiter. Der dlog-Index (48 KB) passt nicht in 8 KB RTC-Speicher; der Mount (≈ 214 ms) läuft beim Wake neu.
+- Fallback: IMU stumm oder INT1 hängt → Light Sleep mit Button-Wake bis zum nächsten Kaltstart, `STATUS.flags` Bit 0.
+- Gemessen (2026-12-03): Deep-Sleep-Wake über GPIO5 nach 444 ms ausgelöst (`DEEPTEST imu`), Timer-Wake 3/3 korrekt, **Wake-to-Ready 412 ms**, Aufnahmen und Zeitstempel bleiben erhalten. Tap-Erkennung nicht umgesetzt (braucht ≥ 416 Hz, ~150 µA).
+
 ## Bedienung und LED-Muster
 
 Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04); die Konstanten im Header sind maßgeblich.

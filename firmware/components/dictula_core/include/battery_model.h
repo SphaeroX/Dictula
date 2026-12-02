@@ -17,6 +17,7 @@ typedef enum {
     BM_STATE_RECORDING, /* Mics + Opus + Flash */
     BM_STATE_RADIO,     /* BLE-Sync (Task_11) */
     BM_STATE_USB,       /* am USB: lädt */
+    BM_STATE_DEEP,      /* Deep Sleep mit IMU-Wake (DEEP_IMU) */
     BM_STATE_COUNT
 } bm_state_t;
 

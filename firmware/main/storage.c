@@ -11,6 +11,7 @@
 #include "hal_nor.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "rtcmem.h"
 
 static const char *TAG = "storage";
 
@@ -68,6 +69,11 @@ static void nvs_setup(void)
         return;
     }
     nvs_get_u32(s_nvs, "boot_id", &s_boot_id);
+    if (rtcmem_deep_wake()) {
+        /* Deep-Sleep-Wake: gleiche Sitzung, Gerätezeit läuft über die RTC weiter */
+        s_boot_id = rtcmem()->boot_id;
+        return;
+    }
     s_boot_id++;
     nvs_set_u32(s_nvs, "boot_id", s_boot_id);
     nvs_commit(s_nvs);

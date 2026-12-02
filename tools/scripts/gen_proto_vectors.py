@@ -71,12 +71,35 @@ STATUS = dict(
     recording=0,
     battery_pct=255,
     uptime_s=3600,
+    flags=0x05,
+    sleep_mode=1,
 )
+
+
+# CONFIG_SET: (key, Eingabe, erwarteter Status, gespeicherter Wert) – docs/protocol.md
+CONFIG_CASES = [
+    (1, 1500, 0, 1500),
+    (1, 100, 0, 500),
+    (1, 9000, 0, 2000),
+    (2, 0, 0, 0),
+    (2, 1, 0, 1),
+    (2, 2, 2, 0),
+    (3, 0, 0, 0),
+    (3, 2, 0, 2),
+    (3, 3, 2, 0),
+    (3, -1, 2, 0),
+    (4, 0, 0, 0),
+    (4, 1, 2, 0),
+    (5, 60, 0, 60),
+    (5, 5, 0, 15),
+    (5, 3600, 0, 600),
+    (99, 1, 2, 0),
+]
 
 
 def main() -> None:
     hello_resp = struct.pack("<BBIIIBBH", *HELLO.values())
-    status_resp = struct.pack("<BHHHHBBI", *STATUS.values())
+    status_resp = struct.pack("<BHHHHBBIBB", *STATUS.values())
     list_resp = struct.pack("<BB", 0, 2) + list_entry(ENTRY_A) + list_entry(ENTRY_B)
     read_resp = struct.pack("<BII", 0, 7, 2048) + bytes(range(16))
     valid = [
@@ -138,6 +161,19 @@ def main() -> None:
         ],
         hello=dict(fields=HELLO, bytes=hello_resp.hex()),
         status=dict(fields=STATUS, bytes=status_resp.hex()),
+        config=[
+            dict(
+                key=k,
+                value=v,
+                status=st,
+                stored=out,
+                request=frame(0x09, 100 + i, struct.pack("<Hi", k, v)).hex(),
+                response=frame(
+                    0x89, 100 + i, bytes([st]) + (struct.pack("<Hi", k, out) if st == 0 else b"")
+                ).hex(),
+            )
+            for i, (k, v, st, out) in enumerate(CONFIG_CASES)
+        ],
     )
     (out_dir / "frames.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
 
@@ -175,6 +211,14 @@ def main() -> None:
         )
     h.append(carr("pv_hello", hello_resp))
     h.append(carr("pv_status", status_resp))
+    h.append(
+        "typedef struct { uint16_t key; int32_t value; uint8_t status; int32_t stored; }"
+        " pv_config_t;\n"
+    )
+    h.append("static const pv_config_t pv_config[] = {\n")
+    for k, v, st, out in CONFIG_CASES:
+        h.append(f" {{{k}, {v}, {st}, {out}}},\n")
+    h.append("};\n#define PV_CONFIG_COUNT (sizeof pv_config / sizeof pv_config[0])\n")
     (out_dir / "frames.h").write_text("".join(h), encoding="utf-8")
     print(out_dir, len(cases))
 

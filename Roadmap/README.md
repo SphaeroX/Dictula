@@ -36,7 +36,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | erledigt (Buttontest durch Nutzer offen) |
 | 08 | Sync-Protokoll über USB und `dictula pull` | erledigt |
 | 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | erledigt (Button-/24-h-Test durch Nutzer offen) |
-| 10 | Deep Sleep mit IMU-Wake (Research) | offen |
+| 10 | Deep Sleep mit IMU-Wake (Research) | erledigt (Praxistest mit Bewegung durch Nutzer offen) |
 | 11 | BLE-Transport | offen |
 | 12 | App-Durchstich: Design-Tokens und Pairing | offen |
 | 13 | App: Aufnahmeliste und Sync | offen |
@@ -82,11 +82,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 
 - **[Task_09]** Light Sleep nur ohne USB (USB-Serial-JTAG überlebt ihn nicht); Tests mit USB über `AUTOSLEEP`/`SLEEPTEST` mit anschließendem Neustart. Akkustand ist eine Schätzung (`dictula_core/battery_model`).
 
+- **[Task_10]** Schlafmodus wählbar (`dictula config ... set sleep_mode=DEEP_IMU`), Default LIGHT_BUTTON. Gerätezeit `devtime_ms()` läuft über Deep Sleep weiter, `boot_id` bleibt. Kein Tap-Wake (zu stromhungrig).
+
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 und der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

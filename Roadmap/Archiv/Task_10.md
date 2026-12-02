@@ -35,8 +35,6 @@ Zusätzlich zum Light Sleep gibt es den Modus DEEP_IMU: Das Gerät geht nach Ruh
 
 Vom Nutzer für diesen Task gewählt. Vor dem ersten Code (aber nach der `RUN_`-Umbenennung) wird die Theorie aufgearbeitet. Erst wenn die Aufarbeitung steht, beginnen die Umsetzungsschritte.
 
-<!-- RESEARCH-OFFEN: Nach Abschluss der Aufarbeitung Link eintragen und diese Zeile löschen. -->
-
 - **Zu klärende Fragen:** Wie konfiguriert man beim LSM6DSL Wake-up- und Tap-Erkennung im Low-Power-Modus richtig (Register, Schwellen, Dauer, Latching, Stromaufnahme)? Welche Schwellen unterscheiden „Gerät wird hochgenommen / Button gedrückt“ von „liegt im Rucksack im Bus“? Was muss beim ESP32-C3 für Deep Sleep beachtet werden (RTC-Memory-Größe, GPIO-Hold, Boot-Zeit nach Wake, Pegel an Strapping-Pins)? Wie lange dauert der Wake bis zur Aufnahmebereitschaft?
 - **Vorgegebene Quellen / Normen / Referenzwerte:** keine vorgegeben; Ausgangspunkt sind die Quellen in `docs/architecture.md`.
 - **Freigabe durch den Nutzer vor der Umsetzung:** nein – nur informieren, wenn das Ergebnis vom Plan dieses Tasks abweicht
@@ -47,7 +45,7 @@ Vorgehen:
 2. Die Theorie in `docs/research/Task_10-<thema>.md` aufarbeiten: Modell und Formeln mit Einheiten, betrachtete Varianten mit Vor- und Nachteilen, gewählter Ansatz mit Begründung, Gültigkeitsgrenzen und Annahmen, numerische Fallstricke.
 3. **Testorakel ableiten:** Referenzwerte, analytische Lösungen, Grenzfälle oder Erhaltungsgrößen festhalten, gegen die die Tests in `tests/` prüfen. Die Tests prüfen gegen diese Werte, nicht gegen die eigene Implementierung.
 4. Weicht das Ergebnis vom Plan dieses Tasks ab, Umsetzungsschritte und Akzeptanzkriterien anpassen und den Nutzer informieren, bevor Code entsteht. Ist oben eine Freigabe verlangt, die Aufarbeitung dem Nutzer vorlegen und erst nach seiner ausdrücklichen Zustimmung mit der Umsetzung beginnen.
-5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/…`
+5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/Task_10-deep-sleep-imu.md`
 
 ## Umsetzungsschritte
 
@@ -84,6 +82,12 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- **Abweichungen vom Plan (Research):** (1) Tap-Wake nicht umgesetzt – braucht laut AN5040 ≥ 416 Hz (~150 µA); `imu_wake_source` ist reserviert (nur 0 = Bewegung). (2) Ring-Index nicht im RTC-Speicher (48 KB > 8 KB); Mount läuft beim Wake neu (≈ 214 ms). (3) ESP-IDF v6: `esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown()` statt der alten Deep-Sleep-GPIO-API.
+- Protokoll: CONFIG-Schlüssel 2–5 und STATUS `flags`/`sleep_mode` in `docs/protocol.md`, Vektoren in `tests/vectors/protocol` (C + Python geprüft, Dart in Task_12).
+- Host: `test_power_fsm` (12 Tests: Konfig-Vektoren, Wachfenster, Fallback, Timer-Wake, RTC-Zustand) grün.
+- Gerät (2026-12-03): `IMUTEST 0` OK (Ereignis → INT1 HIGH, WAKE_UP_SRC 0x0A, quittiert → LOW). Der IMU-Selbsttest löst den Slope-Filter nicht aus (Kraft baut sich zu langsam auf); als Auslöser dient der erste Sample-Sprung nach dem Einschalten. `DEEPTEST imu`: Deep-Sleep-Wake über GPIO5 (cause=imu). `DEEPTEST 5` 3×: Timer-Wake, `boot_id` gleich, Wake-to-Ready 411–412 ms. Config `sleep_mode=DEEP_IMU` überlebt Reset; mit USB kein Deep Sleep; `IMUFAIL` → STATUS zeigt Fallback; ungültiger Wert → BAD_ARG. Modus am Ende wieder LIGHT_BUTTON.
+- **Offen (Nutzer):** Praxistest ohne USB: `dictula config --port COM5 set sleep_mode=DEEP_IMU`, Gerät abstecken, 60 s liegen lassen (Deep Sleep), hochnehmen → nach ~0,4 s Button bereit, Aufnahme machen; Tisch/Hosentasche/Gehen: Fehl-Wakes beobachten und Schwelle (`imu_wake_threshold` 0/1/2) abstimmen. Strom ~96 µA bleibt gerechnet.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -96,12 +100,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** `dictula_core/{dconfig,power_fsm,rtc_state}`, IMU-Wake-Treiber in `dictula_hal/hal_imu`, Deep Sleep in `main/power.c` (Wachfenster, Latch, CS-Hold, Timer 24 h, Fallback), `boot_id`/Gerätezeit über Deep Sleep, Akkukonto mit `BM_STATE_DEEP` (96 µA), CLI `dictula config`, Testbefehle `IMUTEST`, `DEEPTEST <s>|imu`, `WAKEINFO`, `IMUFAIL`. Abweichungen: kein Tap, kein Index im RTC-Speicher (siehe Notizen). Praxistest mit Bewegung steht aus.
+- **Learnings & Stolpersteine:** Der LSM6DSL-Latch fällt erst mit dem nächsten ODR-Sample (80 ms bei 12,5 Hz) – sofort nach dem Quittieren gelesen wirkt INT1 „hängend“. WAKE_DUR ≥ 1 verlangt ein länger anhaltendes Ereignis; ein einzelner Sprung reicht nur in Stufe 0. Deep Sleep trennt USB; Tests darum immer mit Timer-Wake und Ergebnisabfrage danach (`WAKEINFO`). `RTC_NOINIT_ATTR` funktioniert in v6.1.1.
+- **Wichtige Entscheidungen und ihre Gründe:** Gerätezeit = RTC-Zeit statt `esp_timer`, damit `(boot_id, rtc_ms)` über Deep Sleep eindeutig bleibt. Fallback bleibt bis zum Kaltstart (keine Pendelei). Empfindlichkeitsstufen 2/5/10 × 31,25 mg mit WAKE_DUR 0/1/2 als Startwerte.
+- **Auswirkungen auf Folge-Tasks:** Task_11: BLE-Verbindung muss als Aktivität zählen (`pfsm_inputs_t` um `syncing` erweitern oder `button_active`/eigenes Flag setzen), sonst geht das Gerät mitten im Sync in Deep Sleep; nach Deep-Sleep-Wake muss BLE neu starten. Task_15/16: Einstellungen = CONFIG-Schlüssel 1–5 (Bereiche in `docs/protocol.md`), Fallback-Flag in STATUS anzeigen. Wake-to-Ready (412 ms) ließe sich mit asynchronem Mount weiter senken.
+- **Hinweise zu Tests und Befehlen:** `ctest -R power_fsm`; Gerät: siehe `docs/testing.md` (IMUTEST, DEEPTEST, WAKEINFO, config).

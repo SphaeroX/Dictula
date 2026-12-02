@@ -44,6 +44,10 @@ uv run dictula pull --port COM5 --out recordings                           # hol
 uv run dictula console --port COM5 BATT --until BATT                         # Akku-Schätzung + Auto-Sleep-Statistik
 uv run dictula console --port COM5 "AUTOSLEEP 30" --until AUTOSLEEP --timeout 5   # Auto-Light-Sleep trotz USB 30 s, dann Neustart
 uv run dictula console --port COM5 SLEEPSTAT --until SLEEPSTAT                 # Ergebnis nach dem Neustart (Port ~35 s später öffnen)
+uv run dictula config --port COM5 get                                         # Einstellungen (set name=wert)
+uv run dictula console --port COM5 "IMUTEST 0" --until "IMUTEST stufe"       # IMU-Wake-Kette am Tisch (INT1 -> GPIO5)
+uv run dictula console --port COM5 "DEEPTEST 5" --until "DEEP SLEEP" --timeout 5   # Deep Sleep 5 s, dann nach ~15 s: WAKEINFO
+uv run dictula console --port COM5 WAKEINFO --until WAKEINFO                 # Wake-Grund, boot_id, Schlafdauer, Wake-to-Ready
 uv run dictula console --port COM5 NORTEST --until "NORTEST done" --timeout 900    # 16-MB-Mustertest, LÖSCHT ALLES
 
 # C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)

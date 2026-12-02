@@ -80,6 +80,27 @@ class FrameParser:
             yield Frame(ftype, seq, body[6:])
 
 
+CONFIG_KEYS = {
+    "hold_ms": 1,
+    "sleep_mode": 2,
+    "imu_wake_threshold": 3,
+    "imu_wake_source": 4,
+    "awake_window_s": 5,
+}
+SLEEP_MODES = {"LIGHT_BUTTON": 0, "DEEP_IMU": 1}
+
+
+def config_set_payload(key: int, value: int) -> bytes:
+    return struct.pack("<Hi", key, value)
+
+
+def parse_config_response(p: bytes) -> tuple[int, int | None]:
+    """(Status, gespeicherter Wert oder None)."""
+    if p[0] != ST_OK:
+        return p[0], None
+    return p[0], struct.unpack_from("<i", p, 3)[0]
+
+
 _ENTRY = struct.Struct("<IIIIIIBBHHH")
 
 
@@ -130,7 +151,13 @@ class Status:
     recording: int
     battery_pct: int
     uptime_s: int
+    flags: int
+    sleep_mode: int
+
+    FLAG_IMU_FALLBACK = 0x01
+    FLAG_BATTERY_LOW = 0x02
+    FLAG_TIME_SYNCED = 0x04
 
     @classmethod
     def from_payload(cls, p: bytes) -> "Status":
-        return cls(*struct.unpack_from("<HHHHBBI", p, 1))
+        return cls(*struct.unpack_from("<HHHHBBIBB", p, 1))

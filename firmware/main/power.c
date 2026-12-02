@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "battery_model.h"
+#include "dconfig.h"
+#include "devtime.h"
 #include "driver/gpio.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_attr.h"
@@ -14,9 +16,14 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal_imu.h"
+#include "hal_nor.h"
 #include "hal_pins.h"
 #include "nvs.h"
+#include "power_fsm.h"
+#include "rtcmem.h"
 #include "storage.h"
+#include "sync.h"
 
 static const char *TAG = "power";
 
@@ -31,6 +38,15 @@ static battery_model_t s_bm;
 static int64_t s_last_us, s_usb_seen_us, s_batt_saved_us;
 static int64_t s_force_until_us;
 static bool s_waited;
+/* DEEP_IMU (Task_10) */
+static pfsm_t s_pfsm;
+static uint8_t s_cfg_mode = 0xFF;
+static uint16_t s_cfg_window;
+static uint8_t s_cfg_thr = 0xFF;
+static bool s_imu_ok;
+static bool s_imu_armed;
+static char s_wake_info[200];
+static RTC_NOINIT_ATTR uint32_t s_wake_due_ms; /* erwarteter Timer-Wake (Gerätezeit) */
 /* Automatischer Light Sleep: Summe und Anzahl (Callback der PM-Schicht) */
 static volatile int64_t s_auto_sleep_us;
 static volatile uint32_t s_auto_sleeps;
@@ -70,6 +86,10 @@ static void IRAM_ATTR button_isr(void *arg)
     }
     portYIELD_FROM_ISR(hp);
 }
+
+static void deep_wake_restore(void);
+static pfsm_wake_t wake_kind(void);
+static void deep_mode_update(power_inputs_t *in);
 
 static void battery_load(void)
 {
@@ -122,6 +142,7 @@ void power_init(void)
     esp_pm_light_sleep_register_cbs(&cbs);
 
     battery_load();
+    deep_wake_restore();
     s_last_us = s_usb_seen_us = s_batt_saved_us = esp_timer_get_time();
 
     if (s_test_magic == TEST_MAGIC) {
@@ -167,6 +188,8 @@ bool power_update(power_inputs_t *in)
         battery_save();
         s_batt_saved_us = now;
     }
+
+    deep_mode_update(in);
 
     bool can = power_can_sleep(in);
     if (can && s_nosleep_held) {
@@ -270,6 +293,228 @@ static void autosleep_test(uint32_t secs)
     xTaskNotifyGive(s_main_task); /* Hauptschleife neu bewerten lassen */
 }
 
+/* ---------- DEEP_IMU ---------- */
+
+void power_early_init(void)
+{
+    /* CS des Flash wurde im Deep Sleep gehalten: Pegel setzen, dann Hold lösen */
+    gpio_set_level(HAL_PIN_NOR_CS, 1);
+    gpio_hold_dis(HAL_PIN_NOR_CS);
+    gpio_deep_sleep_hold_dis();
+}
+
+void power_mark_ready(void)
+{
+    /* Wake-to-Ready: nur bei Timer-Wake bekannt, wann genau geweckt wurde */
+    if (rtcmem_deep_wake() && wake_kind() == PFSM_WAKE_TIMER) {
+        size_t n = strlen(s_wake_info);
+        snprintf(s_wake_info + n, sizeof s_wake_info - n, " ready_after_wake=%ld ms",
+                 (long)(int32_t)(devtime_ms() - s_wake_due_ms));
+    }
+}
+
+void power_set_imu_ok(bool ok)
+{
+    s_imu_ok = ok;
+}
+
+bool power_imu_fallback(void)
+{
+    return pfsm_fallback(&s_pfsm);
+}
+
+static pfsm_wake_t wake_kind(void);
+
+static pfsm_wake_t wake_kind_impl(void)
+{
+    if (esp_reset_reason() != ESP_RST_DEEPSLEEP) {
+        return PFSM_WAKE_COLD;
+    }
+    uint32_t causes = esp_sleep_get_wakeup_causes();
+    if (causes & BIT(ESP_SLEEP_WAKEUP_GPIO)) {
+        return PFSM_WAKE_IMU;
+    }
+    return causes & BIT(ESP_SLEEP_WAKEUP_TIMER) ? PFSM_WAKE_TIMER : PFSM_WAKE_COLD;
+}
+
+static pfsm_wake_t wake_kind(void)
+{
+    return wake_kind_impl();
+}
+
+static void deep_wake_restore(void)
+{
+    hal_imu_selftest(false); /* falls ein Test ihn angelassen hat */
+    pfsm_wake_t w = wake_kind();
+    rtc_state_t *r = rtcmem();
+    if (rtcmem_deep_wake()) {
+        uint32_t slept_ms = devtime_ms() - r->sleep_at_ms;
+        bm_init(&s_bm, BM_CAPACITY_UAH, r->battery_level_uah);
+        bm_account(&s_bm, BM_STATE_DEEP, slept_ms);
+        bool wu = false;
+        hal_imu_wake_ack(&wu);
+        snprintf(s_wake_info, sizeof s_wake_info,
+                 "deep wake cause=%s boot_id=%lu slept=%lu ms cycles=%lu imu_wu=%d",
+                 w == PFSM_WAKE_IMU ? "imu" : (w == PFSM_WAKE_TIMER ? "timer" : "?"),
+                 (unsigned long)r->boot_id, (unsigned long)slept_ms, (unsigned long)r->deep_cycles,
+                 wu);
+    } else {
+        snprintf(s_wake_info, sizeof s_wake_info, "cold start (reset reason %d)",
+                 (int)esp_reset_reason());
+        r->deep_cycles = 0;
+    }
+    ESP_LOGI(TAG, "WAKE %s", s_wake_info);
+    const dconfig_t *c = sync_config();
+    pfsm_init(&s_pfsm, c->sleep_mode, c->awake_window_s, devtime_ms(), w);
+    s_cfg_mode = c->sleep_mode;
+    s_cfg_window = c->awake_window_s;
+}
+
+/* IMU je nach Modus: DEEP_IMU -> Wake-up-Erkennung aktiv, sonst aus. */
+static void imu_apply(const dconfig_t *c)
+{
+    if (!s_imu_ok) {
+        return;
+    }
+    if (c->sleep_mode == DCFG_SLEEP_DEEP_IMU) {
+        s_imu_armed = hal_imu_wake_config(dcfg_imu_wk_ths(c->imu_threshold),
+                                          dcfg_imu_wake_dur(c->imu_threshold)) == ESP_OK;
+    } else {
+        hal_imu_power_down();
+        s_imu_armed = false;
+    }
+    s_cfg_thr = c->imu_threshold;
+}
+
+static void go_deep(uint64_t timer_us);
+
+/* Bereitet alles vor und geht in Deep Sleep; kehrt nur zurück, wenn INT1 hängt. */
+static bool enter_deep_sleep(uint64_t timer_us, bool ignore_stuck)
+{
+    const dconfig_t *c = sync_config();
+    storage_lock(); /* kein Schreibvorgang darf laufen */
+    bool wu = false;
+    hal_imu_wake_config(dcfg_imu_wk_ths(c->imu_threshold), dcfg_imu_wake_dur(c->imu_threshold));
+    hal_imu_wake_ack(&wu);
+    /* Der Latch fällt erst mit dem nächsten Sample (12,5 Hz = 80 ms), am Gerät gemessen */
+    vTaskDelay(pdMS_TO_TICKS(120));
+    hal_imu_wake_ack(&wu);
+    if (hal_imu_int1() && !ignore_stuck) {
+        storage_unlock();
+        return false; /* INT1 bleibt HIGH: würde sofort wieder wecken */
+    }
+    go_deep(timer_us);
+    return true;
+}
+
+/* Test: IMU bleibt wie sie ist (Latch gesetzt). */
+static void enter_deep_sleep_latched(uint64_t timer_us)
+{
+    storage_lock();
+    go_deep(timer_us);
+}
+
+static void go_deep(uint64_t timer_us)
+{
+    hal_nor_power_down();
+    battery_save();
+    rtc_state_t *r = rtcmem();
+    r->sleep_at_ms = devtime_ms();
+    rtc_state_seal(r, storage_boot_id(), (uint32_t)s_bm.level_uah);
+    gpio_set_level(HAL_PIN_NOR_CS, 1);
+    gpio_hold_en(HAL_PIN_NOR_CS);
+    gpio_deep_sleep_hold_en();
+    esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(BIT64(HAL_PIN_IMU_INT1),
+                                                        ESP_GPIO_WAKEUP_GPIO_HIGH);
+    esp_sleep_enable_timer_wakeup(timer_us);
+    s_wake_due_ms = r->sleep_at_ms + (uint32_t)(timer_us / 1000);
+    ESP_LOGI(TAG, "DEEP SLEEP (timer %llu s)", (unsigned long long)(timer_us / 1000000));
+    vTaskDelay(pdMS_TO_TICKS(20));
+    esp_deep_sleep_start();
+}
+
+static void deep_mode_update(power_inputs_t *in)
+{
+    const dconfig_t *c = sync_config();
+    uint32_t now = devtime_ms();
+    if (c->sleep_mode != s_cfg_mode || c->awake_window_s != s_cfg_window ||
+        c->imu_threshold != s_cfg_thr) {
+        pfsm_set_config(&s_pfsm, c->sleep_mode, c->awake_window_s, now);
+        s_cfg_mode = c->sleep_mode;
+        s_cfg_window = c->awake_window_s;
+        imu_apply(c);
+    }
+    bool motion = false;
+    if (s_imu_armed && hal_imu_int1()) {
+        hal_imu_wake_ack(&motion);
+    }
+    pfsm_inputs_t pi = {
+        .recording = in->recording,
+        .usb_connected = in->usb_connected,
+        .button_active = in->button_active,
+        .motion = motion,
+        .imu_ok = s_imu_ok && (c->sleep_mode != DCFG_SLEEP_DEEP_IMU || s_imu_armed),
+        .int1_stuck = false,
+    };
+    if (pfsm_decide(&s_pfsm, now, &pi) == PFSM_DEEP_SLEEP) {
+        if (!enter_deep_sleep(PFSM_SAFETY_WAKE_US, false)) {
+            pi.int1_stuck = true;
+            pfsm_decide(&s_pfsm, now, &pi); /* setzt Fallback */
+            ESP_LOGW(TAG, "INT1 hängt: Fallback auf LIGHT_BUTTON");
+        }
+    }
+}
+
+uint32_t power_wait_timeout_ms(void)
+{
+    if (s_pfsm.mode != DCFG_SLEEP_DEEP_IMU || pfsm_fallback(&s_pfsm)) {
+        return 60000;
+    }
+    uint32_t elapsed = devtime_ms() - s_pfsm.last_activity_ms;
+    uint32_t left = elapsed >= s_pfsm.window_ms ? 10 : s_pfsm.window_ms - elapsed + 10;
+    return left < 60000 ? left : 60000;
+}
+
+/* Test der Wake-Kette am Tisch: Selbsttest erzeugt einen Sprung -> INT1 */
+/* Erzeugt ein Wake-up-Ereignis ohne Bewegung: Der Slope-Filter meldet beim ersten Sample nach
+ * dem Einschalten einen Sprung (AN5040 §5.3, sonst ein Störeffekt, hier als Testauslöser). */
+static void imu_provoke_event(void)
+{
+    hal_imu_write(0x5E, 0x20); /* INT1_WU */
+    hal_imu_write(0x10, 0x00); /* Beschleunigung aus */
+    vTaskDelay(pdMS_TO_TICKS(20));
+    hal_imu_write(0x10, 0x70); /* 833 Hz an -> erstes Sample = Sprung */
+    vTaskDelay(pdMS_TO_TICKS(20));
+    hal_imu_write(0x10, 0x10); /* zurück auf 12,5 Hz, Latch bleibt */
+}
+
+/* Test der Wake-Kette am Tisch: Konfiguration, Ruhe, Ereignis -> INT1, Quittieren -> INT1 aus. */
+static void imu_test(uint8_t level)
+{
+    bool wu = false;
+    esp_err_t e = hal_imu_wake_config(dcfg_imu_wk_ths(level), dcfg_imu_wake_dur(level));
+    vTaskDelay(pdMS_TO_TICKS(500));
+    hal_imu_wake_ack(&wu);
+    bool int_idle = hal_imu_int1();
+    imu_provoke_event();
+    vTaskDelay(pdMS_TO_TICKS(200));
+    bool int_ev = hal_imu_int1();
+    uint8_t src = 0;
+    hal_imu_read(0x1B, &src, 1); /* quittiert; INT1 fällt mit dem nächsten Sample */
+    vTaskDelay(pdMS_TO_TICKS(120));
+    bool int_ack = hal_imu_int1();
+    vTaskDelay(pdMS_TO_TICKS(500));
+    hal_imu_wake_ack(&wu);
+    bool int_quiet = hal_imu_int1();
+    bool ok = e == ESP_OK && !int_idle && int_ev && (src & 0x08) && !int_ack && !int_quiet;
+    ESP_LOGI(TAG,
+             "IMUTEST stufe=%u cfg=%s int1: ruhe=%d ereignis=%d (src=0x%02x) quittiert=%d "
+             "danach=%d | %s",
+             level, e == ESP_OK ? "ok" : "FAIL", int_idle, int_ev, src, int_ack, int_quiet,
+             ok ? "OK" : "FAIL");
+    s_cfg_thr = 0xFF; /* Konfiguration beim nächsten Update neu anwenden */
+}
+
 bool power_command(const char *line)
 {
     unsigned long secs = 0;
@@ -279,6 +524,37 @@ bool power_command(const char *line)
     }
     if (sscanf(line, "SLEEPTEST %lu", &secs) == 1) {
         sleep_test((uint32_t)secs);
+        return true;
+    }
+    if (strcmp(line, "IMUFAIL") == 0) {
+        s_imu_ok = false; /* Simulation: IMU antwortet nicht mehr (bis zum Neustart) */
+        ESP_LOGW(TAG, "IMUFAIL: IMU als stumm markiert");
+        return true;
+    }
+    if (strncmp(line, "IMUTEST", 7) == 0) {
+        unsigned long level = 0;
+        sscanf(line, "IMUTEST %lu", &level);
+        imu_test(level > 2 ? 1 : (uint8_t)level);
+        return true;
+    }
+    if (strcmp(line, "WAKEINFO") == 0) {
+        ESP_LOGI(TAG, "WAKEINFO %s mode=%u fallback=%d", s_wake_info, s_pfsm.mode,
+                 pfsm_fallback(&s_pfsm));
+        return true;
+    }
+    if (sscanf(line, "DEEPTEST %lu", &secs) == 1) {
+        /* Echter Deep-Sleep-Pfad mit Timer-Wake nach secs (trotz USB) */
+        enter_deep_sleep((uint64_t)secs * 1000000, false);
+        ESP_LOGW(TAG, "DEEPTEST: INT1 hängt, kein Deep Sleep");
+        return true;
+    }
+    if (strcmp(line, "DEEPTEST imu") == 0) {
+        /* Latch hält INT1 HIGH -> der Wake über GPIO5 muss sofort auslösen (Timer 60 s als
+         * Rückfallebene) */
+        hal_imu_wake_config(dcfg_imu_wk_ths(0), dcfg_imu_wake_dur(0)); /* Auslöser nur in Stufe 0 */
+        imu_provoke_event();
+        ESP_LOGI(TAG, "DEEPTEST imu: int1=%d", hal_imu_int1());
+        enter_deep_sleep_latched(60ull * 1000000);
         return true;
     }
     if (strcmp(line, "SLEEPSTAT") == 0) {
