@@ -34,7 +34,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 05 | I2S-Capture, DSP und CLI `dump-pcm` | erledigt (Hörprobe durch Nutzer offen) |
 | 06 | Flash-Log-Ring (Research) | erledigt |
 | 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | erledigt (Buttontest durch Nutzer offen) |
-| 08 | Sync-Protokoll über USB und `dictula pull` | offen |
+| 08 | Sync-Protokoll über USB und `dictula pull` | erledigt |
 | 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | offen |
 | 10 | Deep Sleep mit IMU-Wake (Research) | offen |
 | 11 | BLE-Transport | offen |
@@ -77,6 +77,8 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_06]** FreeRTOS-Tick ist 1 kHz. Nach Änderungen an `sdkconfig.defaults` `firmware/sdkconfig` löschen.
 
 - **[Task_07]** Aufnahmen laufen: Opus 16 kbps über micro-opus (2,59× Echtzeit am C3), Pipeline in `main/recorder.c`, 5-min-Aufnahme ohne Drops. Gerätetests ohne Button: `uv run dictula console --port COM5 "REC 30" --until "REC saved" --timeout 70`.
+
+- **[Task_08]** Protokoll v1 (`docs/protocol.md`) mit gemeinsamen Vektoren in `tests/vectors/protocol/`; `uv run dictula pull --port COM5 --out recordings` holt Aufnahmen als Ogg Opus + JSON und markiert sie als synchronisiert. `recordings/` ist git-ignoriert (keine echten Aufnahmen committen).
 
 ## Auffälligkeiten & Details
 

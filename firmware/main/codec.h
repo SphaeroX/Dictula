@@ -20,5 +20,7 @@ void codec_reset(void);
 int codec_encode(const int16_t *pcm, uint8_t *out, size_t max);
 /* Opus-Lookahead in 48-kHz-Samples (Pre-Skip für Ogg), 0 bei ADPCM. */
 uint16_t codec_preskip_48k(void);
+/* Pre-Skip des Opus-Encoders (gilt für alle Opus-Aufnahmen, auch wenn gerade ADPCM aktiv ist). */
+uint16_t codec_opus_preskip_48k(void);
 /* Misst den Echtzeitfaktor über n Frames eines synthetischen Signals. */
 void codec_bench(uint8_t codec, unsigned frames);

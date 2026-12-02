@@ -56,7 +56,7 @@ Bekannte Eigenheiten (akzeptiert):
 | Codec | **Opus** 16 kbps VBR, SILK, 16 kHz mono, 20 ms Frames, Complexity 0, Fixed-Point über `esphome/micro-opus` 0.4.1 (libopus 1.5, `CONFIG_OPUS_USE_ALLOCA`, Encoder-Task mit 40 KB Stack) → ~132 min auf 16 MB. **Am Gerät gemessen (Task_07): Echtzeitfaktor 2,59**, Ø 7,7 ms / max 9,4 ms pro 20-ms-Frame, 15 KB Heap, ~21 KB Stack, Ø 14,9 kbps, Pre-Skip 312. Fallback IMA-ADPCM (Codec-ID 1, 164 B/Frame, ~33 min) im Kern, umschaltbar. Codec-ID im Sektor-Header. Research: `docs/research/Task_07-opus-adpcm.md`. |
 | Audio-DSP | Beide Mics stereo einlesen, (L+R)/2, Hochpass ~100 Hz, feste Verstärkung + Soft-Limiter. |
 | Speicher | Format: `docs/flash-format.md` (Task_06). Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
-| Transfer | **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
+| Transfer | Protokoll: `docs/protocol.md` (v1, Task_08; USB umgesetzt, ~75 KB/s). **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
 | Sleep | In der App wählbar (`sleep_mode`): **LIGHT_BUTTON** (Default, ~215 µA, ~33 Tage Standby) oder **DEEP_IMU** (Deep Sleep, Wake über LSM6DSL INT1/GPIO5, danach Wachfenster im Light Sleep; ~96–136 µA, ~50–74 Tage). GPIO9 kann beim C3 nicht aus Deep Sleep wecken. |
 | Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. |
 | Handy | **Android** (Flutter). Hintergrund-Sync per Foreground Service. |
@@ -80,6 +80,13 @@ Bekannte Eigenheiten (akzeptiert):
 - **Leerlauf:** Der Writer löscht ca. 1 Sektor/s in den Pool (Ziel 64).
 - **Metadaten:** `boot_id` zählt in NVS bei jedem Boot hoch; `rtc_ms` = Druckzeitpunkt; `next_rec`/`next_seq` werden nach jedem Öffnen in NVS gesichert (`dlog_set_id_floor`).
 - Entwicklungsbefehle: `REC <s>` (simuliertes Halten), `BENCH <frames> <o|a>` (Echtzeitfaktor), `DLOGWIPE` (alle Aufnahmen verwerfen).
+
+## Sync und Zeitbasis (Task_08)
+
+- `dictula_core/proto`: Rahmen (Magic `D1 C7`, CRC-32), Payloads, Dispatcher mit Backend-Interface; `main/sync.c` implementiert das Backend (dlog, Zeitbasis, Konfiguration in NVS) und nimmt Bytes vom USB-Kommandotask (`pcm_dump.c`) bzw. später BLE entgegen.
+- `dictula_core/timebase`: bis zu 8 Anker `(boot_id, rtc_ms, unix_ms)` in NVS (`timebase`); lineare Drift-Korrektur zwischen Ankern derselben Boot-Sitzung. Ohne Anker in der Sitzung bleibt die Zeit „unbekannt“ (`time_flags` 0).
+- CONFIG key 1 = Haltezeit (NVS `hold_ms`), wird in der Hauptschleife übernommen, sobald die FSM im Ruhezustand ist.
+- CLI: `dictula status|set-time|pull` (`tools/dictula_cli/client.py`, `pull.py`, `media.py`); Ogg-Opus-Verpackung nach RFC 7845 mit Pre-Skip 312, ADPCM wird zu WAV dekodiert.
 
 ## Bedienung und LED-Muster
 

@@ -73,6 +73,11 @@ static void nvs_setup(void)
     nvs_commit(s_nvs);
 }
 
+nvs_handle_t storage_nvs(void)
+{
+    return s_nvs;
+}
+
 uint32_t storage_boot_id(void)
 {
     return s_boot_id;

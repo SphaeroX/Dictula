@@ -10,6 +10,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "clang-format>=23.1.5",
+    "mutagen>=1.48.1",
     "pytest>=8",
     "ruff>=0.8",
 ]

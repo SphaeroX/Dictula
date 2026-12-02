@@ -15,6 +15,7 @@
 #include "hal_mic.h"
 #include "recorder.h"
 #include "storage.h"
+#include "sync.h"
 
 #define BLOCK_FRAMES 320 /* 20 ms bei 16 kHz */
 #define SETTLE_BLOCKS 5  /* erste ~100 ms nach Mic-Start verwerfen */
@@ -144,6 +145,11 @@ void pcm_dump_button(bool pressed)
     }
 }
 
+static void usb_write(const uint8_t *data, size_t len)
+{
+    usb_serial_jtag_write_bytes(data, len, pdMS_TO_TICKS(500));
+}
+
 static void cmd_task(void *arg)
 {
     (void)arg;
@@ -152,6 +158,10 @@ static void cmd_task(void *arg)
     for (;;) {
         char c;
         if (usb_serial_jtag_read_bytes(&c, 1, portMAX_DELAY) != 1) {
+            continue;
+        }
+        /* Protokollrahmen (docs/protocol.md) haben Vorrang; der Rest ist Text. */
+        if (sync_usb_feed((uint8_t)c, usb_write)) {
             continue;
         }
         if (c != '\n' && n < sizeof line - 1) {
@@ -181,7 +191,7 @@ static void cmd_task(void *arg)
 
 void pcm_dump_init(void)
 {
-    usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 8192, .rx_buffer_size = 256};
+    usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 8192, .rx_buffer_size = 1024};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
     usb_serial_jtag_vfs_use_driver();
     xTaskCreate(capture_task, "pcm_cap", 4096, NULL, 6, &s_capture_task);

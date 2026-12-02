@@ -1,0 +1,20 @@
+/* Sync-Protokoll (docs/protocol.md) auf dem Gerät: Backend für proto_dispatch, Zeitbasis,
+ * Konfiguration. Transporte (USB jetzt, BLE in Task_11) reichen Bytes hinein. */
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define FW_BUILD 8 /* bei jedem Firmware-Task erhöhen, den die Gegenseite kennen muss */
+
+typedef void (*sync_write_fn)(const uint8_t *data, size_t len);
+
+void sync_init(void);
+/* Byte aus dem USB-Strom; false = gehört nicht zu einem Protokollrahmen (Text). */
+bool sync_usb_feed(uint8_t b, sync_write_fn write);
+/* Verarbeitet einen kompletten Rahmen (z. B. von BLE) und schickt die Antwort über write. */
+void sync_handle_frame(const uint8_t *frame, size_t len, sync_write_fn write);
+/* Aktuelle Haltezeit (CONFIG key 1). */
+uint32_t sync_hold_ms(void);
+/* Zeitbasis für neue Aufnahmen. */
+uint8_t sync_time_state(void);

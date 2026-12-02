@@ -1,0 +1,67 @@
+"""Python-Gegenseite des Protokolls gegen die gemeinsamen Testvektoren (tests/vectors/protocol)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from dictula_cli.proto import (
+    FrameParser,
+    Hello,
+    ListEntry,
+    Status,
+    encode_frame,
+)
+
+VEC = json.loads(
+    (Path(__file__).resolve().parents[1] / "vectors/protocol/frames.json").read_text("utf-8")
+)
+VALID = [c for c in VEC["cases"] if c["valid"]]
+INVALID = [c for c in VEC["cases"] if not c["valid"]]
+
+
+@pytest.mark.parametrize("case", VALID, ids=[c["name"] for c in VALID])
+def test_encode_matches_vector(case) -> None:
+    out = encode_frame(case["type"], case["seq"], bytes.fromhex(case["payload"]))
+    assert out.hex() == case["bytes"]
+
+
+@pytest.mark.parametrize("case", VALID, ids=[c["name"] for c in VALID])
+def test_decode_vector(case) -> None:
+    frames = list(FrameParser().feed(bytes.fromhex(case["bytes"])))
+    assert len(frames) == 1
+    f = frames[0]
+    assert (f.type, f.seq, f.payload.hex()) == (case["type"], case["seq"], case["payload"])
+
+
+@pytest.mark.parametrize("case", INVALID, ids=[c["name"] for c in INVALID])
+def test_invalid_vector_is_rejected(case) -> None:
+    assert list(FrameParser().feed(bytes.fromhex(case["bytes"]))) == []
+
+
+def test_stream_vector() -> None:
+    p = FrameParser()
+    data = bytes.fromhex(VEC["stream"]["bytes"])
+    frames = []
+    for i in range(0, len(data), 5):  # in Stücken wie über USB
+        frames += list(p.feed(data[i : i + 5]))
+    assert [(f.type, f.seq) for f in frames] == [(3, 42)]
+    assert p.rejected >= 1
+
+
+def test_list_entries() -> None:
+    for e in VEC["list_entries"]:
+        entry = ListEntry.from_bytes(bytes.fromhex(e["bytes"]))
+        assert entry.__dict__ == e["fields"]
+        assert entry.to_bytes().hex() == e["bytes"]
+
+
+def test_hello_and_status() -> None:
+    h = Hello.from_payload(bytes.fromhex(VEC["hello"]["bytes"]))
+    f = dict(VEC["hello"]["fields"])
+    f.pop("status")
+    assert h.__dict__ == f
+    s = Status.from_payload(bytes.fromhex(VEC["status"]["bytes"]))
+    f = dict(VEC["status"]["fields"])
+    f.pop("status")
+    assert s.__dict__ == f

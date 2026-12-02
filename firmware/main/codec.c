@@ -77,6 +77,11 @@ int codec_encode(const int16_t *pcm, uint8_t *out, size_t max)
     return opus_encode(s_opus, pcm, CODEC_FRAME_SAMPLES, out, (opus_int32)max);
 }
 
+uint16_t codec_opus_preskip_48k(void)
+{
+    return s_preskip;
+}
+
 uint16_t codec_preskip_48k(void)
 {
     return s_codec == CODEC_OPUS ? s_preskip : 0;

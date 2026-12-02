@@ -64,6 +64,11 @@ Keine.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- Magic ist `D1 C7` statt ASCII, damit Rahmen und Text-Entwicklungsbefehle sich auf USB nicht stören.
+- Host: `test_proto` (13 Tests inkl. aller Vektoren), `test_timebase` (8), pytest `test_proto.py`, `test_media.py` (Ogg gegen mutagen, ADPCM gegen Referenz), `test_pull.py` (Fake-Gerät: Abbruch + Fortsetzen ohne doppelte Bytes, verlorener COMMIT) – 57 Python-Tests grün.
+- Gerät (2026-12-02): `dictula status --list` ok; `set-time` → Aufnahmen danach mit `time_flags` 2 und korrekter UTC-Zeit; `pull` mit Abbruch nach 4 s (106 496 B von rec 19 in `.part`), zweiter Lauf setzt fort, alle 3 Aufnahmen als `.opus` + `.json`, Gerät danach 0 Aufnahmen. Durchsatz ~75 KB/s (2-min-Aufnahme in ~3 s).
+- Offen (Nutzer): Abspielen einer echten Sprachaufnahme (`recordings/` enthält Raumrauschen-Testaufnahmen; Windows Media Player spielt `.opus`). Auf dem PC gab es keinen Opus-Decoder für einen automatischen Dekodiertest; die App (Task_13/14) dekodiert die Dateien.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -76,12 +81,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** Spezifikation `docs/protocol.md`, Vektorgenerator `tools/scripts/gen_proto_vectors.py`, `dictula_core/proto` (Parser, Encoder, Dispatcher), `dictula_core/timebase`, `main/sync.c` (Backend, NVS-Anker, Haltezeit-Konfiguration), CLI `status`, `set-time`, `pull`. Statt USB-CDC wird die vorhandene USB-Serial-JTAG-Konsole genutzt (gleiche Wirkung, kein zweites USB-Gerät nötig). Dart-Gegenseite folgt in Task_12.
+- **Learnings & Stolpersteine:** Der Ogg-CRC ist nicht zlib (nicht reflektiert, Init 0). `mutagen` eignet sich als unabhängiges Orakel (Seiten parsen und byte-gleich neu schreiben). `ruff --fix` hat einmal Generator-Code umformatiert – danach Vektoren neu erzeugen und `git status tests/vectors` prüfen (muss leer bleiben).
+- **Wichtige Entscheidungen und ihre Gründe:** Dateinamen im CLI stabil `dictula_r<rec_id>.opus/.json` (Fortsetzen unabhängig von der Zeit-Schätzung); Datum steht im JSON und im Ogg-Tag `DATE`. COMMIT prüft die CRC über den ganzen Frame-Strom am Gerät; NOT_FOUND bei Wiederholung gilt als Erfolg. READ-Blöcke 2048 B.
+- **Auswirkungen auf Folge-Tasks:** Task_11 (BLE): `sync_handle_frame()` nimmt komplette Rahmen entgegen; Antworten über dieselbe Schreibfunktion, ggf. in MTU-Stücke teilen. Task_12/13 (App): Payload-Layouts und Vektoren aus `tests/vectors/protocol/frames.json` übernehmen; Ogg-Verpackung wie `tools/dictula_cli/media.py`. Task_09/10: CONFIG-Schlüssel für Sleep-Modus ergänzen (Spezifikation zuerst). `FW_BUILD` in `main/sync.h` bei relevanten Firmware-Änderungen erhöhen.
+- **Hinweise zu Tests und Befehlen:** `ctest -R "proto|timebase"`, `uv run pytest tests/tools`, Gerät: `uv run dictula status --port COM5 --list`, `uv run dictula pull --port COM5 --out recordings`.

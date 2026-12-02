@@ -26,6 +26,7 @@ Arbeit an Roadmap-Tasks richtet sich nach [Roadmap/AGENTS.md](Roadmap/AGENTS.md)
 uv sync                                          # Python-Dev-Umgebung (.venv)
 uv run pytest                                    # CLI-Tests
 uv run dictula dump-pcm --port COM5 --seconds 10 --out x.wav   # Mikrofon-Mitschnitt (Gerät per USB)
+uv run dictula pull --port COM5 --out recordings   # Aufnahmen holen (Ogg Opus + JSON), auf dem Gerät als synchronisiert markieren
 uv run ruff check . && uv run ruff format --check .   # Python Lint/Format prüfen
 cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/firmware/build && ctest --test-dir tests/firmware/build --output-on-failure   # Firmware-Kern (ab Task_03)
 cd firmware; ..\tools\scripts\idf.ps1 build     # Firmware bauen (PowerShell-Wrapper, setzt ESP-IDF v6.1.1 + Python 3.12)
@@ -49,7 +50,7 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/hardware/README.md](docs/hardware/README.md) – Lies das, wenn du Schaltplan, Gehäuse oder Platinenmaße brauchst.
 - `docs/design.md` – Lies das, bevor du an der Oberfläche der App arbeitest (entsteht mit der Design-Abnahme in Task_01/02).
 - [docs/flash-format.md](docs/flash-format.md) – Lies das, bevor du den Aufnahmespeicher (`dlog`) oder das Auslesen anfasst.
-- `docs/protocol.md` – Lies das, bevor du das Protokoll anfasst (entsteht in Task_08).
+- [docs/protocol.md](docs/protocol.md) – Lies das, bevor du Protokoll, Zeitbasis, einen Transport (USB/BLE) oder die Gegenseite in CLI/App anfasst.
 - `docs/research/` – Theorie-Aufarbeitungen der Research-Tasks; lesen, bevor du das jeweilige Modul änderst.
 - [Roadmap/AGENTS.md](Roadmap/AGENTS.md) – Lies das, bevor du einen Task anlegst oder abarbeitest.
 

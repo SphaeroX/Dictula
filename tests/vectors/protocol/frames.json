@@ -1,0 +1,213 @@
+{
+ "spec": "docs/protocol.md version 1",
+ "cases": [
+  {
+   "name": "hello_req",
+   "valid": true,
+   "type": 1,
+   "seq": 1,
+   "payload": "",
+   "bytes": "d1c7010101000000d33c42ff"
+  },
+  {
+   "name": "hello_resp",
+   "valid": true,
+   "type": 129,
+   "seq": 1,
+   "payload": "0001080000000400000040e2010002000010",
+   "bytes": "d1c70181010012000001080000000400000040e201000200001030dfd0b9"
+  },
+  {
+   "name": "set_time_req",
+   "valid": true,
+   "type": 2,
+   "seq": 2,
+   "payload": "7bae5738a2010000",
+   "bytes": "d1c70102020008007bae5738a2010000d5a6d053"
+  },
+  {
+   "name": "status_req",
+   "valid": true,
+   "type": 3,
+   "seq": 3,
+   "payload": "",
+   "bytes": "d1c701030300000038a78b2f"
+  },
+  {
+   "name": "status_resp",
+   "valid": true,
+   "type": 131,
+   "seq": 3,
+   "payload": "000010ab00550f0f0000ff100e0000",
+   "bytes": "d1c7018303000f00000010ab00550f0f0000ff100e00002b65760b"
+  },
+  {
+   "name": "list_req",
+   "valid": true,
+   "type": 4,
+   "seq": 4,
+   "payload": "0000000010",
+   "bytes": "d1c7010404000500000000001099a081b1"
+  },
+  {
+   "name": "list_resp",
+   "valid": true,
+   "type": 132,
+   "seq": 4,
+   "payload": "000207000000b6a90100f10b00000300000032ef0000c078106b000238011e0000000c00000028000000010000000400000000000000000000000100000001000000",
+   "bytes": "d1c7018404004200000207000000b6a90100f10b00000300000032ef0000c078106b000238011e0000000c000000280000000100000004000000000000000000000001000000010000006bd25e64"
+  },
+  {
+   "name": "read_req",
+   "valid": true,
+   "type": 5,
+   "seq": 5,
+   "payload": "07000000000800000008",
+   "bytes": "d1c7010505000a0007000000000800000008c93ab7c3"
+  },
+  {
+   "name": "read_resp",
+   "valid": true,
+   "type": 133,
+   "seq": 5,
+   "payload": "000700000000080000000102030405060708090a0b0c0d0e0f",
+   "bytes": "d1c7018505001900000700000000080000000102030405060708090a0b0c0d0e0f9f995147"
+  },
+  {
+   "name": "commit_req",
+   "valid": true,
+   "type": 6,
+   "seq": 6,
+   "payload": "070000002639f4cb",
+   "bytes": "d1c7010606000800070000002639f4cb1dbafbc8"
+  },
+  {
+   "name": "commit_crc_mismatch_resp",
+   "valid": true,
+   "type": 134,
+   "seq": 6,
+   "payload": "04",
+   "bytes": "d1c70186060001000481781d7a"
+  },
+  {
+   "name": "discard_req",
+   "valid": true,
+   "type": 7,
+   "seq": 7,
+   "payload": "0c000000",
+   "bytes": "d1c70107070004000c000000369aabb3"
+  },
+  {
+   "name": "config_set_req",
+   "valid": true,
+   "type": 9,
+   "seq": 8,
+   "payload": "0100dc050000",
+   "bytes": "d1c70109080006000100dc05000099ea90ef"
+  },
+  {
+   "name": "unknown_cmd_resp",
+   "valid": true,
+   "type": 213,
+   "seq": 9,
+   "payload": "01",
+   "bytes": "d1c701d5090001000186613d02"
+  },
+  {
+   "name": "seq_max",
+   "valid": true,
+   "type": 3,
+   "seq": 65535,
+   "payload": "",
+   "bytes": "d1c70103ffff0000ca3aa35d"
+  },
+  {
+   "name": "bad_crc",
+   "valid": false,
+   "bytes": "d1c701050a000a0007000000000000004000c902f15a"
+  },
+  {
+   "name": "bad_version",
+   "valid": false,
+   "bytes": "d1c702010b00000019ae6b16"
+  },
+  {
+   "name": "len_over_max",
+   "valid": false,
+   "bytes": "d1c701010c0001100ee4280d"
+  },
+  {
+   "name": "truncated",
+   "valid": false,
+   "bytes": "d1c701010d000300616263b383"
+  }
+ ],
+ "stream": {
+  "bytes": "4920283132292064696374756c613a2052454144590d0ad1c701050a000a0007000000000000004000c902f15ad16e6f697365d1c7d1c701032a0000008c47b1f2572028312920780a",
+  "frames": [
+   {
+    "type": 3,
+    "seq": 42,
+    "payload": ""
+   }
+  ]
+ },
+ "list_entries": [
+  {
+   "fields": {
+    "rec_id": 7,
+    "bytes": 108982,
+    "frames": 3057,
+    "boot_id": 3,
+    "rtc_ms": 61234,
+    "unix_s": 1796241600,
+    "codec": 0,
+    "time_flags": 2,
+    "preskip": 312,
+    "chunks": 30
+   },
+   "bytes": "07000000b6a90100f10b00000300000032ef0000c078106b000238011e000000"
+  },
+  {
+   "fields": {
+    "rec_id": 12,
+    "bytes": 40,
+    "frames": 1,
+    "boot_id": 4,
+    "rtc_ms": 0,
+    "unix_s": 0,
+    "codec": 1,
+    "time_flags": 0,
+    "preskip": 0,
+    "chunks": 1
+   },
+   "bytes": "0c00000028000000010000000400000000000000000000000100000001000000"
+  }
+ ],
+ "hello": {
+  "fields": {
+   "status": 0,
+   "proto": 1,
+   "fw": 8,
+   "boot_id": 4,
+   "rtc_ms": 123456,
+   "time_state": 2,
+   "codec": 0,
+   "max_payload": 4096
+  },
+  "bytes": "0001080000000400000040e2010002000010"
+ },
+ "status": {
+  "fields": {
+   "status": 0,
+   "sectors_total": 4096,
+   "sectors_used": 171,
+   "sectors_free": 3925,
+   "recs": 15,
+   "recording": 0,
+   "battery_pct": 255,
+   "uptime_s": 3600
+  },
+  "bytes": "000010ab00550f0f0000ff100e0000"
+ }
+}

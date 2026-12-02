@@ -88,6 +88,53 @@ def cmd_console(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    from dictula_cli.client import UsbDevice
+
+    with UsbDevice(args.port) as dev:
+        h = dev.hello()
+        s = dev.status()
+        print(
+            f"Firmware-Build {h.fw}, Protokoll {h.proto}, boot_id {h.boot_id}, "
+            f"Uhr {['unbekannt', 'geschätzt', 'synchronisiert'][h.time_state]}"
+        )
+        print(
+            f"Aufnahmen: {s.recs}, Sektoren belegt {s.sectors_used}/{s.sectors_total}, "
+            f"frei {s.sectors_free}, nimmt auf: {'ja' if s.recording else 'nein'}, "
+            f"Laufzeit {s.uptime_s} s"
+        )
+        for e in dev.list_all() if args.list else []:
+            print(
+                f"  rec {e.rec_id}: {e.frames * 0.02:.1f} s, {e.bytes} B, boot {e.boot_id}, "
+                f"unix {e.unix_s} (flags {e.time_flags})"
+            )
+    return 0
+
+
+def cmd_set_time(args: argparse.Namespace) -> int:
+    from dictula_cli.client import UsbDevice
+
+    with UsbDevice(args.port) as dev:
+        ts = dev.set_time(int(time.time() * 1000))
+    print(f"Uhrzeit gesetzt, Zustand {ts}")
+    return 0
+
+
+def cmd_pull(args: argparse.Namespace) -> int:
+    from dictula_cli.client import UsbDevice
+    from dictula_cli.pull import pull
+
+    with UsbDevice(args.port) as dev:
+        res = pull(
+            dev, args.out, now_ms=int(time.time() * 1000), commit=not args.no_commit, log=print
+        )
+    print(
+        f"geholt {res.pulled}, schon vorhanden {res.skipped}, als synchronisiert markiert "
+        f"{res.committed}"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dictula", description="Dictula Referenz-Client")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -107,6 +154,22 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--delay", type=float, default=0.3, help="Wartezeit vor dem Befehl (s)")
     c.add_argument("--filter", default="", help="nur Zeilen mit diesem Text ausgeben")
     c.set_defaults(func=cmd_console)
+    st = sub.add_parser("status", help="Gerätestatus (Protokoll)")
+    st.add_argument("--port", required=True)
+    st.add_argument("--list", action="store_true", help="Aufnahmen auflisten")
+    st.set_defaults(func=cmd_status)
+    t = sub.add_parser("set-time", help="Uhrzeit des PCs ans Gerät senden")
+    t.add_argument("--port", required=True)
+    t.set_defaults(func=cmd_set_time)
+    pl = sub.add_parser(
+        "pull", help="Aufnahmen holen (Ogg Opus/WAV + JSON) und als synchronisiert markieren"
+    )
+    pl.add_argument("--port", required=True)
+    pl.add_argument("--out", default="recordings")
+    pl.add_argument(
+        "--no-commit", action="store_true", help="auf dem Gerät nicht als synchronisiert markieren"
+    )
+    pl.set_defaults(func=cmd_pull)
     return p
 
 

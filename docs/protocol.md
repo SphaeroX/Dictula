@@ -1,0 +1,92 @@
+# Dictula-Sync-Protokoll
+
+> Wann lesen: bevor du `dictula_core/proto`, `timebase`, einen Transport (USB, BLE), das CLI (`tools/dictula_cli/proto.py`) oder die App-Gegenseite anfasst. Testvektoren: `tests/vectors/protocol/` (erzeugt von `tools/scripts/gen_proto_vectors.py`, unabhängig vom CLI-Code).
+
+Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (Task_08) und BLE (Task_11). Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (wie `crc32_compute`, zlib).
+
+## Rahmen
+
+| Offset | Größe | Feld |
+|---|---|---|
+| 0 | 2 | Magic `0xD1 0xC7` (keine ASCII-Bytes, damit Rahmen nie mit Text-Entwicklungsbefehlen auf derselben Leitung kollidieren) |
+| 2 | 1 | `version` = 1 |
+| 3 | 1 | `type`: Befehl (Host → Gerät) bzw. `type \| 0x80` als Antwort |
+| 4 | 2 | `seq`: vom Host gewählt, in der Antwort zurückgegeben |
+| 6 | 2 | `len`: Länge der Nutzdaten, max. 4096 |
+| 8 | len | Nutzdaten |
+| 8+len | 4 | CRC über Bytes 2 … 8+len−1 (ohne Magic) |
+
+- Auf USB teilen sich Rahmen und Logtext denselben Strom; Empfänger suchen das Magic, prüfen Version, Länge und CRC und überspringen sonst ein Byte.
+- Rahmen mit falscher CRC werden verworfen, ohne Antwort. Der Host wiederholt nach Timeout (gleiche `seq`; alle Befehle sind wiederholbar).
+- Jede Antwort beginnt mit `status` (u8).
+
+## Status
+
+| Wert | Name | Bedeutung |
+|---|---|---|
+| 0 | OK | |
+| 1 | UNKNOWN_CMD | `type` unbekannt |
+| 2 | BAD_ARG | Nutzdaten zu kurz oder Wert außerhalb |
+| 3 | NOT_FOUND | Aufnahme existiert nicht (mehr) |
+| 4 | CRC_MISMATCH | COMMIT: CRC passt nicht zum Inhalt |
+| 5 | BUSY | Aufnahme läuft, Befehl jetzt nicht möglich |
+| 6 | IO_ERROR | Flash-Fehler; `READ` zusätzlich bei Page-CRC-Fehler |
+| 7 | UNSUPPORTED | Version oder Befehl (z. B. OTA) nicht implementiert |
+
+## Befehle
+
+| type | Name | Anfrage | Antwort (nach `status`) |
+|---|---|---|---|
+| 0x01 | HELLO | – | `proto` u8, `fw` u32 (Build-Nummer), `boot_id` u32, `rtc_ms` u32, `time_state` u8, `codec` u8, `max_payload` u16 |
+| 0x02 | SET_TIME | `unix_ms` u64 | `time_state` u8 |
+| 0x03 | STATUS | – | `sectors_total` u16, `sectors_used` u16, `sectors_free` u16, `recs` u16, `recording` u8, `battery_pct` u8 (255 = unbekannt), `uptime_s` u32 |
+| 0x04 | LIST | `after_id` u32, `max` u8 | `count` u8, dann `count` × Eintrag (32 B) |
+| 0x05 | READ | `rec_id` u32, `offset` u32, `len` u16 | `rec_id` u32, `offset` u32, Daten (0 … len B) |
+| 0x06 | COMMIT | `rec_id` u32, `crc` u32 | – |
+| 0x07 | DISCARD | `rec_id` u32 | – |
+| 0x08 | CONFIG_GET | `key` u16 | `key` u16, `value` i32 |
+| 0x09 | CONFIG_SET | `key` u16, `value` i32 | `key` u16, `value` i32 (gespeicherter Wert) |
+| 0x10–0x1F | OTA_* | reserviert | UNSUPPORTED |
+
+### LIST-Eintrag (32 B)
+
+`rec_id` u32, `bytes` u32 (Länge Frame-Strom), `frames` u32, `boot_id` u32, `rtc_ms` u32, `unix_s` u32 (0 = unbekannt), `codec` u8, `time_flags` u8 (0 = unbekannt, 1 = geschätzt, 2 = synchronisiert), `preskip` u16 (48-kHz-Samples), `chunks` u16, reserviert u16.
+
+Aufsteigend nach `rec_id`; der Host blättert mit `after_id` = letzte erhaltene ID, bis `count` = 0.
+
+### READ / Fortsetzen
+
+`READ` liefert den Frame-Strom (`[len u16][Paket]`…, siehe `docs/flash-format.md`) ab `offset`. Am Ende kommen weniger Bytes als angefragt (0 = Ende). Ein abgebrochener Transfer wird mit dem nächsten `offset` fortgesetzt.
+
+### COMMIT
+
+Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und markiert sie nur bei Übereinstimmung als `synced`. Eine bereits synchronisierte Aufnahme liefert NOT_FOUND – der Host wertet das bei einer Wiederholung als Erfolg, wenn er die Datei schon hat.
+
+## Konfiguration (CONFIG_GET/SET)
+
+| key | Name | Bereich | Default |
+|---|---|---|---|
+| 1 | hold_ms | 500 … 2000 | 1000 |
+
+Weitere Schlüssel (Sleep-Modus, IMU-Schwelle) ergänzen Task_09/10.
+
+## Zeitbasis
+
+- Das Gerät hat keine Echtzeituhr. Zeitpunkte sind `(boot_id, rtc_ms)`.
+- `SET_TIME` legt einen Anker `(boot_id, rtc_ms, unix_ms)` an (bis zu 8 in NVS).
+- `unix_s` einer Aufnahme: mit zwei Ankern derselben Boot-Sitzung linear inter-/extrapoliert (Drift-Korrektur, `time_flags` = 2), mit einem Anker per Offset (`time_flags` = 2, wenn der Anker nach der Aufnahme liegt und < 24 h entfernt, sonst 1), ohne Anker 0 (`time_flags` = 0; der Host schätzt dann selbst, z. B. aus der Reihenfolge).
+
+## Transport USB
+
+Rahmen laufen über die USB-Serial-JTAG-Konsole des Geräts, zwischen den Logzeilen. Host öffnet den Port mit DTR = RTS = 0 (kein Reset). Textbefehle (`DLOGSTAT`, `REC 30` …) bleiben für die Entwicklung erhalten; sie bestehen nur aus ASCII und enden mit `
+`.
+
+## Ablauf `dictula pull`
+
+1. `HELLO`, `SET_TIME` (Uhr des PCs).
+2. `LIST` blättern.
+3. Pro Aufnahme: `READ` in Blöcken (2048 B) in `<ziel>/<name>.part` (Fortsetzen ab Dateigröße), CRC lokal berechnen, als Ogg-Opus (`.opus`) bzw. WAV (ADPCM) plus JSON-Metadaten schreiben, dann `COMMIT(rec_id, crc)` und `.part` löschen.
+4. Existiert die fertige Datei schon (Abbruch nach dem Schreiben, vor dem COMMIT), wird nur noch der COMMIT geschickt.
+
+---
+Pflege: Jede Protokolländerung erhöht `version`, wird hier zuerst beschrieben und mit Testvektoren in C, Python und Dart abgesichert.

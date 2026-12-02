@@ -16,6 +16,7 @@
 #include "pcm_dump.h"
 #include "recorder.h"
 #include "storage.h"
+#include "sync.h"
 
 static const char *TAG = "dictula";
 
@@ -125,11 +126,12 @@ void app_main(void)
     if (!storage_init()) {
         led_request(LED_PAT_ERROR);
     }
+    sync_init();
     recorder_init(on_recorder);
     pcm_dump_init();
 
     button_fsm_t fsm;
-    button_fsm_init(&fsm, BUTTON_HOLD_DEFAULT_MS, on_button, NULL);
+    button_fsm_init(&fsm, sync_hold_ms(), on_button, NULL);
     ESP_LOGI(TAG, "READY hold=%lu ms", (unsigned long)button_fsm_hold_ms(&fsm));
 
     uint8_t last_out = 0xFF;
@@ -138,6 +140,10 @@ void app_main(void)
         led_pattern_id_t p;
         while (xQueueReceive(s_led_q, &p, 0) == pdTRUE) {
             led_engine_play(&s_leds, p, now);
+        }
+        if (button_fsm_hold_ms(&fsm) != sync_hold_ms() &&
+            button_fsm_state(&fsm) == BUTTON_STATE_IDLE) {
+            button_fsm_set_hold_ms(&fsm, sync_hold_ms()); /* per CONFIG_SET geändert */
         }
         button_fsm_tick(&fsm, now, hal_button_is_pressed());
         uint8_t out = led_engine_output(&s_leds, now);
