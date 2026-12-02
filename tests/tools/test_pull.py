@@ -149,3 +149,9 @@ def test_adpcm_recording_becomes_wav(tmp_path) -> None:
 
     with wave.open(str(wav)) as w:
         assert w.getnframes() == 5 * 320 and w.getframerate() == 16000
+
+
+def test_test_pattern_is_exported_raw(tmp_path) -> None:
+    dev = FakeDevice({5: stream(10, 1)}, codec=0xEE)
+    pull(dev, tmp_path, now_ms=0)
+    assert (tmp_path / "dictula_r000005.bin").read_bytes() == dev.recs[5]

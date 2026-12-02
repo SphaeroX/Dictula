@@ -24,6 +24,8 @@ static const char *TAG = "sync";
 
 static SemaphoreHandle_t s_mutex; /* ein Rahmen nach dem anderen (USB und BLE) */
 static proto_parser_t s_usb_parser;
+static proto_parser_t s_ble_parser;
+static sync_write_fn s_ble_write;
 static sync_write_fn s_usb_write;
 static timebase_t s_tb;
 static dconfig_t s_cfg;
@@ -246,6 +248,21 @@ bool sync_usb_feed(uint8_t b, sync_write_fn write)
     return r;
 }
 
+static void on_ble_frame(void *ctx, const proto_frame_t *f)
+{
+    (void)ctx;
+    handle(f, s_ble_write);
+}
+
+bool sync_ble_feed(uint8_t b, sync_write_fn write)
+{
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    s_ble_write = write;
+    bool r = proto_parser_feed(&s_ble_parser, b);
+    xSemaphoreGive(s_mutex);
+    return r;
+}
+
 static sync_write_fn s_frame_write;
 static void on_ext_frame(void *ctx, const proto_frame_t *f)
 {
@@ -284,6 +301,7 @@ void sync_init(void)
 {
     s_mutex = xSemaphoreCreateMutex();
     proto_parser_init(&s_usb_parser, on_usb_frame, NULL);
+    proto_parser_init(&s_ble_parser, on_ble_frame, NULL);
     tb_init(&s_tb);
     dcfg_defaults(&s_cfg);
     nvs_handle_t h = storage_nvs();

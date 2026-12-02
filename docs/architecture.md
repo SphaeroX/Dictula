@@ -108,6 +108,16 @@ Research: `docs/research/Task_10-deep-sleep-imu.md`. Kern: `dictula_core/power_f
 - Fallback: IMU stumm oder INT1 hängt → Light Sleep mit Button-Wake bis zum nächsten Kaltstart, `STATUS.flags` Bit 0.
 - Gemessen (2026-12-03): Deep-Sleep-Wake über GPIO5 nach 444 ms ausgelöst (`DEEPTEST imu`), Timer-Wake 3/3 korrekt, **Wake-to-Ready 412 ms**, Aufnahmen und Zeitstempel bleiben erhalten. Tap-Erkennung nicht umgesetzt (braucht ≥ 416 Hz, ~150 µA).
 
+## BLE (Task_11)
+
+`main/ble.c` (NimBLE, nur Peripheral), Policy im Kern `dictula_core/ble_policy`; GATT-Layout und Regeln in `docs/protocol.md` (Transport BLE).
+
+- Der Bluetooth-Stack läuft nur in Fenstern (Kurzklick 60 s, nach Aufnahme 60 s, Pairing 120 s, solange USB verbunden) oder während einer Verbindung; danach `nimble_port_stop/deinit` (Controller aus, Light Sleep wieder möglich). Radio an = `syncing` in der Sleep-Policy und Aktivität für DEEP_IMU.
+- Sicherheit: LE Secure Connections, Just Works, Bonds in NVS; `sm_bonding` nur bei offenem Pairing-Fenster (Dreifachklick oder `BLEPAIR`); Befehle nur von verschlüsselten, gebondeten Verbindungen, sonst Trennung. Das Gerät schickt nach dem Connect selbst einen Security-Request, damit Windows/Android sofort verschlüsseln.
+- **Stolpersteine:** Keine blockierenden HCI-Befehle (`ble_hs_hci_util_*`, PHY-Wechsel) im GAP-Callback oder während einer Verbindung aus anderen Tasks – das verklemmte Host-Task und Hauptschleife. Data Length wird einmalig per `ble_gap_write_sugg_def_data_len(251, 2120)` vorgegeben; 2M-PHY nicht angefragt (Supervision Timeout mit dem Intel-Adapter des Entwicklungs-PCs).
+- RAM: Der C3 hat ohne PSRAM ~200 KB Heap. Für BLE wurden der dlog-Index auf 8 B/Sektor (32 KB) gepackt, Task-Stacks verkleinert (Encoder 28 KB, Kommandotask 6 KB) und NimBLE-Puffer reduziert (Legacy-Advertising, `BT_CTRL_BLE_MAX_ACT=2`).
+- Gemessen (2026-12-03, Windows-PC mit Intel-Adapter, MTU 247): `dictula pull --ble` mit Pipelining (6 READs gleichzeitig) **50,5 KB/s** (ohne Pipelining 13,4 KB/s; USB 64 KB/s); 5,25 MB identisch zu USB (gleiche CRC); Abbruch und Fortsetzen per Offset ok. Advertising-Fenster: ohne Fenster Stack aus und per Scanner unsichtbar; nach BLECLICK sichtbar; nach 66 s wieder unsichtbar, Stack aus; Heap nach Stack-Neustart unverändert (86 260 B frei).
+
 ## Bedienung und LED-Muster
 
 Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04); die Konstanten im Header sind maßgeblich.

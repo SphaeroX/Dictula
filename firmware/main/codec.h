@@ -10,7 +10,7 @@
 #define CODEC_FRAME_SAMPLES 320
 #define CODEC_MAX_PACKET 400
 /* Stack für Tasks, die codec_encode aufrufen (libopus mit alloca) */
-#define CODEC_TASK_STACK (40 * 1024)
+#define CODEC_TASK_STACK (28 * 1024) /* gemessen ~21 KB belegt (BENCH stack_free) */
 
 bool codec_init(uint8_t codec);
 uint8_t codec_active(void);

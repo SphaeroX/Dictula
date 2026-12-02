@@ -12,6 +12,8 @@ typedef void (*sync_write_fn)(const uint8_t *data, size_t len);
 void sync_init(void);
 /* Byte aus dem USB-Strom; false = gehört nicht zu einem Protokollrahmen (Text). */
 bool sync_usb_feed(uint8_t b, sync_write_fn write);
+/* Byte aus dem BLE-Bytestrom (CMD-Characteristic). */
+bool sync_ble_feed(uint8_t b, sync_write_fn write);
 /* Verarbeitet einen kompletten Rahmen (z. B. von BLE) und schickt die Antwort über write. */
 void sync_handle_frame(const uint8_t *frame, size_t len, sync_write_fn write);
 /* Aktuelle Haltezeit (CONFIG key 1). */

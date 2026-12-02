@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "audio_dsp.h"
+#include "ble.h"
 #include "codec.h"
 #include "crc32.h"
 #include "driver/usb_serial_jtag.h"
@@ -185,7 +186,7 @@ static void cmd_task(void *arg)
         } else if (sscanf(line, "BENCH %lu %c", &ms, &mode) == 2) {
             codec_bench(mode == 'a' ? CODEC_ADPCM : CODEC_OPUS, (unsigned)ms);
         } else if (n == 0 && line[0] && !storage_command(line) && !recorder_command(line) &&
-                   !power_command(line)) {
+                   !power_command(line) && !ble_command(line)) {
             ESP_LOGW(TAG, "unbekannter Befehl: %s", line);
         }
     }
@@ -197,5 +198,5 @@ void pcm_dump_init(void)
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
     usb_serial_jtag_vfs_use_driver();
     xTaskCreate(capture_task, "pcm_cap", 4096, NULL, 6, &s_capture_task);
-    xTaskCreate(cmd_task, "pcm_cmd", 16384, NULL, 4, NULL);
+    xTaskCreate(cmd_task, "pcm_cmd", 6144, NULL, 4, NULL);
 }

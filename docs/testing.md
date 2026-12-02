@@ -48,6 +48,11 @@ uv run dictula config --port COM5 get                                         # 
 uv run dictula console --port COM5 "IMUTEST 0" --until "IMUTEST stufe"       # IMU-Wake-Kette am Tisch (INT1 -> GPIO5)
 uv run dictula console --port COM5 "DEEPTEST 5" --until "DEEP SLEEP" --timeout 5   # Deep Sleep 5 s, dann nach ~15 s: WAKEINFO
 uv run dictula console --port COM5 WAKEINFO --until WAKEINFO                 # Wake-Grund, boot_id, Schlafdauer, Wake-to-Ready
+uv run dictula ble-scan                                                       # Dictula in Funkreichweite?
+uv run dictula console --port COM5 BLEPAIR --until Pairing-Fenster            # Pairing-Fenster öffnen (oder Dreifachklick)
+uv run dictula status --ble --pair                                           # PC koppeln (alter Windows-Bond wird entfernt)
+uv run dictula pull --ble --out recordings                                   # über BLE holen; gibt KB/s aus
+uv run dictula console --port COM5 "BLEUSB 0" --until BLEUSB                  # Fenster-Test trotz USB; BLECLICK = Kurzklick
 uv run dictula console --port COM5 NORTEST --until "NORTEST done" --timeout 900    # 16-MB-Mustertest, LÖSCHT ALLES
 
 # C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)

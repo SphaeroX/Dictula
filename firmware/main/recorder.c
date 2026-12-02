@@ -19,7 +19,7 @@
 static const char *TAG = "rec";
 
 #define PCM_QUEUE_FRAMES 25        /* 500 ms PCM-Puffer (16 KB) */
-#define PKT_RING_BYTES (16 * 1024) /* Pre-Roll bis 2 s Haltezeit + Inline-Erase (400 ms) */
+#define PKT_RING_BYTES (12 * 1024) /* Pre-Roll bis 2 s Haltezeit (4 KB) + Inline-Erase (400 ms) */
 #define SETTLE_BLOCKS 5            /* erste 100 ms nach Mic-Start verwerfen */
 #define END_SEQ UINT32_MAX
 

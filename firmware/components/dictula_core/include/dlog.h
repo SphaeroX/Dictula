@@ -45,14 +45,19 @@ typedef struct {
     uint32_t sectors;
 } dlog_flash_t;
 
+/* RAM-Index-Eintrag, 8 Byte (4096 Sektoren = 32 KB): Bitfelder, weil der C3 ohne PSRAM für
+ * BLE jedes KB braucht. Grenzen: rec_id < 2^21, chunk < 4096, bytes <= 3904 (< 4096),
+ * frames <= 3904/3 (< 2048). */
 typedef struct {
-    uint32_t rec_id;
-    uint16_t chunk;
-    uint16_t bytes;
-    uint16_t frames;
-    uint8_t state;
-    uint8_t pad;
+    uint32_t rec_id : 21;
+    uint32_t frames : 11;
+    uint32_t chunk : 12;
+    uint32_t bytes : 12;
+    uint32_t state : 3;
+    uint32_t pad : 5;
 } dlog_sector_t;
+
+#define DLOG_MAX_REC_ID ((1u << 21) - 1u)
 
 typedef struct {
     uint8_t codec;

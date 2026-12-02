@@ -27,6 +27,7 @@ class PullResult:
     pulled: int = 0
     committed: int = 0
     skipped: int = 0
+    bytes_read: int = 0
 
 
 def _write_atomic(path: Path, writer) -> None:
@@ -36,6 +37,10 @@ def _write_atomic(path: Path, writer) -> None:
 
 
 def _export(e: ListEntry, data: bytes, base: Path) -> Path:
+    if e.codec == 0xEE:  # Testmuster (DLOGFILL): Frame-Strom unverändert
+        out = base.with_suffix(".bin")
+        _write_atomic(out, lambda p: p.write_bytes(data))
+        return out
     packets = split_frame_stream(data)
     if e.codec == 0:
         out = base.with_suffix(".opus")
@@ -77,12 +82,20 @@ def pull(
             if len(data) > e.bytes:
                 data = b""
             with part.open("ab" if data else "wb") as f:
+                if hasattr(dev, "read_pipelined") and len(data) < e.bytes:
+                    blocks = (b for _, b in dev.read_pipelined(e.rec_id, len(data), e.bytes, chunk))
+                else:
+                    blocks = None
                 while len(data) < e.bytes:
-                    blk = dev.read(e.rec_id, len(data), min(chunk, e.bytes - len(data)))
+                    if blocks is not None:
+                        blk = next(blocks)
+                    else:
+                        blk = dev.read(e.rec_id, len(data), min(chunk, e.bytes - len(data)))
                     if not blk:
                         raise OSError(f"rec {e.rec_id}: Gerät lieferte keine Daten bei {len(data)}")
                     f.write(blk)
                     f.flush()
+                    res.bytes_read += len(blk)
                     data += blk
             out = _export(e, data, base)
             meta = dict(
@@ -93,7 +106,7 @@ def pull(
                 unix_s=e.unix_s or None,
                 date_utc=datetime.fromtimestamp(e.unix_s, UTC).isoformat() if e.unix_s else None,
                 time=TIME_NAMES.get(e.time_flags, "unknown"),
-                codec="opus" if e.codec == 0 else "ima-adpcm",
+                codec={0: "opus", 1: "ima-adpcm", 0xEE: "test"}.get(e.codec, str(e.codec)),
                 frames=e.frames,
                 duration_s=round(e.frames * 0.02, 2),
                 bytes=e.bytes,

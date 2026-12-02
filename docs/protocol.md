@@ -93,6 +93,20 @@ Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_sou
 Rahmen laufen über die USB-Serial-JTAG-Konsole des Geräts, zwischen den Logzeilen. Host öffnet den Port mit DTR = RTS = 0 (kein Reset). Textbefehle (`DLOGSTAT`, `REC 30` …) bleiben für die Entwicklung erhalten; sie bestehen nur aus ASCII und enden mit `
 `.
 
+## Transport BLE (Task_11)
+
+| Element | UUID | Eigenschaften |
+|---|---|---|
+| Service „Dictula Sync“ | `d1c70001-7c3e-4b9a-9a52-6469637461a1` | primär, im Advertising enthalten |
+| CMD (Host → Gerät) | `d1c70002-7c3e-4b9a-9a52-6469637461a1` | Write, Write Without Response; **verschlüsselt** |
+| RSP (Gerät → Host) | `d1c70003-7c3e-4b9a-9a52-6469637461a1` | Notify; Notifications nur auf verschlüsselten, autorisierten Verbindungen |
+
+- **Bytestrom:** Beide Richtungen sind ein Bytestrom wie auf USB. Der Host zerlegt einen Rahmen in Writes ≤ (ATT-MTU − 3), das Gerät seine Antworten in Notifications ≤ (ATT-MTU − 3). Empfänger setzen mit demselben Rahmen-Parser (Magic, Länge, CRC) zusammen. Eine verlorene Notification (nur bei Verbindungsabbruch möglich) führt zu einem CRC-Fehler bzw. Timeout → der Host wiederholt; `READ` setzt per Offset fort.
+- **Verbindung:** ATT-MTU 247 angefragt, Data Length Extension 251 B, 2M-PHY bevorzugt.
+- **Sicherheit:** LE Secure Connections, Bonding, „Just Works“ (das Gerät hat keine Anzeige). Ein Gerät, das nicht gebondet ist, darf nur während des **Pairing-Fensters** koppeln; außerhalb trennt das Gerät neue Peers nach der Verschlüsselung. Befehle werden nur von verschlüsselten Verbindungen mit gebondetem Peer angenommen.
+- **Pairing-Geste:** **Dreifachklick** (drei Kurzklicks innerhalb von 1,5 s) öffnet das Pairing-Fenster für 120 s (LED „Advertising“). Der Entwicklungsbefehl `BLEPAIR` auf USB tut dasselbe, `BLEUNPAIR` löscht alle Bonds.
+- **Advertising nur bei Bedarf:** 60 s nach einem Aufnahmeende, 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
+
 ## Ablauf `dictula pull`
 
 1. `HELLO`, `SET_TIME` (Uhr des PCs).

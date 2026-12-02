@@ -2,6 +2,7 @@
  * (Button-FSM -> Recorder, LED-Muster). */
 #include <stdio.h>
 
+#include "ble.h"
 #include "button_fsm.h"
 #include "devtime.h"
 #include "esp_log.h"
@@ -23,7 +24,8 @@
 static const char *TAG = "dictula";
 
 static led_engine_t s_leds;
-static QueueHandle_t s_led_q; /* LED-Wünsche aus anderen Tasks */
+volatile uint32_t g_main_loop_ms; /* Lebenszeichen der Hauptschleife (BLESTAT) */
+static QueueHandle_t s_led_q;     /* LED-Wünsche aus anderen Tasks */
 
 static uint32_t now_ms(void)
 {
@@ -67,6 +69,7 @@ static void on_recorder(rec_event_t ev, uint32_t rec_id)
     switch (ev) {
     case REC_EV_SAVED:
         led_request(LED_PAT_SAVED);
+        ble_event(BLEP_EV_RECORD_DONE, devtime_ms()); /* 60 s Advertising zum Abholen */
         break;
     case REC_EV_DISCARDED:
         led_request(LED_PAT_DISCARDED);
@@ -97,6 +100,7 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
     case BUTTON_EV_SHORT_CLICK:
         ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
         recorder_cancel();
+        ble_event(BLEP_EV_CLICK, devtime_ms()); /* Advertising; Dreifachklick = Pairing */
         led_request(LED_PAT_OFF);
         led_request(power_battery_low() ? LED_PAT_BATTERY_LOW : LED_PAT_STATUS_OK);
         break;
@@ -137,6 +141,7 @@ void app_main(void)
     power_set_imu_ok(hal_imu_read(LSM6DSL_REG_WHO_AM_I, (uint8_t[1]){0}, 1) == ESP_OK);
     power_init();
     recorder_init(on_recorder);
+    ble_init();
     pcm_dump_init();
 
     button_fsm_t fsm;
@@ -147,6 +152,7 @@ void app_main(void)
     uint8_t last_out = 0xFF;
     for (;;) {
         uint32_t now = now_ms();
+        g_main_loop_ms = now;
         led_pattern_id_t p;
         while (xQueueReceive(s_led_q, &p, 0) == pdTRUE) {
             led_engine_play(&s_leds, p, now);
@@ -166,8 +172,10 @@ void app_main(void)
         if (fsm_idle) {
             power_rearm_button();
         }
+        ble_tick(now, power_usb_connected());
         power_inputs_t in = {
             .recording = recorder_busy() || pcm_dump_active(),
+            .syncing = ble_radio_on(),
             .button_active = !fsm_idle || hal_button_is_pressed(),
             .led_busy = out != 0 || led_engine_busy(&s_leds, now) || s_leds.bg != LED_PAT_OFF,
         };

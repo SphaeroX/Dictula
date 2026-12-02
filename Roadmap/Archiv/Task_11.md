@@ -65,6 +65,12 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- **Geste festgelegt:** Dreifachklick (3 Kurzklicks in 1,5 s) öffnet das Pairing-Fenster für 120 s; `BLEPAIR`/`BLEUNPAIR` über USB für die Entwicklung. Spezifikation: `docs/protocol.md` (Transport BLE).
+- Host: `test_ble_policy` (9 Tests: Fenster, Dreifachklick, Autorisierung); pytest `test_transport.py` (MTU-Stückelung, verlorene Notification → Wiederholung, Pipelining mit verlorener Antwort) – 79 Python-Tests grün.
+- Gerät (2026-12-03, Windows/Intel-BT): ungekoppelter Zugriff → HELLO unbeantwortet (verschlüsselte Characteristic); Pairing ohne Fenster → „encrypted=1 bonded=0“ → Gerät trennt; Pairing im Fenster → `status --ble --pair` ok; gebondeter Reconnect nach Neustart ohne Fenster → ok (Security-Request). `pull --ble` 5,25 MB: CRCs identisch zu USB; 13,4 KB/s sequentiell, **50,5 KB/s mit Pipelining**; Abbruch nach 20 s (761 856 B) → Fortsetzen → CRC gleich, COMMIT ok. Advertising-Fenster: ohne Fenster Stack aus und per Scanner unsichtbar; nach BLECLICK sichtbar; nach 66 s wieder unsichtbar, Stack aus; Heap nach Stack-Neustart unverändert (86 260 B frei).
+- Probleme unterwegs: Heap reichte nicht (BT-Controller braucht ~30 KB am Stück) → Index gepackt, Stacks/Puffer verkleinert; blockierende HCI-Aufrufe verklemmten den Host → nur noch Vorgaben beim Stackstart und nicht blockierende Aufrufe; Windows behielt nach abgelehntem Pairing einen Bond → `--pair` entfernt ihn zuerst.
+- Offen (Nutzer): Dreifachklick am echten Button; Durchsatz am Android-Handy (Task_13).
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
@@ -77,12 +83,8 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** GATT-Service (CMD verschlüsselt, RSP Notify), Bonding mit Pairing-Fenster (Dreifachklick/`BLEPAIR`), Advertising nur in Fenstern mit Stack-Abschaltung, BLE-Bytestrom-Adapter (`sync_ble_feed`, MTU-Stückelung mit ENOMEM-Rückstau), CLI `--ble/--pair`, `ble-scan`, Pipelining für `pull`. Abweichung: kein 2M-PHY (Abbrüche mit Intel-Adapter); DLE nur als Default-Vorgabe.
+- **Learnings & Stolpersteine:** Siehe `docs/architecture.md` (BLE): keine blockierenden HCI-Aufrufe, RAM-Grenzen, Security-Request. Windows: Write-Without-Response auf verschlüsselte Characteristic verschwindet still; ein abgelehnter Bond bleibt auf Windows-Seite liegen. Nach dem Flashen und beim Stack-Neustart braucht Windows ein paar Sekunden für den Reconnect.
+- **Wichtige Entscheidungen und ihre Gründe:** BLE als Bytestrom mit demselben Rahmen-Parser wie USB (keine eigene Fragmentierungsschicht). Durchsatz über Pipelining im Client statt über Verbindungsparameter-Anfragen in der Firmware (risikoärmer).
+- **Auswirkungen auf Folge-Tasks:** Task_12/13 (App): UUIDs und Regeln aus `docs/protocol.md`; App muss vor dem ersten Zugriff koppeln (Android `createBond`) und READ pipelinen (6 Anfragen), sonst ~13 KB/s. Nach Kurzklick/Aufnahme ist das Gerät 60 s sichtbar; danach braucht es einen Kurzklick. Advertising-LED nur im Pairing-Fenster (Task_15/16 kann das anzeigen). Der Heap ist knapp: neue Features vorher mit `BLESTAT`-Heap-Log prüfen.
+- **Hinweise zu Tests und Befehlen:** `ctest -R ble_policy`, `uv run pytest tests/tools/test_transport.py`; Gerät siehe `docs/testing.md` (BLEPAIR, status/pull --ble, BLEUSB/BLECLICK).

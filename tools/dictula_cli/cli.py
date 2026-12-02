@@ -94,10 +94,34 @@ def cmd_console(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_status(args: argparse.Namespace) -> int:
-    from dictula_cli.client import UsbDevice
+def open_device(args: argparse.Namespace):
+    """USB (--port) oder BLE (--ble [ADRESSE], optional --pair)."""
+    from dictula_cli.client import Device, UsbDevice
 
-    with UsbDevice(args.port) as dev:
+    if getattr(args, "ble", None) is not None:
+        from dictula_cli.ble import BleTransport
+
+        t = BleTransport(args.ble or None, pair=args.pair)
+        print(f"BLE verbunden: {t.device.address}, MTU-Nutzlast {t.max_write} B", file=sys.stderr)
+        return Device(t, timeout=5.0)
+    if not args.port:
+        raise SystemExit("--port oder --ble angeben")
+    return UsbDevice(args.port)
+
+
+def cmd_ble_scan(args: argparse.Namespace) -> int:
+    from dictula_cli.ble import scan
+
+    found = scan(args.timeout)
+    for addr, name, rssi in found:
+        print(f"{addr}  {name}  RSSI {rssi}")
+    if not found:
+        print("Kein Dictula sichtbar (Kurzklick öffnet 60 s Advertising, USB dauerhaft)")
+    return 0 if found else 1
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    with open_device(args) as dev:
         h = dev.hello()
         s = dev.status()
         print(
@@ -120,34 +144,33 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_set_time(args: argparse.Namespace) -> int:
-    from dictula_cli.client import UsbDevice
-
-    with UsbDevice(args.port) as dev:
+    with open_device(args) as dev:
         ts = dev.set_time(int(time.time() * 1000))
     print(f"Uhrzeit gesetzt, Zustand {ts}")
     return 0
 
 
 def cmd_pull(args: argparse.Namespace) -> int:
-    from dictula_cli.client import UsbDevice
     from dictula_cli.pull import pull
 
-    with UsbDevice(args.port) as dev:
+    with open_device(args) as dev:
+        t0 = time.time()
         res = pull(
             dev, args.out, now_ms=int(time.time() * 1000), commit=not args.no_commit, log=print
         )
+        secs = time.time() - t0
     print(
         f"geholt {res.pulled}, schon vorhanden {res.skipped}, als synchronisiert markiert "
-        f"{res.committed}"
+        f"{res.committed}; {res.bytes_read} B in {secs:.1f} s = "
+        f"{res.bytes_read / 1024 / max(secs, 1e-3):.1f} KB/s"
     )
     return 0
 
 
 def cmd_config(args: argparse.Namespace) -> int:
-    from dictula_cli.client import UsbDevice
     from dictula_cli.proto import CONFIG_KEYS, SLEEP_MODES
 
-    with UsbDevice(args.port) as dev:
+    with open_device(args) as dev:
         if args.action == "get":
             for name, key in CONFIG_KEYS.items():
                 print(f"{name}={dev.config(key)}")
@@ -182,26 +205,37 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--filter", default="", help="nur Zeilen mit diesem Text ausgeben")
     c.set_defaults(func=cmd_console)
     st = sub.add_parser("status", help="Gerätestatus (Protokoll)")
-    st.add_argument("--port", required=True)
+    st.add_argument("--port")
+    st.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+    st.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
     st.add_argument("--list", action="store_true", help="Aufnahmen auflisten")
     st.set_defaults(func=cmd_status)
     t = sub.add_parser("set-time", help="Uhrzeit des PCs ans Gerät senden")
-    t.add_argument("--port", required=True)
+    t.add_argument("--port")
+    t.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+    t.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
     t.set_defaults(func=cmd_set_time)
     pl = sub.add_parser(
         "pull", help="Aufnahmen holen (Ogg Opus/WAV + JSON) und als synchronisiert markieren"
     )
-    pl.add_argument("--port", required=True)
+    pl.add_argument("--port")
+    pl.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+    pl.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
     pl.add_argument("--out", default="recordings")
     pl.add_argument(
         "--no-commit", action="store_true", help="auf dem Gerät nicht als synchronisiert markieren"
     )
     pl.set_defaults(func=cmd_pull)
     cf = sub.add_parser("config", help="Einstellungen lesen/setzen, z. B. set sleep_mode=DEEP_IMU")
-    cf.add_argument("--port", required=True)
+    cf.add_argument("--port")
+    cf.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+    cf.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
     cf.add_argument("action", choices=["get", "set"])
     cf.add_argument("items", nargs="*", help="name=wert")
     cf.set_defaults(func=cmd_config)
+    bs = sub.add_parser("ble-scan", help="Dictula-Geräte in Funkreichweite suchen")
+    bs.add_argument("--timeout", type=float, default=8.0)
+    bs.set_defaults(func=cmd_ble_scan)
     return p
 
 

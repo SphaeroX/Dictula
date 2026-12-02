@@ -159,7 +159,12 @@ void power_init(void)
 
 bool power_usb_connected(void)
 {
-    return usb_serial_jtag_is_connected();
+    /* geglättet: SOF-Erkennung schwankt kurz; 3 s Nachlauf wie in power_update */
+    if (usb_serial_jtag_is_connected()) {
+        s_usb_seen_us = esp_timer_get_time();
+        return true;
+    }
+    return esp_timer_get_time() - s_usb_seen_us < (int64_t)USB_GONE_MS * 1000;
 }
 
 bool power_update(power_inputs_t *in)
@@ -449,7 +454,7 @@ static void deep_mode_update(power_inputs_t *in)
         hal_imu_wake_ack(&motion);
     }
     pfsm_inputs_t pi = {
-        .recording = in->recording,
+        .recording = in->recording || in->syncing, /* BLE-Fenster/Verbindung = Aktivität */
         .usb_connected = in->usb_connected,
         .button_active = in->button_active,
         .motion = motion,

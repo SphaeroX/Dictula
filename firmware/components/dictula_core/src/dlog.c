@@ -190,7 +190,7 @@ static int mark_rec(dlog_t *d, uint32_t rec_id, uint32_t off, uint8_t new_state)
             if (err != DLOG_OK) {
                 return err;
             }
-            e->state = new_state;
+            e->state = new_state & 0x7u;
             found = true;
         }
     }
@@ -226,8 +226,8 @@ int dlog_mount(dlog_t *d, const dlog_flash_t *flash, dlog_sector_t *idx)
             continue; /* DIRTY: zerrissener Header oder Müll */
         }
         uint32_t seq = rd32(&h[O_SEQ]);
-        e->rec_id = rd32(&h[O_REC]);
-        e->chunk = rd16(&h[O_CHUNK]);
+        e->rec_id = rd32(&h[O_REC]) & DLOG_MAX_REC_ID;
+        e->chunk = rd16(&h[O_CHUNK]) & 0xFFFu;
         if (seq > max_seq) {
             max_seq = seq;
             max_seq_sec = s;
@@ -272,8 +272,8 @@ int dlog_mount(dlog_t *d, const dlog_flash_t *flash, dlog_sector_t *idx)
             return DLOG_ERR_IO;
         }
         e->state = DLOG_S_CLOSED;
-        e->bytes = (uint16_t)bytes;
-        e->frames = (uint16_t)frames;
+        e->bytes = bytes & 0xFFFu;
+        e->frames = frames & 0x7FFu;
     }
 
     /* Teilweise markierte Aufnahmen vervollständigen: ein markierter Chunk erledigt die Aufnahme.
@@ -408,7 +408,9 @@ static int open_chunk(dlog_t *d, uint32_t rtc_ms)
     h[O_TFLAGS] = d->cur_meta.time_flags;
     wr32(&h[O_HCRC], crc32_compute(h, O_HCRC));
     d->cursor = (s + 1) % d->flash.sectors;
-    d->idx[s] = (dlog_sector_t){.rec_id = d->cur_rec, .chunk = d->cur_chunk, .state = DLOG_S_OPEN};
+    d->idx[s] = (dlog_sector_t){.rec_id = d->cur_rec & DLOG_MAX_REC_ID,
+                                .chunk = d->cur_chunk & 0xFFFu,
+                                .state = DLOG_S_OPEN};
     d->cur_sector = s;
     d->cur_seq = seq;
     d->cur_bytes = 0;
@@ -465,8 +467,8 @@ static int close_chunk(dlog_t *d)
             return DLOG_ERR_IO;
         }
         d->idx[s].state = DLOG_S_CLOSED;
-        d->idx[s].bytes = (uint16_t)d->cur_bytes;
-        d->idx[s].frames = (uint16_t)d->cur_frames;
+        d->idx[s].bytes = d->cur_bytes & 0xFFFu;
+        d->idx[s].frames = d->cur_frames & 0x7FFu;
     }
     d->chunk_valid = false;
     return DLOG_OK;
@@ -478,7 +480,7 @@ int dlog_rec_begin(dlog_t *d, const dlog_meta_t *meta, uint32_t *rec_id)
         return DLOG_ERR_STATE;
     }
     d->cur_meta = *meta;
-    d->cur_rec = d->next_rec++;
+    d->cur_rec = d->next_rec++ & DLOG_MAX_REC_ID;
     d->cur_chunk = 0;
     d->rec_open = true;
     *rec_id = d->cur_rec;
