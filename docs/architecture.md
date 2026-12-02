@@ -53,7 +53,7 @@ Bekannte Eigenheiten (akzeptiert):
 | Thema | Entscheidung |
 |---|---|
 | Framework | **ESP-IDF** (stabile Version pinnen), NimBLE, `esp_pm`. Portabler C-Kern (`dictula_core`) mit Host-Tests (Unity). |
-| Codec | **Opus** 16 kbps, SILK, 16 kHz mono, 20 ms Frames, Complexity 0, Fixed-Point → ~132 min auf 16 MB. Fallback IMA-ADPCM (~35 min), falls Echtzeitfaktor auf dem C3 < 1,5. Codec-ID im Header. |
+| Codec | **Opus** 16 kbps VBR, SILK, 16 kHz mono, 20 ms Frames, Complexity 0, Fixed-Point über `esphome/micro-opus` 0.4.1 (libopus 1.5, `CONFIG_OPUS_USE_ALLOCA`, Encoder-Task mit 40 KB Stack) → ~132 min auf 16 MB. **Am Gerät gemessen (Task_07): Echtzeitfaktor 2,59**, Ø 7,7 ms / max 9,4 ms pro 20-ms-Frame, 15 KB Heap, ~21 KB Stack, Ø 14,9 kbps, Pre-Skip 312. Fallback IMA-ADPCM (Codec-ID 1, 164 B/Frame, ~33 min) im Kern, umschaltbar. Codec-ID im Sektor-Header. Research: `docs/research/Task_07-opus-adpcm.md`. |
 | Audio-DSP | Beide Mics stereo einlesen, (L+R)/2, Hochpass ~100 Hz, feste Verstärkung + Soft-Limiter. |
 | Speicher | Format: `docs/flash-format.md` (Task_06). Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
 | Transfer | **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
@@ -69,6 +69,17 @@ Bekannte Eigenheiten (akzeptiert):
 - Standardverstärkung **+24 dB** (`AUDIO_GAIN_DEFAULT_Q8`). Gemessen mit +18 dB im ruhigen Raum: Grundrauschen −55 dBFS; Sprache in 10–30 cm landet rechnerisch bei −26 … −36 dBFS (Empfindlichkeit −26 dBFS @ 94 dB SPL). Feinabstimmung, sobald der Nutzer echte Sprachmitschnitte gehört hat.
 - Debug-Mitschnitt: `uv run dictula dump-pcm --port COM5 --seconds N [--stereo] [--button] --out x.wav`; Rahmenformat in `tools/dictula_cli/pcm_stream.py`. 60 s Mitschnitt ohne Drops belegt (2026-12-02).
 - Offen: ob der ICS-43434 bei 1 MHz BCLK in einem Low-Power-Modus läuft (Datenblatt in Task_09 prüfen, Strommessung fehlt).
+
+## Aufnahme-Pipeline (Task_07)
+
+`main/recorder.c`: Capture-Task (I2S + DSP, Prio 10) → Queue mit 25 PCM-Frames (500 ms) → Encoder-Task (Opus, Prio 8, 40 KB Stack) → Ringpuffer 16 KB → Writer-Task (dlog, Prio 7).
+
+- **Pre-Roll:** Bei ARM starten die Mics (erste 100 ms Einschwingen werden verworfen); die Pakete bleiben im Ringpuffer, bis RECORD_START kommt. Kurzklick/Abbruch verwirft sie, ohne den Flash anzufassen.
+- **Ende:** RECORD_STOP (nach 250 ms Nachlauf) stoppt die Mics; eine Ende-Markierung läuft durch die Pipeline, der Writer schließt die Aufnahme. DISCARD markiert sie zusätzlich als `discarded`.
+- **Speicher voll:** beim Öffnen → keine Aufnahme + Muster „Speicher voll“; mitten in der Aufnahme → Bisheriges bleibt gespeichert.
+- **Leerlauf:** Der Writer löscht ca. 1 Sektor/s in den Pool (Ziel 64).
+- **Metadaten:** `boot_id` zählt in NVS bei jedem Boot hoch; `rtc_ms` = Druckzeitpunkt; `next_rec`/`next_seq` werden nach jedem Öffnen in NVS gesichert (`dlog_set_id_floor`).
+- Entwicklungsbefehle: `REC <s>` (simuliertes Halten), `BENCH <frames> <o|a>` (Echtzeitfaktor), `DLOGWIPE` (alle Aufnahmen verwerfen).
 
 ## Bedienung und LED-Muster
 

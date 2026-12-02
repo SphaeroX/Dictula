@@ -1,0 +1,4 @@
+dependencies:
+  idf: ">=6.1"
+  # Opus-Encoder (libopus fixed point, Apache-2.0/BSD); Begründung: docs/research/Task_07-opus-adpcm.md
+  esphome/micro-opus: "^0.4.1"

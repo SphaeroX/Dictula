@@ -1,12 +1,12 @@
-/* Dictula Firmware: Boot-Selbsttest, dann Bedienschleife (Button-FSM + LED-Muster).
- * Der Recorder ist bis Task_07 nur simuliert (Log); der PCM-Debugmitschnitt (Task_05) hängt am
- * Button. */
+/* Dictula Firmware: Boot-Selbsttest, Speicher-Mount, dann Bedienschleife
+ * (Button-FSM -> Recorder, LED-Muster). */
 #include <stdio.h>
 
 #include "button_fsm.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "hal_button.h"
 #include "hal_imu.h"
@@ -14,15 +14,22 @@
 #include "hal_nor.h"
 #include "led_pattern.h"
 #include "pcm_dump.h"
+#include "recorder.h"
 #include "storage.h"
 
 static const char *TAG = "dictula";
 
 static led_engine_t s_leds;
+static QueueHandle_t s_led_q; /* LED-Wünsche aus anderen Tasks */
 
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static void led_request(led_pattern_id_t p)
+{
+    xQueueSend(s_led_q, &p, 0);
 }
 
 static void selftest(void)
@@ -44,58 +51,81 @@ static void selftest(void)
     ESP_LOGI(TAG, "SELFTEST nor jedec=%02x %02x %02x %s", id[0], id[1], id[2],
              nor_ok ? "OK" : "FAIL");
     if (who != LSM6DSL_WHO_AM_I_VALUE || !nor_ok) {
-        led_engine_play(&s_leds, LED_PAT_ERROR, now_ms());
+        led_request(LED_PAT_ERROR);
+    }
+}
+
+static void on_recorder(rec_event_t ev, uint32_t rec_id)
+{
+    switch (ev) {
+    case REC_EV_SAVED:
+        led_request(LED_PAT_SAVED);
+        break;
+    case REC_EV_DISCARDED:
+        led_request(LED_PAT_DISCARDED);
+        break;
+    case REC_EV_FULL:
+        ESP_LOGW(TAG, "Speicher voll (rec=%lu)", (unsigned long)rec_id);
+        led_request(LED_PAT_STORAGE_FULL);
+        break;
+    case REC_EV_ERROR:
+        led_request(LED_PAT_ERROR);
+        break;
     }
 }
 
 static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
 {
     (void)ctx;
-    uint32_t now = now_ms();
-    if (ev != BUTTON_EV_ARM && ev != BUTTON_EV_RECORD_START) {
-        pcm_dump_button(false);
+    /* Ein vom Host angeforderter PCM-Mitschnitt (Task_05) hat Vorrang vor der Aufnahme. */
+    if (pcm_dump_armed() || pcm_dump_active()) {
+        pcm_dump_button(ev == BUTTON_EV_ARM || ev == BUTTON_EV_RECORD_START);
+        return;
     }
     switch (ev) {
     case BUTTON_EV_ARM:
-        ESP_LOGI(TAG, "EV arm t=%lu (pre-roll ab hier)", (unsigned long)t);
-        led_engine_play(&s_leds, LED_PAT_ARMED, now);
-        pcm_dump_button(true);
+        recorder_arm(t);
+        led_request(LED_PAT_ARMED);
         break;
     case BUTTON_EV_SHORT_CLICK:
         ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
-        led_engine_play(&s_leds, LED_PAT_OFF, now);
-        led_engine_play(&s_leds, LED_PAT_STATUS_OK, now);
+        recorder_cancel();
+        led_request(LED_PAT_OFF);
+        led_request(LED_PAT_STATUS_OK);
         break;
     case BUTTON_EV_CANCEL:
-        ESP_LOGI(TAG, "EV cancel dur=%lu", (unsigned long)dur);
-        led_engine_play(&s_leds, LED_PAT_OFF, now);
+        recorder_cancel();
+        led_request(LED_PAT_OFF);
         break;
     case BUTTON_EV_RECORD_START:
         ESP_LOGI(TAG, "EV record start t=%lu", (unsigned long)t);
-        led_engine_play(&s_leds, LED_PAT_RECORDING, now);
+        recorder_start();
+        led_request(LED_PAT_RECORDING);
         break;
     case BUTTON_EV_RECORD_STOP:
-        ESP_LOGI(TAG, "EV record stop dur=%lu ms (simuliert gespeichert)", (unsigned long)dur);
-        led_engine_play(&s_leds, LED_PAT_OFF, now);
-        led_engine_play(&s_leds, LED_PAT_SAVED, now);
+        ESP_LOGI(TAG, "EV record stop dur=%lu ms", (unsigned long)dur);
+        recorder_stop();
+        led_request(LED_PAT_OFF);
         break;
     case BUTTON_EV_DISCARD:
         ESP_LOGI(TAG, "EV discard dur=%lu ms (zu kurz)", (unsigned long)dur);
-        led_engine_play(&s_leds, LED_PAT_OFF, now);
-        led_engine_play(&s_leds, LED_PAT_DISCARDED, now);
+        recorder_discard();
+        led_request(LED_PAT_OFF);
         break;
     }
 }
 
 void app_main(void)
 {
+    s_led_q = xQueueCreate(8, sizeof(led_pattern_id_t));
     hal_led_init();
     hal_button_init();
     led_engine_init(&s_leds);
     selftest();
     if (!storage_init()) {
-        led_engine_play(&s_leds, LED_PAT_ERROR, now_ms());
+        led_request(LED_PAT_ERROR);
     }
+    recorder_init(on_recorder);
     pcm_dump_init();
 
     button_fsm_t fsm;
@@ -105,6 +135,10 @@ void app_main(void)
     uint8_t last_out = 0xFF;
     for (;;) {
         uint32_t now = now_ms();
+        led_pattern_id_t p;
+        while (xQueueReceive(s_led_q, &p, 0) == pdTRUE) {
+            led_engine_play(&s_leds, p, now);
+        }
         button_fsm_tick(&fsm, now, hal_button_is_pressed());
         uint8_t out = led_engine_output(&s_leds, now);
         if (out != last_out) {

@@ -37,6 +37,8 @@ ctest --test-dir tests/firmware/build -R <name> --output-on-failure  # gezielt
 # Gerät: Entwicklungsbefehle über USB (Log bis zur passenden Zeile)
 uv run dictula console --port COM5 --reset --until READY --timeout 15
 uv run dictula console --port COM5 DLOGSTAT --until "DLOGSTAT recs" --timeout 60   # alle Aufnahmen prüfen
+uv run dictula console --port COM5 "REC 30" --until "REC saved" --timeout 70           # Aufnahme 30 s simuliert, Drop-Zähler im Log
+uv run dictula console --port COM5 "BENCH 250 o" --until "BENCH codec" --timeout 60     # Opus-Echtzeitfaktor (a = ADPCM)
 uv run dictula console --port COM5 NORTEST --until "NORTEST done" --timeout 900    # 16-MB-Mustertest, LÖSCHT ALLES
 
 # C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)
@@ -90,6 +92,7 @@ Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
 
 - Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.
 - `tests/firmware/support/nor_sim.c` simuliert den W25Q128 (1→0, Erase auf 0xFF, Stromausfall nach N Operationen mit halb programmierten Bytes und halb gelöschten Sektoren); `test_dlog.c` schneidet an jeder Operation eines Szenarios den Strom ab.
+- ADPCM-Orakel: `tests/vectors/audio/ima_adpcm_ref.{json,h}` aus `audioop` (Python 3.12) – neu erzeugen nur mit `uv run --python 3.12 --no-project python tools/scripts/gen_adpcm_vectors.py`. C-Tests finden Vektoren über das Include-Verzeichnis `tests/vectors`.
 - Jede `tests/firmware/test_*.c` wird automatisch ein eigenes CTest-Programm (Glob in `tests/firmware/CMakeLists.txt`) mit eigenem `main()` (`UNITY_BEGIN/RUN_TEST/UNITY_END`). Gemeinsame Fakes liegen in `tests/firmware/support/`. Der Kern wird dort mit `-Wall -Wextra -Werror -Wconversion` gebaut.
 - Testvektoren: ein Ordner pro Thema (`tests/vectors/protocol/`, `tests/vectors/flash/`, `tests/vectors/audio/`); Dateien werden nie stillschweigend geändert, Änderungen gelten als Protokolländerung.
 - Zeit wird immer injiziert (keine echte Uhr in Unit-Tests).

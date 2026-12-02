@@ -6,6 +6,13 @@
 
 /* Mountet den Ring (Recovery) und füllt den Pool etwas auf. */
 bool storage_init(void);
+/* Fortlaufende Boot-Nummer aus NVS (Zeitbasis (boot_id, rtc_ms)). */
+uint32_t storage_boot_id(void);
+/* Nach dlog_rec_begin: nächste rec_id/seq in NVS sichern. */
+void storage_note_next_rec(void);
+/* Exklusiver Zugriff auf storage_log() über Tasks hinweg. */
+void storage_lock(void);
+void storage_unlock(void);
 dlog_t *storage_log(void);
 /* Leerlauf-Pflege: bis zu n Sektoren in den Pool löschen. */
 void storage_maintain(unsigned n);

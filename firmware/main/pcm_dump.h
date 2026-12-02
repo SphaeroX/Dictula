@@ -7,3 +7,6 @@ void pcm_dump_init(void);
 /* Vom Button-Handler: Mitschnitt starten/stoppen, wenn der Host einen Button-Dump angefordert hat.
  */
 void pcm_dump_button(bool pressed);
+/* Host hat einen Button-Mitschnitt angefordert bzw. er läuft gerade. */
+bool pcm_dump_armed(void);
+bool pcm_dump_active(void);

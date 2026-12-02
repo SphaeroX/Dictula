@@ -1,0 +1,21 @@
+dependencies:
+  esphome/micro-opus:
+    component_hash: c4cec51b6e45b9b660bf8725a10c65f46485ff8b37ff664e4da3fd738301c71e
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.4'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.4.1
+  idf:
+    source:
+      type: idf
+    version: 6.1.1
+direct_dependencies:
+- esphome/micro-opus
+- idf
+manifest_hash: bd69d6cd9c932b355c0979b11097ac796f0bf4543fd889650a9524f38e34e0fd
+target: esp32c3
+version: 3.0.0

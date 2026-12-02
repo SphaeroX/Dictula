@@ -9,12 +9,16 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "hal_nor.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 
 static const char *TAG = "storage";
 
 static dlog_t s_log;
 static dlog_sector_t s_idx[HAL_NOR_SIZE / HAL_NOR_SECTOR];
 static SemaphoreHandle_t s_lock;
+static uint32_t s_boot_id;
+static nvs_handle_t s_nvs;
 
 static int f_read(void *ctx, uint32_t a, void *b, size_t n)
 {
@@ -52,14 +56,65 @@ static void log_stats(const char *what, int64_t us)
              (unsigned long)dlog_rec_count(&s_log));
 }
 
+static void nvs_setup(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        err = nvs_flash_init();
+    }
+    if (err != ESP_OK || nvs_open("dictula", NVS_READWRITE, &s_nvs) != ESP_OK) {
+        ESP_LOGE(TAG, "NVS nicht verfügbar");
+        return;
+    }
+    nvs_get_u32(s_nvs, "boot_id", &s_boot_id);
+    s_boot_id++;
+    nvs_set_u32(s_nvs, "boot_id", s_boot_id);
+    nvs_commit(s_nvs);
+}
+
+uint32_t storage_boot_id(void)
+{
+    return s_boot_id;
+}
+
+void storage_note_next_rec(void)
+{
+    /* rec_id-Untergrenze sichern (docs/flash-format.md, Eindeutige IDs) */
+    if (s_nvs) {
+        nvs_set_u32(s_nvs, "next_rec", s_log.next_rec);
+        nvs_set_u32(s_nvs, "next_seq", s_log.next_seq);
+        nvs_commit(s_nvs);
+    }
+}
+
+void storage_lock(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+}
+
+void storage_unlock(void)
+{
+    xSemaphoreGive(s_lock);
+}
+
 bool storage_init(void)
 {
     s_lock = xSemaphoreCreateMutex();
+    nvs_setup();
     if (hal_nor_init() != ESP_OK) {
         return false;
     }
     int64_t t0 = esp_timer_get_time();
     int err = dlog_mount(&s_log, &k_flash, s_idx);
+    uint32_t next_rec = 0, next_seq = 0;
+    if (s_nvs) {
+        nvs_get_u32(s_nvs, "next_rec", &next_rec);
+        nvs_get_u32(s_nvs, "next_seq", &next_seq);
+        dlog_set_id_floor(&s_log, next_rec, next_seq);
+    }
+    ESP_LOGI(TAG, "boot_id=%lu next_rec=%lu", (unsigned long)s_boot_id,
+             (unsigned long)s_log.next_rec);
     log_stats(err == DLOG_OK ? "MOUNT ok" : "MOUNT FAIL", esp_timer_get_time() - t0);
     return err == DLOG_OK;
 }
@@ -216,6 +271,15 @@ bool storage_command(const char *line)
     } else if (strcmp(line, "DLOGSTAT") == 0) {
         log_stats("STAT", 0);
         dlog_check();
+    } else if (strcmp(line, "DLOGWIPE") == 0) {
+        /* Entwicklung: alle Aufnahmen verwerfen (Sektoren werden im Leerlauf gelöscht) */
+        dlog_rec_info_t info;
+        uint32_t k = 0;
+        while (dlog_rec_next(&s_log, 0, &info) == DLOG_OK &&
+               dlog_mark_discarded(&s_log, info.rec_id) == DLOG_OK) {
+            k++;
+        }
+        ESP_LOGI(TAG, "DLOGWIPE discarded=%lu", (unsigned long)k);
     } else if (sscanf(line, "DLOGPOOL %lu", &n) == 1) {
         int64_t t0 = esp_timer_get_time();
         int k = dlog_maintain(&s_log, (uint32_t)n);

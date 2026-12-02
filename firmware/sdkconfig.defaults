@@ -8,3 +8,8 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # 1-ms-Tick: Bedienschleife tickt alle 5 ms (bei 100 Hz wäre pdMS_TO_TICKS(5) = 0)
 CONFIG_FREERTOS_HZ=1000
+# Opus (micro-opus): Arbeitsspeicher per alloca auf dem Stack des Encoder-Tasks (Task_07);
+# der nicht-threadsichere Pseudostack stürzte beim ersten Encode ab (NULL-Scratch).
+CONFIG_OPUS_USE_ALLOCA=y
+CONFIG_OPUS_STATE_INTERNAL_ONLY=y
+CONFIG_OPUS_PSEUDOSTACK_INTERNAL_ONLY=y

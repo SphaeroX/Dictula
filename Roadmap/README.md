@@ -33,7 +33,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 04 | Button-State-Machine und LED-Muster | erledigt (Gerätetest durch Nutzer offen) |
 | 05 | I2S-Capture, DSP und CLI `dump-pcm` | erledigt (Hörprobe durch Nutzer offen) |
 | 06 | Flash-Log-Ring (Research) | erledigt |
-| 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | offen |
+| 07 | Opus-Encoder und Aufnahme-Pipeline (Research) | erledigt (Buttontest durch Nutzer offen) |
 | 08 | Sync-Protokoll über USB und `dictula pull` | offen |
 | 09 | Light Sleep (LIGHT_BUTTON) und Akkumodell | offen |
 | 10 | Deep Sleep mit IMU-Wake (Research) | offen |
@@ -76,11 +76,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_06]** Aufnahmespeicher `dlog` (Format `docs/flash-format.md`, Research `docs/research/Task_06-nor-log-ring.md`), am Gerät mit Reset-Tests bestätigt. Entwicklungsbefehle: `uv run dictula console --port COM5 <BEFEHL> --until <regex>`.
 - **[Task_06]** FreeRTOS-Tick ist 1 kHz. Nach Änderungen an `sdkconfig.defaults` `firmware/sdkconfig` löschen.
 
+- **[Task_07]** Aufnahmen laufen: Opus 16 kbps über micro-opus (2,59× Echtzeit am C3), Pipeline in `main/recorder.c`, 5-min-Aufnahme ohne Drops. Gerätetests ohne Button: `uv run dictula console --port COM5 "REC 30" --until "REC saved" --timeout 70`.
+
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 und Aufnahme per echtem Button aus Task_07 stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.
