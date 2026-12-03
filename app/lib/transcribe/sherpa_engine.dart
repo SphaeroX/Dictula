@@ -1,0 +1,50 @@
+/// Spracherkennung mit sherpa-onnx (Apache-2.0) und Parakeet-TDT v3 (NeMo-Transducer).
+/// Läuft in einem eigenen Isolate, damit die Oberfläche flüssig bleibt.
+library;
+
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
+
+import 'audio_prep.dart';
+
+class SherpaModelPaths {
+  const SherpaModelPaths(this.encoder, this.decoder, this.joiner, this.tokens);
+  factory SherpaModelPaths.inDir(String d) =>
+      SherpaModelPaths('$d/encoder.int8.onnx', '$d/decoder.int8.onnx', '$d/joiner.int8.onnx', '$d/tokens.txt');
+  final String encoder, decoder, joiner, tokens;
+}
+
+/// Transkribiert 16-kHz-Mono-Samples (in Segmenten ≤ 30 s) und fügt die Texte zusammen.
+/// [libraryPath]: nur für Host-Tests (Windows-DLL); auf Android findet das Paket die Bibliothek selbst.
+String transcribeSamplesSync(SherpaModelPaths m, Float32List samples, {String? libraryPath, int numThreads = 4}) {
+  so.initBindings(libraryPath);
+  final config = so.OfflineRecognizerConfig(
+    model: so.OfflineModelConfig(
+      transducer: so.OfflineTransducerModelConfig(encoder: m.encoder, decoder: m.decoder, joiner: m.joiner),
+      tokens: m.tokens,
+      modelType: 'nemo_transducer',
+      numThreads: numThreads,
+      debug: false,
+    ),
+  );
+  final rec = so.OfflineRecognizer(config);
+  try {
+    final parts = <String>[];
+    for (final seg in splitForAsr(samples, 16000)) {
+      final s = rec.createStream();
+      s.acceptWaveform(samples: Float32List.fromList(seg), sampleRate: 16000);
+      rec.decode(s);
+      final t = rec.getResult(s).text.trim();
+      s.free();
+      if (t.isNotEmpty) parts.add(t);
+    }
+    return parts.join(' ');
+  } finally {
+    rec.free();
+  }
+}
+
+Future<String> transcribeSamples(SherpaModelPaths m, Float32List samples, {int numThreads = 4}) =>
+    Isolate.run(() => transcribeSamplesSync(m, samples, numThreads: numThreads));

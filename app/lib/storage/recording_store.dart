@@ -53,7 +53,8 @@ class RecordingStore {
   }
 
   Future<void> delete(Recording r) async {
-    for (final f in [mediaFile(r), _meta(r.baseName), partFile(r.baseName)]) {
+    final md = File('${dir.path}/${r.baseName}.md');
+    for (final f in [mediaFile(r), _meta(r.baseName), partFile(r.baseName), md]) {
       if (f.existsSync()) await f.delete();
     }
   }

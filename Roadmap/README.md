@@ -43,7 +43,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 14 | App: Aufnahme-Detail und Player | erledigt (Wiedergabe am Handy durch Nutzer offen) |
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | Entwurf vorgelegt, Abnahme offen |
 | 16 | App: Gerät & Energie | offen |
-| 17 | On-device-Transkription Deutsch (Research) | offen |
+| 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
 | 18 | R2-Upload und Claude-Routine | offen |
 | 19 | OTA A/B mit Rollback | offen |
 
@@ -88,12 +88,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 
 - **[Task_12]** App unter `app/`, Tests unter `tests/app/` (66). BLE über `universal_ble` hinter `DictulaCentral`/`ByteLink`; Fake-Gerät für Tests in `tests/app/test/support/`. Theme nur aus `docs/design/tokens.json` (Generator `tools/scripts/gen_design_tokens.py`). Kein Android-Handy am Entwicklungs-PC: Gerätetests der App macht der Nutzer.
 - **[Task_13]** App-Sync wie `dictula pull` (Dateien + JSON im App-Ordner `recordings/`, keine DB). **Durchsatz am Zielhandy: noch nicht gemessen** (kein Handy am PC) – Nutzer misst beim ersten Sync (Erwartung ~50 KB/s wie am PC). Ogg-Ausgabe von CLI und App ist byte-gleich (gemeinsamer Vektor).
+- **[Task_17]** Spracherkennung offline mit sherpa-onnx + Parakeet-TDT v3 (Modell 670 MB, Download in der App). Ergebnis `<name>.md` mit Frontmatter neben der Audiodatei. PC-Referenz: wortgleich, Echtzeitfaktor 0,24. Release-APK arm64 45,5 MB.
 
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Ebenso Task_15 (Entwurf offen) → Task_16 wartet, Task_17 ff. laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13/14 Sync/Durchsatz/Wiedergabe am Handy stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Ebenso Task_15 (Entwurf offen) → Task_16 wartet, Task_17 ff. laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13/14 Sync/Durchsatz/Wiedergabe sowie aus Task_17 Modell-Download und Echtzeitfaktor am Handy stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

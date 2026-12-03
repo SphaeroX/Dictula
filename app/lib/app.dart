@@ -12,6 +12,7 @@ import 'player/audio_backend.dart';
 import 'player/player_controller.dart';
 import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
+import 'transcribe/transcription_controller.dart';
 import 'ui/detail/detail_screen.dart';
 import 'ui/home/home_screen.dart';
 import 'ui/pairing/pairing_screen.dart';
@@ -25,7 +26,15 @@ class DictulaApp extends StatefulWidget {
     this.sync,
     this.audioBackend,
     this.share,
+    this.transcription,
+    this.downloadModel,
   });
+
+  /// Spracherkennung (Task_17); läuft nach jedem Sync und beim Start.
+  final TranscriptionController? transcription;
+
+  /// Lädt das Spracherkennungsmodell (Fortschritt 0 … 1).
+  final Future<void> Function(void Function(double) progress)? downloadModel;
   final DictulaCentral central;
   final DeviceConnection connection;
 
@@ -45,10 +54,22 @@ class DictulaApp extends StatefulWidget {
 class _DictulaAppState extends State<DictulaApp> {
   final _nav = GlobalKey<NavigatorState>();
   bool _started = false;
+  int _syncRuns = 0;
+
+  void _afterSync() {
+    final s = widget.sync!;
+    if (s.completedRuns != _syncRuns) {
+      _syncRuns = s.completedRuns;
+      widget.transcription?.run();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.sync?.addListener(_afterSync);
+    final tr = widget.transcription;
+    if (tr != null) tr.init().then((_) => tr.run());
     (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.start()).whenComplete(() {
       if (!mounted) return;
       setState(() => _started = true);
@@ -69,15 +90,26 @@ class _DictulaAppState extends State<DictulaApp> {
     );
   }
 
-  void _openDetail(Recording r) {
+  @override
+  void dispose() {
+    widget.sync?.removeListener(_afterSync);
+    super.dispose();
+  }
+
+  Future<void> _openDetail(Recording r) async {
     final sync = widget.sync;
     if (sync == null) return;
     final path = sync.store.mediaFile(r).path;
+    final tr = widget.transcription;
+    final text = await tr?.textOf(r);
     _nav.currentState?.push(
       MaterialPageRoute<void>(
         builder: (ctx) => DetailScreen(
           recording: r,
           path: path,
+          transcript: text?.text,
+          transcriptModel: text?.model,
+          transcribing: tr?.current == r.recId,
           player: PlayerController((widget.audioBackend ?? JustAudioBackend.new)()),
           onShare: () => (widget.share ?? _shareFile)(path),
           onDelete: () async {
@@ -103,7 +135,16 @@ class _DictulaAppState extends State<DictulaApp> {
       darkTheme: DictulaTheme.dark(),
       themeMode: ThemeMode.system,
       home: _started
-          ? HomeScreen(connection: widget.connection, sync: widget.sync, onPair: _openPairing, onOpen: _openDetail)
+          ? HomeScreen(
+              connection: widget.connection,
+              sync: widget.sync,
+              transcription: widget.transcription,
+              onPair: _openPairing,
+              onOpen: _openDetail,
+              onDownloadModel: widget.transcription != null && widget.downloadModel != null
+                  ? () => widget.transcription!.downloadModel(widget.downloadModel!)
+                  : null,
+            )
           : const Scaffold(body: SizedBox.shrink()),
     );
   }

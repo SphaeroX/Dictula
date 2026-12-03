@@ -10,6 +10,9 @@ import 'ble/universal_ble_central.dart';
 import 'storage/recording_store.dart';
 import 'sync/foreground_guard.dart';
 import 'sync/sync_controller.dart';
+import 'transcribe/device_engine.dart';
+import 'transcribe/model_manager.dart';
+import 'transcribe/transcription_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +20,22 @@ Future<void> main() async {
   final connection = DeviceConnection(central, DeviceRegistry());
   final docs = await getApplicationDocumentsDirectory();
   final store = RecordingStore(Directory('${docs.path}/recordings'));
-  final sync = SyncController(connection, store, guard: ForegroundServiceGuard());
-  runApp(DictulaApp(central: central, connection: connection, sync: sync));
+  final guard = ForegroundServiceGuard();
+  final sync = SyncController(connection, store, guard: guard);
+  final models = ModelManager(Directory('${docs.path}/models'));
+  final transcription = TranscriptionController(
+    store,
+    DeviceSpeechEngine(models),
+    modelReadyCheck: () => models.isReady(parakeetV3),
+    onBusy: (busy) => busy ? guard.start() : guard.stop(),
+  );
+  runApp(
+    DictulaApp(
+      central: central,
+      connection: connection,
+      sync: sync,
+      transcription: transcription,
+      downloadModel: (progress) => models.ensure(parakeetV3, onProgress: progress),
+    ),
+  );
 }

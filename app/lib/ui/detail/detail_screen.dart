@@ -20,8 +20,16 @@ class DetailScreen extends StatefulWidget {
     required this.onShare,
     required this.onDelete,
     this.estimatedStart,
+    this.transcript,
+    this.transcriptModel,
+    this.transcribing = false,
     this.now = DateTime.now,
   });
+
+  /// Erkannter Text (Task_17) oder null.
+  final String? transcript;
+  final String? transcriptModel;
+  final bool transcribing;
 
   final Recording recording;
 
@@ -75,6 +83,13 @@ class _DetailScreenState extends State<DetailScreen> {
     return '$day, ${formatClock(s)}';
   }
 
+  static String _modelLabel(String? m) {
+    if (m == null || m.isEmpty) return '–';
+    if (m.startsWith('parakeet')) return 'Parakeet, Deutsch';
+    if (m.contains('whisper')) return 'Whisper, Deutsch';
+    return m;
+  }
+
   Future<void> _confirmDelete() async {
     final s = Theme.of(context).colorScheme;
     final ok = await showDialog<bool>(
@@ -118,7 +133,12 @@ class _DetailScreenState extends State<DetailScreen> {
           const SizedBox(height: DictulaSpace.s4),
           Row(
             children: [
-              const StatusChip(ChipKind.synced, 'Synchronisiert'),
+              if (widget.transcribing)
+                const StatusChip(ChipKind.busy, 'Wird transkribiert …')
+              else if (widget.transcript != null)
+                const StatusChip(ChipKind.transcribed, 'Transkribiert')
+              else
+                const StatusChip(ChipKind.synced, 'Synchronisiert'),
               if (_estimated) ...[
                 const SizedBox(width: DictulaSpace.s2),
                 Text('Zeit geschätzt', style: t.bodySmall?.copyWith(color: s.onSurfaceVariant)),
@@ -126,14 +146,20 @@ class _DetailScreenState extends State<DetailScreen> {
             ],
           ),
           const SectionLabel('TRANSKRIPT'),
-          Text('Noch nicht transkribiert', style: t.bodyLarge?.copyWith(color: s.onSurfaceVariant)),
+          if (widget.transcript != null)
+            SelectableText(widget.transcript!, style: t.bodyLarge)
+          else
+            Text(
+              widget.transcribing ? 'Erkennung läuft …' : 'Noch nicht transkribiert',
+              style: t.bodyLarge?.copyWith(color: s.onSurfaceVariant),
+            ),
           const SectionLabel('DETAILS'),
           _Meta(
             rows: [
               ('Dauer', formatDuration(r.durationS)),
               ('Größe', '${formatSize(r.bytes)} · ${r.codec == 'opus' ? 'Opus' : 'ADPCM'}'),
               ('Aufgenommen', _estimated ? '$date (geschätzt)' : date),
-              ('Transkription', '–'),
+              ('Transkription', _modelLabel(widget.transcriptModel)),
             ],
           ),
         ],

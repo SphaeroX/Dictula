@@ -1,6 +1,6 @@
 # Vorrecherche Task_17: Deutsche Spracherkennung auf dem Android-Handy
 
-> Wann lesen: vor Task_17. **Status: Vorrecherche (2026-12-03), vom Nutzer noch nicht freigegeben.** Task_17 verlangt die Freigabe von Modell und Größe vor der Umsetzung; die vollständige Aufarbeitung mit Testorakeln entsteht beim Start des Tasks.
+> Wann lesen: bevor du Spracherkennung, Modell-Download oder Audio-Vorbereitung in `app/lib/transcribe/` änderst. **Status: freigegeben und umgesetzt (Task_17, 2026-12-03).** Freigabe: Der Vorschlag unten stand in der Zusammenfassung, auf die der Nutzer mit „Sieht alles gut aus mach weiter“ antwortete; der Vergleich mit eigenen Diktaten am Zielhandy (Punkt 4 unten) steht noch aus.
 
 ## Kandidaten (deutsche Fehlerrate, Größe, Tempo)
 
@@ -37,3 +37,26 @@ Keine veröffentlichten Messungen. Schätzung: 30 min Aufnahme mit turbo ≈ 7,5
 3. Optional „genauer“: **Whisper large-v3-turbo (deutsch feinjustiert)** mit ~1 GB, langsamer.
 4. Vor der endgültigen Wahl mit 5–10 eigenen Diktaten auf dem Zielhandy vergleichen.
 5. Neue Abhängigkeiten mit Begründung: `sherpa_onnx`, `workmanager`, ggf. `opus_flutter`.
+
+## Umsetzung (Task_17)
+
+- **Engine/Modell:** `sherpa_onnx` 2.0.3, Parakeet-TDT-0.6b-v3 int8 (`modelType: nemo_transducer`). Download beim ersten Bedarf aus Hugging Face `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (4 Dateien, 670,6 MB, SHA-256 fest im Code, Fortsetzen per HTTP-Range). Release-APK arm64: 45,5 MB.
+- **Opus → PCM:** Die App liest ihre eigenen Ogg-Dateien in Dart (`readOggOpus`) und dekodiert die Pakete mit Androids MediaCodec (`audio/opus`, ab Android 5; OpusHead als csd-0, Pre-Skip als csd-1 in ns, Seek-Preroll 80 ms als csd-2) → PCM16 48 kHz → FIR-Tiefpass (95 Taps, Hann, Grenze 7 kHz) und Dezimierung 3:1 → 16 kHz. So entfällt der Ogg-Container-Support von MediaExtractor (erst ab Android 10).
+- **Lange Aufnahmen:** Segmente ≤ 30 s, Schnitt an der leisesten 20-ms-Stelle der letzten 5 s vor der Grenze; Texte werden mit Leerzeichen verbunden.
+
+## Testorakel
+
+| Prüfung | Orakel | Test |
+|---|---|---|
+| Ogg lesen | Rundreise mit dem byte-genau geprüften Schreiber (`buildOggOpus`, CLI-Vektor) | `audio_prep_test.dart` |
+| Resampler Durchlass | Sinus 1 kHz, Pegel ±0,2 dB, Länge n/3 | `audio_prep_test.dart` |
+| Resampler Sperrbereich | Sinus 12 kHz (über 8 kHz Nyquist) ≥ 40 dB gedämpft | `audio_prep_test.dart` |
+| Segmentierung | Summe der Längen = Eingang, alle ≤ 30 s, Schnitt in eingebauter Pause 27,0–27,4 s | `audio_prep_test.dart` |
+| Erkennung | synthetisches Diktat `tests/vectors/asr/diktat_tts_de.wav` (Windows-Stimme „Hedda“), ≥ 7 von 8 Schlüsselwörtern | `sherpa_integration_test.dart` (opt-in) |
+
+## Messung
+
+- PC (Windows x64, 4 Threads, inkl. Modell laden): Transkript wortgleich zum Vorlagetext, Echtzeitfaktor 0,24 (2026-12-03).
+- Zielhandy: offen (kein Handy am Entwicklungs-PC).
+
+Pflege: Bei Modellwechsel Spezifikation (`parakeetV3` in `model_manager.dart`), Integrationstest und diese Datei gemeinsam ändern.

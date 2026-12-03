@@ -33,8 +33,6 @@ Jede synchronisierte Aufnahme wird auf dem Handy offline ins Deutsche transkribi
 
 Vom Nutzer für diesen Task gewählt. Vor dem ersten Code (aber nach der `RUN_`-Umbenennung) wird die Theorie aufgearbeitet. Erst wenn die Aufarbeitung steht, beginnen die Umsetzungsschritte.
 
-<!-- RESEARCH-OFFEN: Nach Abschluss der Aufarbeitung Link eintragen und diese Zeile löschen. -->
-
 - **Zu klärende Fragen:** Welche on-device-Lösung liefert auf einem aktuellen Android-Handy die beste deutsche Erkennung bei vertretbarer Zeit (Echtzeitfaktor) und Modellgröße: whisper.cpp (tiny/base/small/large-v3-turbo quantisiert), sherpa-onnx mit Whisper oder anderen Modellen? Wie bindet man sie stabil in Flutter ein (FFI, Plugins, Lizenz)? Wie geht man mit 16-kHz-Opus-Eingang um (Dekodierung zu PCM)? Welche Akku- und Wärmelast entsteht?
 - **Vorgegebene Quellen / Normen / Referenzwerte:** keine vorgegeben; Ausgangspunkt sind die Quellen in `docs/architecture.md`.
 - **Freigabe durch den Nutzer vor der Umsetzung:** ja – Modellwahl und Größe vor der Umsetzung dem Nutzer vorlegen
@@ -45,7 +43,7 @@ Vorgehen:
 2. Die Theorie in `docs/research/Task_17-<thema>.md` aufarbeiten: Modell und Formeln mit Einheiten, betrachtete Varianten mit Vor- und Nachteilen, gewählter Ansatz mit Begründung, Gültigkeitsgrenzen und Annahmen, numerische Fallstricke.
 3. **Testorakel ableiten:** Referenzwerte, analytische Lösungen, Grenzfälle oder Erhaltungsgrößen festhalten, gegen die die Tests in `tests/` prüfen. Die Tests prüfen gegen diese Werte, nicht gegen die eigene Implementierung.
 4. Weicht das Ergebnis vom Plan dieses Tasks ab, Umsetzungsschritte und Akzeptanzkriterien anpassen und den Nutzer informieren, bevor Code entsteht. Ist oben eine Freigabe verlangt, die Aufarbeitung dem Nutzer vorlegen und erst nach seiner ausdrücklichen Zustimmung mit der Umsetzung beginnen.
-5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/…`
+5. Link auf die Aufarbeitung hier eintragen: **Aufarbeitung:** `docs/research/Task_17-asr-vorrecherche.md`
 
 ## Umsetzungsschritte
 
@@ -80,26 +78,29 @@ Keine.
 
 ## Notizen zu diesem Task
 
+- **Freigabe Modellwahl:** Vorschlag (sherpa_onnx, Parakeet v3, Whisper turbo-german optional) stand in der Zusammenfassung; Antwort des Nutzers: „Sieht alles gut aus mach weiter“ (2026-12-03). Als Freigabe gewertet; der Vergleich mit eigenen Diktaten am Zielhandy (Vorschlag Punkt 4) steht aus. Whisper als zweites Modell ist nicht umgesetzt (`SpeechEngine`/`AsrModelSpec` erlauben es).
+- **Neue Abhängigkeiten:** `sherpa_onnx` 2.0.3 (Apache-2.0), `crypto` (BSD, SHA-256). Begründung in `docs/architecture.md`.
+- **Tests (2026-12-03):** 128 Dart-Tests grün; neu: Audio-Vorbereitung (6, gegen Orakel), Markdown/Frontmatter (3), Modell-Download mit lokalem Testserver (4: komplett, Abbruch + Range-Fortsetzen, falsche Prüfsumme, nicht neu laden), Warteschlange (5), Controller (3), UI (2). Integration mit echtem Modell auf dem PC: Transkript wortgleich, alle 8 Schlüsselwörter, Echtzeitfaktor 0,24 inkl. Laden.
+- **Stolperstein:** Windows 11 hat ein älteres `onnxruntime.dll` (1.17) in System32, das vor PATH geladen wird → der Host-Test lädt die DLL des Pakets zuerst mit vollem Pfad.
+- **Hintergrund:** Kein WorkManager (zusätzliche Abhängigkeit); die Erkennung läuft nach jedem Sync und beim App-Start im Foreground Service. Eine Akku-/Ladebedingung ist als `mayRun`-Haken vorgesehen, aber ohne Akku-Paket noch nicht belegt.
+- **Offen (Nutzer, Handy nötig):** Modell in der App laden (Einstellungen → Spracherkennung), 5 echte Diktate transkribieren, Echtzeitfaktor und Wärme notieren, Opus-Dekodierung per MediaCodec am Gerät bestätigen.
+
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün (Echtzeitfaktor am Zielhandy durch Nutzer offen)
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** Offline-Erkennung (sherpa-onnx + Parakeet v3), Modell-Download mit Prüfsumme, Opus-Dekodierung über MediaCodec, Warteschlange, Markdown mit Frontmatter, Anzeige im Detail und Status in der Liste, Modell-Laden in den Einstellungen. Abweichung: kein WorkManager, keine Akku-Bedingung; nur ein Modell. Messung am Zielhandy offen.
+- **Learnings & Stolpersteine:** `sherpa_onnx.initBindings(pfad)` erwartet den Ordner der DLL; auf Windows zuerst `onnxruntime.dll` des Pakets laden (System32-Version zu alt). Lange Bash-Heredocs mit Dart-Code brechen gelegentlich ab → Dateien mit dem Write-Werkzeug schreiben.
+- **Wichtige Entscheidungen und ihre Gründe:** Ogg selbst lesen und Pakete an MediaCodec geben (ab Android 5 statt 10, in Dart testbar). Modelldateien einzeln von Hugging Face statt tar.bz2 (kein Entpacken von 650 MB auf dem Handy). Zustand nur in Dateien (wie beim Sync).
+- **Auswirkungen auf Folge-Tasks:** Task_18 lädt `<name>.md` (und optional Audio) hoch; Frontmatter-Felder in `transcript.dart`. Upload-Status analog ergänzen, Chip „Hochgeladen“ als weitester Status. Task_16 kann den Modellstatus aus `TranscriptionController` zeigen.
+- **Hinweise zu Tests und Befehlen:** `flutter test test/transcribe`; echte Erkennung siehe `docs/testing.md` (`DICTULA_ASR_MODEL`).

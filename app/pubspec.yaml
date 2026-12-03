@@ -7,6 +7,7 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
   flutter_foreground_task: ^11.0.3
@@ -14,6 +15,7 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
+  sherpa_onnx: ^2.0.3
   universal_ble: ^3.4.2
 
 dev_dependencies:
