@@ -46,6 +46,8 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 | 0x07 | DISCARD | `rec_id` u32 | – |
 | 0x08 | CONFIG_GET | `key` u16 | `key` u16, `value` i32 |
 | 0x09 | CONFIG_SET | `key` u16, `value` i32 | `key` u16, `value` i32 (gespeicherter Wert) |
+| 0x0A | BATTERY_FULL | – | `battery_pct` u8 (Akkuschätzung auf 100 %, in NVS) |
+| 0x0B | UNPAIR | – | – (Gerät löscht nach ~0,3 s alle Bonds und nimmt auf dieser Verbindung keine Befehle mehr an; die Gegenseite trennt) |
 | 0x10 | OTA_BEGIN | `size` u32, `sha256` 32 B | `offset` u32 (ab hier senden; > 0 = Fortsetzen) |
 | 0x11 | OTA_DATA | `offset` u32, Daten (1 … 4092 B) | `next` u32 (nächster erwarteter Offset, **auch bei BAD_ARG**) |
 | 0x12 | OTA_END | – | – (OK: Gerät startet nach ~0,5 s ins neue Image) |
@@ -73,6 +75,7 @@ Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und mar
 - `OTA_DATA` muss lückenlos und in Reihenfolge kommen (`offset` = bisher geschrieben). Abweichung oder Überlänge → BAD_ARG mit dem erwarteten `next`; der Host setzt dort fort.
 - `OTA_END`: SHA-256 über alle Bytes stimmt nicht → CRC_MISMATCH (Image verworfen, neues BEGIN nötig); Image ungültig (ESP-Format) → IO_ERROR; sonst Boot-Partition umschalten, OK senden, Neustart.
 - **Rollback:** Das neue Image läuft zuerst auf Probe (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). Nach dem Start prüft es den Aufnahmespeicher (Mount mit Ring-Recovery); erst dann gilt es als gültig. Schlägt der Selbsttest fehl oder startet es nicht bis dahin, kehrt der Bootloader beim nächsten Start zur alten Firmware zurück.
+- Nach einem bestätigten Update öffnet das Gerät ein 60-s-Advertising-Fenster (wie ein Kurzklick), damit die App wieder verbindet und die Build-Nummer prüft.
 - USB: höchstens ein OTA-Rahmen gleichzeitig unterwegs (Empfangspuffer des Geräts 4,5 KB).
 
 ## Konfiguration (CONFIG_GET/SET)

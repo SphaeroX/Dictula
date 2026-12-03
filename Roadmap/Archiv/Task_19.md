@@ -65,7 +65,8 @@ Keine.
 - **Tests:** ctest 13 Suiten (neu `test_sha256` FIPS-Vektoren inkl. 1 Mio. 'a', `test_ota_fsm` 6 Fälle, OTA-Dispatch 2); pytest 107 (neu `test_ota.py` 4); Dart: OTA-Client 3, Nutzdaten 1.
 - **Gerät (2026-12-03, COM5):** USB 10→9 mit 1-KB-Blöcken (30 KB/s, alter Puffer), 9→10 mit 4-KB-Blöcken **101,8 KB/s**; Build 11 mit absichtlich fehlschlagendem Selbsttest → Bootlog „Selbsttest nach Update fehlgeschlagen -> Rollback“, „Rollback to previously worked partition“, danach wieder Build 10 (state 2 = gültig); Abbruch nach 4 s bei 35 % → Build 10 läuft weiter, zweiter Aufruf setzt fort (4,1 s statt 7,9 s), danach Build 9; BLE 9→10 in 49 s (**16,4 KB/s**); zurück auf Build 9 per USB.
 - **Fund:** Mit 1 KB USB-Empfangspuffer gingen Bytes großer Rahmen verloren (Gerät antwortete nicht) → Puffer 4,5 KB.
-- **Offen:** App-Teil (nach Task_16): `DeviceClient.ota` ist fertig und getestet, es fehlt die Bedienung im Screen. BLE-Durchsatz ließe sich mit Pipelining (wie READ) erhöhen.
+- **App-Teil (2026-12-03, nach Task_16):** Zeile „Firmware-Update“ im Screen: Datei wählen (`file_picker`), Fortschritt mit KB/s, „Gerät startet neu …“, Ergebnis „Aktualisiert: Build a → b“ bzw. Rollback-/Fehlertexte. Firmware öffnet nach bestätigtem Update 60 s Advertising, damit die App ohne Kurzklick wieder verbindet. Tests: Ablauf 5, Zeile 1 (Fake-Gerät startet nach END mit nächster Build-Nummer). Gerät: 12 → 13 → 12 per USB-OTA. BLE-Update aus der App am Handy offen (PC-Kopplung derzeit durch Windows gestört, siehe Task_16).
+- **Früher offen:** App-Teil (nach Task_16): `DeviceClient.ota` ist fertig und getestet, es fehlt die Bedienung im Screen. BLE-Durchsatz ließe sich mit Pipelining (wie READ) erhöhen.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
@@ -73,20 +74,16 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün (Update aus der App am Handy durch Nutzer offen)
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** OTA über das Protokoll (USB und BLE) mit Fortsetzen, SHA-256, Rollback per Selbsttest; CLI `dictula ota`; App-Bedienung im Screen „Gerät & Energie“. Abweichung: Selbsttest prüft den Aufnahmespeicher, nicht die IMU (die hat einen eigenen Fallback).
+- **Learnings & Stolpersteine:** USB-Serial-JTAG verwirft Bytes, wenn der RX-Puffer während Flash-Schreibvorgängen überläuft → Puffer ≥ ein ganzer Rahmen. `esp_ota_begin` löscht den Slot vorab (Antwort auf BEGIN dauert Sekunden, Timeout 30 s). Nach dem Neustart ist das Gerät ohne USB unsichtbar → Advertising-Fenster nach bestätigtem Update.
+- **Wichtige Entscheidungen und ihre Gründe:** SHA-256 selbst im Kern (portabel, host-testbar) statt mbedTLS; Zustandslogik getrennt von der HAL. Testbilder über CMake-Variablen (`DICTULA_FW_BUILD`, `DICTULA_SELFTEST_FAIL`) in eigenen Build-Ordnern.
+- **Auswirkungen auf Folge-Tasks:** keine Folge-Tasks mehr. Für schnellere BLE-Updates könnte `ota` wie READ pipelinen (Reihenfolge bleibt gewahrt).
+- **Hinweise zu Tests und Befehlen:** `ctest -R "ota_fsm|sha256|proto"`, `uv run pytest tests/tools/test_ota.py`, `flutter test test/ble/ota_client_test.dart test/settings/firmware_update_test.dart`; Gerät: `uv run dictula ota firmware/build/dictula.bin --port COM5`, `OTAINFO`.

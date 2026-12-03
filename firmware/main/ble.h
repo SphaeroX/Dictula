@@ -13,5 +13,8 @@ void ble_event(blep_event_t ev, uint32_t now_ms);
 /* Radio an (Advertising oder Verbindung): verhindert Light/Deep Sleep. */
 bool ble_radio_on(void);
 bool ble_pairing_open(uint32_t now_ms);
+/* Protokoll UNPAIR: alle Bonds löschen, etwas verzögert aus der Hauptschleife (die Antwort geht
+ * vorher noch raus). Die Gegenseite trennt danach selbst. */
+void ble_forget_all(void);
 /* Entwicklungsbefehle: BLEPAIR, BLEUNPAIR, BLESTAT. true = erkannt. */
 bool ble_command(const char *line);

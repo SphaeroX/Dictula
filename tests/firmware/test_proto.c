@@ -216,9 +216,9 @@ static uint8_t f_cfg_set(void *c, uint16_t key, int32_t *v)
     return PROTO_ST_OK;
 }
 
-static const proto_backend_t be = {NULL,   f_hello,  f_set_time, f_status,  f_list,
-                                   f_read, f_commit, f_discard,  f_cfg_get, f_cfg_set,
-                                   NULL,   NULL,     NULL,       NULL}; /* ohne OTA */
+static const proto_backend_t be = {NULL,     f_hello,   f_set_time, f_status,  f_list, f_read,
+                                   f_commit, f_discard, f_cfg_get,  f_cfg_set, NULL,   NULL,
+                                   NULL,     NULL,      NULL,       NULL}; /* ohne OTA */
 
 static uint8_t resp[PROTO_MAX_FRAME];
 static proto_list_entry_t scratch[127];
@@ -349,9 +349,9 @@ static uint8_t o_abort(void *c)
     (void)c;
     return PROTO_ST_OK;
 }
-static const proto_backend_t be_ota = {NULL,    f_hello,  f_set_time, f_status,  f_list,
-                                       f_read,  f_commit, f_discard,  f_cfg_get, f_cfg_set,
-                                       o_begin, o_data,   o_end,      o_abort};
+static const proto_backend_t be_ota = {NULL,     f_hello,   f_set_time, f_status,  f_list,  f_read,
+                                       f_commit, f_discard, f_cfg_get,  f_cfg_set, o_begin, o_data,
+                                       o_end,    o_abort,   NULL,       NULL};
 
 static const proto_vec_t *vec(const char *name)
 {
@@ -405,6 +405,42 @@ static void test_dispatch_ota_errors(void)
     TEST_ASSERT_EQUAL_UINT8(PROTO_ST_UNSUPPORTED, got[0].payload[0]);
 }
 
+/* ---------- Akku voll / Kopplung löschen (Task_16) ---------- */
+
+static int unpair_calls;
+static uint8_t m_full(void *c, uint8_t *pct)
+{
+    (void)c;
+    *pct = 100;
+    return PROTO_ST_OK;
+}
+static uint8_t m_unpair(void *c)
+{
+    (void)c;
+    unpair_calls++;
+    return PROTO_ST_OK;
+}
+
+static void test_dispatch_maintenance_matches_vectors(void)
+{
+    proto_backend_t b = be;
+    b.battery_full = m_full;
+    b.unpair = m_unpair;
+    const char *pairs[2][2] = {{"battery_full_req", "battery_full_resp"},
+                               {"unpair_req", "unpair_resp"}};
+    for (int i = 0; i < 2; i++) {
+        const proto_vec_t *q = vec(pairs[i][0]), *w = vec(pairs[i][1]);
+        proto_frame_t f = {q->type, q->seq, (uint16_t)q->plen, q->payload};
+        size_t n = proto_dispatch(&b, &f, resp, sizeof resp, scratch, 127);
+        TEST_ASSERT_EQUAL_size_t(w->len, n);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(w->bytes, resp, n);
+    }
+    TEST_ASSERT_EQUAL_INT(1, unpair_calls);
+    /* ohne Backend-Funktion: UNKNOWN_CMD bleibt UNSUPPORTED-frei wie bisher */
+    TEST_ASSERT_EQUAL_UINT8(PROTO_ST_UNSUPPORTED,
+                            call(PROTO_BATTERY_FULL, 40, NULL, 0)->payload[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -423,5 +459,6 @@ int main(void)
     RUN_TEST(test_dispatch_errors);
     RUN_TEST(test_dispatch_ota_matches_vectors);
     RUN_TEST(test_dispatch_ota_errors);
+    RUN_TEST(test_dispatch_maintenance_matches_vectors);
     return UNITY_END();
 }

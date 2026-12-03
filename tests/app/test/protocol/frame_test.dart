@@ -139,6 +139,14 @@ void main() {
     expect([cmdOtaBegin, cmdOtaData, cmdOtaEnd, cmdOtaAbort], [0x10, 0x11, 0x12, 0x13]);
   });
 
+  test('Wartungsbefehle (Task_16)', () {
+    final req = cases.firstWhere((c) => c['name'] == 'battery_full_req');
+    expect(req['type'], cmdBatteryFull);
+    expect(cases.firstWhere((c) => c['name'] == 'unpair_req')['type'], cmdUnpair);
+    final rsp = hex(cases.firstWhere((c) => c['name'] == 'battery_full_resp')['payload'] as String);
+    expect(BatteryFull.fromPayload(rsp).percent, 100);
+  });
+
   test('zu lange Nutzdaten werden abgelehnt', () {
     expect(() => encodeFrame(cmdStatus, 1, Uint8List(maxPayload + 1)), throwsArgumentError);
   });

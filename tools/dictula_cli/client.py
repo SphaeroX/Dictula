@@ -182,6 +182,17 @@ class Device:
         if st != proto.ST_OK:
             raise ProtocolError(f"OTA_END: {proto.STATUS_NAMES.get(st, st)}")
 
+    def battery_full(self) -> int:
+        """Akkuschätzung auf 100 % setzen (nach vollem Laden); liefert den neuen Stand."""
+        st, pct = proto.parse_battery_full(self.request(proto.BATTERY_FULL))
+        if st != proto.ST_OK:
+            raise ProtocolError(f"BATTERY_FULL: {proto.STATUS_NAMES.get(st, st)}")
+        return pct
+
+    def unpair(self) -> None:
+        """Alle Bonds auf dem Gerät löschen; das Gerät trennt danach die Verbindung."""
+        self._ok(self.request(proto.UNPAIR))
+
     def config(self, key: int, value: int | None = None) -> int:
         if value is None:
             p = self.request(proto.CONFIG_GET, struct.pack("<H", key))

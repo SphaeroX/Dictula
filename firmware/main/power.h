@@ -18,6 +18,8 @@ bool power_usb_connected(void);
 /* Zeitpunkt (esp_timer, µs) des letzten Button-Interrupts (Wake). */
 int64_t power_button_isr_us(void);
 uint8_t power_battery_percent(void);
+/* „Akku ist voll“ (Protokoll BATTERY_FULL): Schätzung auf 100 %, in NVS. */
+uint8_t power_battery_set_full(void);
 bool power_battery_low(void);
 /* Aufnahme/Sync: CPU auf Maximaltakt und kein Light Sleep (I2S braucht die PLL). */
 void power_busy_acquire(void);

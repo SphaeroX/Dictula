@@ -102,3 +102,12 @@ def test_ota_payloads_match_vectors() -> None:
         0x12,
         0x13,
     )
+
+
+def test_maintenance_commands_match_vectors() -> None:
+    from dictula_cli import proto
+
+    v = {c["name"]: c for c in VEC["cases"]}
+    assert (proto.BATTERY_FULL, proto.UNPAIR) == (0x0A, 0x0B)
+    assert v["battery_full_req"]["type"] == proto.BATTERY_FULL
+    assert proto.parse_battery_full(bytes.fromhex(v["battery_full_resp"]["payload"])) == (0, 100)

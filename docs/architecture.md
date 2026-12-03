@@ -9,7 +9,7 @@
 | Firmware | `firmware/` | C (C11) | ESP-IDF **v6.1.1** (gepinnt), NimBLE, `esp_pm` |
 | Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
 | CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot, installierbares Paket (hatchling) mit Befehl `uv run dictula`; `pyserial` für USB; BLE später über `bleak` |
-| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android (Paket `de.dictula.dictula`); BLE `universal_ble`, Ablage `shared_preferences`/`path_provider`, Foreground Service `flutter_foreground_task`, Wiedergabe `just_audio`, Teilen `share_plus`, Spracherkennung `sherpa_onnx`, Zugangsdaten `flutter_secure_storage` (Begründung im Abschnitt App) |
+| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android (Paket `de.dictula.dictula`); BLE `universal_ble`, Ablage `shared_preferences`/`path_provider`, Foreground Service `flutter_foreground_task`, Wiedergabe `just_audio`, Teilen `share_plus`, Spracherkennung `sherpa_onnx`, Zugangsdaten `flutter_secure_storage`, Dateiauswahl `file_picker` (Begründung im Abschnitt App) |
 | Cloud | – | – | Cloudflare R2, ggf. Worker (Task_18), Claude-Routine |
 
 ## Umgebung
@@ -124,7 +124,7 @@ Research: `docs/research/Task_10-deep-sleep-imu.md`. Kern: `dictula_core/power_f
 - Selbsttest nach dem Start eines neuen Images: Aufnahmespeicher gemountet (inkl. Ring-Recovery) → `esp_ota_mark_app_valid_cancel_rollback`, sonst Rollback und Neustart. IMU zählt nicht (eigener Fallback, Task_10).
 - USB-Empfangspuffer 4,5 KB (ein ganzer OTA-Rahmen); mit 1 KB gingen während Flash-Schreibvorgängen Bytes verloren.
 - Gemessen (2026-12-03): USB 101 KB/s (820 KB in 7,9 s), BLE 16,4 KB/s sequentiell (49 s); Abbruch bei 35 % → alte Firmware läuft weiter, nächster Versuch setzt fort (4,1 s Rest); absichtlich defektes Image (Selbsttest schlägt fehl) → automatischer Rollback, im Bootlog belegt.
-- Testbilder: `idf.py -B build_fw10 -DDICTULA_FW_BUILD=10 build`, defekt: `-DDICTULA_SELFTEST_FAIL=1`. `FW_BUILD` (HELLO) ist 9.
+- Testbilder: `idf.py -B build_fw10 -DDICTULA_FW_BUILD=10 build`, defekt: `-DDICTULA_SELFTEST_FAIL=1`. `FW_BUILD` (HELLO) ist 12 (10, 11 und 13 sind nur Testbilder). Nach einem bestätigten Update öffnet das Gerät 60 s Advertising.
 
 ## App (Task_12)
 
@@ -141,6 +141,8 @@ Flutter, nur Android, Struktur `app/lib/{ble,protocol,sync,storage,player,transc
 - **Detail, Wiedergabe, Teilen, Löschen (Task_14):** `player/` mit `AudioBackend` (echt `just_audio`, MIT/Apache-2.0: nutzt auf Android ExoPlayer mit eigenem Ogg-Extractor, spielt Ogg Opus ab Android 5) und `PlayerController` (Play/Pause, Seek, ±10 s, Ende). Teilen über `share_plus` (BSD, Android-Share-Sheet, MIME `audio/ogg`). Löschen: lokal sofort, recId in `recordings/pending_discard.json` vormerken, `DISCARD` sofort bei Verbindung bzw. zu Beginn des nächsten Syncs; vorgemerkte Aufnahmen werden beim LIST übersprungen (nicht neu geholt).
 - **Spracherkennung (Task_17):** `transcribe/` – sherpa-onnx (Apache-2.0) mit Parakeet-TDT-0.6b-v3 int8 (CC-BY-4.0), offline auf dem Handy; das Modell (670 MB) wird beim ersten Bedarf geladen (`ModelManager`, SHA-256 über `crypto`, Range-Fortsetzen). Opus → PCM über MediaCodec (`MainActivity.kt`, Kanal `de.dictula/opus`), 48 → 16 kHz in Dart. Ergebnis `<name>.md` mit YAML-Frontmatter (id, rec_id, recorded_at, time_estimated, duration_s, audio_file, audio_crc32, model, language, transcribed_at). Warteschlange nach recId, Zustand nur in Dateien (Fehlversuche in `transcribe_errors.json`, max. 3), läuft nach jedem Sync und beim App-Start im Foreground Service (gezählt, gemeinsam mit dem Sync). Details und Testorakel: `docs/research/Task_17-asr-vorrecherche.md`.
 - **Upload (Task_18):** `upload/` – direkter Upload nach Cloudflare R2 über die S3-API mit bucket-begrenztem Token (ADR `docs/adr/0001-r2-upload.md`), SigV4 selbst implementiert. Zugang nur im Android Keystore (`flutter_secure_storage`, BSD). Je Aufnahme `.md` + Audio unter `inbox/JJJJ/MM/`, Schlüssel einmal festgelegt und in `<name>.upload.json` gemerkt (idempotent). Läuft nach jeder fertigen Transkription und beim Start. Einrichtung: `docs/cloud-setup.md`; Gegenstück für die Claude-Routine: `uv run dictula r2 …` (`tools/dictula_cli/r2.py`, Prompt `pipeline/routine.md`).
+- **Gerät & Energie (Task_16):** `settings/device_settings.dart` liest/setzt CONFIG 1–5 mit denselben Grenzen wie die Firmware (`clampConfig`), zeigt Firmware/Speicher/Akku, merkt sich den zuletzt gelesenen Stand (SharedPreferences) für die Anzeige ohne Verbindung, `BATTERY_FULL` und `UNPAIR` (Protokoll 0x0A/0x0B). Screen `ui/settings/device_settings_screen.dart` (Einstellungen → „Gerät & Energie“).
+- **Firmware-Update in der App (Task_19):** `settings/firmware_update.dart` + `ui/settings/firmware_update_tile.dart` im Screen „Gerät & Energie“: Datei wählen (`file_picker`, MIT), `DeviceClient.ota`, Neustart abwarten, Build-Nummer vergleichen (gleiche Nummer = Rollback).
 - **Theme:** `ui/theme/tokens.g.dart` wird von `tools/scripts/gen_design_tokens.py` aus `docs/design/tokens.json` erzeugt (nie von Hand ändern), `ui/theme/theme.dart` baut daraus ColorScheme, TextTheme (Roboto), Komponenten-Themes und `DictulaColors` (Statusfarben).
 
 ## Bedienung und LED-Muster

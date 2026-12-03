@@ -186,6 +186,19 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_battery_full(args: argparse.Namespace) -> int:
+    with open_device(args) as dev:
+        print(f"Akku geschätzt {dev.battery_full()} %")
+    return 0
+
+
+def cmd_unpair(args: argparse.Namespace) -> int:
+    with open_device(args) as dev:
+        dev.unpair()
+    print("Kopplungen auf dem Gerät gelöscht (neu koppeln: Dreifachklick)")
+    return 0
+
+
 def cmd_ota(args: argparse.Namespace) -> int:
     """Firmware-Update über das Protokoll (USB oder BLE), danach Version prüfen."""
     from dictula_cli.ota import check_image
@@ -288,6 +301,15 @@ def build_parser() -> argparse.ArgumentParser:
     bs = sub.add_parser("ble-scan", help="Dictula-Geräte in Funkreichweite suchen")
     bs.add_argument("--timeout", type=float, default=8.0)
     bs.set_defaults(func=cmd_ble_scan)
+    for name, fn, hlp in (
+        ("battery-full", cmd_battery_full, "Akkuschätzung auf 100 % setzen (nach vollem Laden)"),
+        ("unpair", cmd_unpair, "alle Kopplungen auf dem Gerät löschen"),
+    ):
+        m = sub.add_parser(name, help=hlp)
+        m.add_argument("--port")
+        m.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+        m.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
+        m.set_defaults(func=fn)
     ot = sub.add_parser("ota", help="Firmware-Image (firmware/build/dictula.bin) einspielen")
     ot.add_argument("image")
     ot.add_argument("--port")

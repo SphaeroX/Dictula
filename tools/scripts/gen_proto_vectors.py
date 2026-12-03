@@ -133,6 +133,11 @@ def main() -> None:
         ("ota_end_req", 0x12, 23, b""),
         ("ota_end_crc_mismatch_resp", 0x92, 23, bytes([4])),
         ("ota_abort_req", 0x13, 24, b""),
+        # Task_16: Akku-Schätzung auf voll setzen, Kopplung auf dem Gerät löschen
+        ("battery_full_req", 0x0A, 25, b""),
+        ("battery_full_resp", 0x8A, 25, bytes([0, 100])),
+        ("unpair_req", 0x0B, 26, b""),
+        ("unpair_resp", 0x8B, 26, bytes([0])),
     ]
     cases = []
     for name, t, seq, pl in valid:

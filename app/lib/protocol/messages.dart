@@ -12,6 +12,8 @@ const int cmdCommit = 0x06;
 const int cmdDiscard = 0x07;
 const int cmdConfigGet = 0x08;
 const int cmdConfigSet = 0x09;
+const int cmdBatteryFull = 0x0A;
+const int cmdUnpair = 0x0B;
 const int cmdOtaBegin = 0x10;
 const int cmdOtaData = 0x11;
 const int cmdOtaEnd = 0x12;
@@ -117,6 +119,11 @@ Uint8List otaDataPayload(int offset, Uint8List data) {
 class OtaOffset {
   OtaOffset.fromPayload(Uint8List p) : status = p[0], offset = p.length >= 5 ? _bd(p).getUint32(1, _le) : 0;
   final int status, offset;
+}
+
+class BatteryFull {
+  BatteryFull.fromPayload(Uint8List p) : status = p[0], percent = p.length >= 2 ? p[1] : 0;
+  final int status, percent;
 }
 
 class Hello {

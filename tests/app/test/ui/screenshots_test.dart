@@ -10,6 +10,8 @@ import 'package:dictula/protocol/messages.dart';
 import 'package:dictula/storage/recording_store.dart';
 import 'package:dictula/sync/sync_controller.dart';
 import 'package:dictula/ui/home/home_screen.dart';
+import 'package:dictula/settings/device_settings.dart';
+import 'package:dictula/ui/settings/device_settings_screen.dart';
 import 'package:dictula/ui/detail/detail_screen.dart';
 import 'package:dictula/player/player_controller.dart';
 
@@ -241,6 +243,38 @@ void main() {
       await t.tap(find.text('Löschen'));
       await t.pumpAndSettle();
       await shoot(t, 'detail_loeschen_$mode');
+    }, skip: outDir == null);
+  }
+
+  for (final dark in [false, true]) {
+    final mode = dark ? 'dunkel' : 'hell';
+    testWidgets('Screenshots Gerät & Energie ($mode)', (t) async {
+      t.view.physicalSize = const Size(390, 1640) * 2;
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final c = FakeCentral()..bonded.add('AA:BB');
+      c.devices['AA:BB']!
+        ..config[2] = 1
+        ..batteryPct = 76;
+      await t.runAsync(() => DeviceRegistry().save('AA:BB', 'Dictula-4892'));
+      final conn = DeviceConnection(c, DeviceRegistry(), timeout: const Duration(milliseconds: 300));
+      await t.runAsync(conn.start);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: const Key('shot'),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: dark ? DictulaTheme.dark() : DictulaTheme.light(),
+            home: DeviceSettingsScreen(settings: DeviceSettings(conn), onUnpaired: () {}),
+          ),
+        ),
+      );
+      for (var i = 0; i < 12; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await shoot(t, 'geraet_energie_$mode');
+      conn.dispose();
     }, skip: outDir == null);
   }
 }

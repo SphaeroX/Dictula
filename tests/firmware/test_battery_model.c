@@ -94,6 +94,16 @@ static void test_brownout_clamps_to_low(void)
     TEST_ASSERT_TRUE(bm_percent(&bm) <= BM_LOW_PERCENT);
 }
 
+/* „Akku ist voll“ in der App (Task_16): Schätzung auf 100 %, Brownout-Merker weg. */
+static void test_set_full_after_manual_charge(void)
+{
+    bm_brownout(&bm);
+    bm_account(&bm, BM_STATE_RECORDING, 3600u * 1000u);
+    bm_set_full(&bm);
+    TEST_ASSERT_EQUAL_UINT8(100, bm_percent(&bm));
+    TEST_ASSERT_FALSE(bm_low(&bm));
+}
+
 static void test_serialization_roundtrip(void)
 {
     bm_account(&bm, BM_STATE_RECORDING, 1234567);
@@ -154,5 +164,6 @@ int main(void)
     RUN_TEST(test_serialization_roundtrip);
     RUN_TEST(test_sleep_allowed_only_when_everything_idle);
     RUN_TEST(test_power_state_for_accounting);
+    RUN_TEST(test_set_full_after_manual_charge);
     return UNITY_END();
 }

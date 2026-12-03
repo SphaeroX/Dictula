@@ -86,3 +86,11 @@ bool bm_load(battery_model_t *bm, const uint8_t *in, size_t len)
     bm->brownout = get32(in + 8) != 0;
     return true;
 }
+
+void bm_set_full(battery_model_t *bm)
+{
+    bm->level_uah = bm->cap_uah;
+    bm->rem_uams = 0;
+    bm->chg_rem = 0;
+    bm->brownout = false;
+}

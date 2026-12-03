@@ -279,6 +279,18 @@ size_t proto_dispatch(const proto_backend_t *be, const proto_frame_t *req, uint8
         }
         break;
     }
+    case PROTO_BATTERY_FULL: {
+        uint8_t pct = 0;
+        st = be->battery_full ? be->battery_full(c, &pct) : PROTO_ST_UNSUPPORTED;
+        if (st == PROTO_ST_OK) {
+            pl[1] = pct;
+            n = 2;
+        }
+        break;
+    }
+    case PROTO_UNPAIR:
+        st = be->unpair ? be->unpair(c) : PROTO_ST_UNSUPPORTED;
+        break;
     case PROTO_OTA_BEGIN: {
         uint32_t off = 0;
         if (!be->ota_begin) {

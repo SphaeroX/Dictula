@@ -177,6 +177,12 @@ class DeviceClient {
 
   Future<int> discard(int recId) async => (await request(cmdDiscard, discardPayload(recId)))[0];
 
+  /// Akkuschätzung auf 100 % setzen (nach vollem Laden); liefert den neuen Stand.
+  Future<int> batteryFull() async => BatteryFull.fromPayload(await _ok(cmdBatteryFull)).percent;
+
+  /// Alle Bonds auf dem Gerät löschen; das Gerät trennt danach.
+  Future<void> unpair() async => _ok(cmdUnpair);
+
   /// Firmware-Update (docs/protocol.md, OTA): BEGIN (Gerät meldet Startoffset, > 0 = Fortsetzen),
   /// DATA lückenlos, END. Nach OK startet das Gerät neu.
   Future<void> ota(Uint8List image, {int chunk = 4092, void Function(int done)? onProgress}) async {

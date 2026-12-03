@@ -119,20 +119,22 @@ uint8_t ota_hal_abort(void)
     return PROTO_ST_OK;
 }
 
-void ota_confirm(bool selftest_ok)
+bool ota_confirm(bool selftest_ok)
 {
     const esp_partition_t *run = esp_ota_get_running_partition();
     esp_ota_img_states_t state;
     if (esp_ota_get_state_partition(run, &state) != ESP_OK || state != ESP_OTA_IMG_PENDING_VERIFY) {
-        return;
+        return false;
     }
     if (selftest_ok) {
         esp_ota_mark_app_valid_cancel_rollback();
         ESP_LOGI(TAG, "neues Image in %s bestätigt", run->label);
+        return true;
     } else {
         ESP_LOGE(TAG, "Selbsttest nach Update fehlgeschlagen -> Rollback");
         esp_ota_mark_app_invalid_rollback_and_reboot();
     }
+    return false;
 }
 
 void ota_log_info(void)

@@ -84,6 +84,11 @@ void main() {
         ..addRecording(packets(6700), unixS: today.millisecondsSinceEpoch ~/ 1000, timeFlags: 2)
         ..addRecording(packets(50)),
     );
+    // auf das Ende des Syncs warten (unter Last dauert er länger als die festen Runden)
+    for (var i = 0; i < 100 && s.lastResult == null; i++) {
+      await settle(t, 1);
+    }
+    await settle(t, 3);
     expect(find.text('HEUTE'), findsOneWidget);
     expect(find.text('GESTERN'), findsOneWidget);
     expect(find.text('08:14'), findsOneWidget);

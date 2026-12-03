@@ -38,6 +38,7 @@ static volatile bool s_synced;  /* Host bereit */
 static volatile bool s_advertising;
 static volatile uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
 static volatile bool s_authorized; /* verschlüsselt + gebondet */
+static void forget_tick(uint32_t now_ms);
 static volatile uint16_t s_mtu = 23;
 static uint16_t s_rsp_handle;
 static uint8_t s_own_addr_type;
@@ -324,6 +325,7 @@ void ble_init(void)
 
 void ble_tick(uint32_t now_ms, bool usb)
 {
+    forget_tick(now_ms);
     usb = usb && !s_ignore_usb;
     bool connected = s_conn != BLE_HS_CONN_HANDLE_NONE;
     bool need = blep_radio_needed(&s_pol, now_ms, usb, connected);
@@ -360,6 +362,23 @@ bool ble_radio_on(void)
 bool ble_pairing_open(uint32_t now_ms)
 {
     return blep_pairing_open(&s_pol, now_ms);
+}
+
+static volatile uint32_t s_forget_at; /* 0 = nichts vorgemerkt */
+
+void ble_forget_all(void)
+{
+    s_forget_at = devtime_ms() + 300;
+}
+
+static void forget_tick(uint32_t now_ms)
+{
+    if (s_forget_at && (int32_t)(now_ms - s_forget_at) >= 0) {
+        s_forget_at = 0;
+        int rc = s_running ? ble_store_clear() : -1;
+        s_authorized = false; /* keine Befehle mehr auf dieser Verbindung */
+        ESP_LOGI(TAG, "UNPAIR: Bonds gelöscht rc=%d", rc);
+    }
 }
 
 bool ble_command(const char *line)

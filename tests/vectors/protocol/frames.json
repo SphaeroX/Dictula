@@ -186,6 +186,38 @@
    "bytes": "d1c701131800000024e073c8"
   },
   {
+   "name": "battery_full_req",
+   "valid": true,
+   "type": 10,
+   "seq": 25,
+   "payload": "",
+   "bytes": "d1c7010a19000000b2723f1d"
+  },
+  {
+   "name": "battery_full_resp",
+   "valid": true,
+   "type": 138,
+   "seq": 25,
+   "payload": "0064",
+   "bytes": "d1c7018a190002000064d254e141"
+  },
+  {
+   "name": "unpair_req",
+   "valid": true,
+   "type": 11,
+   "seq": 26,
+   "payload": "",
+   "bytes": "d1c7010b1a000000ecf4ea32"
+  },
+  {
+   "name": "unpair_resp",
+   "valid": true,
+   "type": 139,
+   "seq": 26,
+   "payload": "00",
+   "bytes": "d1c7018b1a00010000c5d5fe64"
+  },
+  {
    "name": "bad_crc",
    "valid": false,
    "bytes": "d1c701050a000a0007000000000000004000c902f15a"

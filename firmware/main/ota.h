@@ -11,7 +11,7 @@ uint8_t ota_hal_abort(void);
 
 /* Nach dem Start: läuft ein frisch eingespieltes Image noch auf Probe, wird es bei bestandenem
  * Selbsttest gültig markiert, sonst zurück auf die alte Firmware (Neustart). */
-void ota_confirm(bool selftest_ok);
+bool ota_confirm(bool selftest_ok); /* true = neues Image gerade bestätigt */
 
 /* Entwicklungsbefehl OTAINFO: laufende Partition und Zustand ins Log. */
 void ota_log_info(void);

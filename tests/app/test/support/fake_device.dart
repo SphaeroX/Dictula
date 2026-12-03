@@ -21,17 +21,25 @@ class FakeRecording {
 }
 
 class FakeDevice implements ByteLink {
-  FakeDevice({this.maxWrite = 244, this.bootId = 3, List<FakeRecording>? recordings}) : recordings = recordings ?? [];
+  FakeDevice({this.maxWrite = 244, this.bootId = 3, this.fw = 8, List<FakeRecording>? recordings})
+    : recordings = recordings ?? [];
 
   /// Neue Verbindung zum selben Gerät (gleicher Speicher, frischer Link).
-  FakeDevice reconnect() => FakeDevice(maxWrite: maxWrite, bootId: bootId, recordings: recordings)
-    ..corruptCommit = corruptCommit
-    ..batteryPct = batteryPct
-    ..sleepMode = sleepMode;
+  FakeDevice reconnect() {
+    final old = config; // Konfiguration liegt im NVS des Geräts und überlebt Verbindungen
+    // nach erfolgreichem Update startet das Gerät mit der nächsten Build-Nummer
+    return FakeDevice(maxWrite: maxWrite, bootId: bootId, fw: otaEnded ? fw + 1 : fw, recordings: recordings)
+      ..corruptCommit = corruptCommit
+      ..batteryPct = batteryPct
+      ..sleepMode = sleepMode
+      ..config.addAll(old)
+      ..restartAfterOta = restartAfterOta;
+  }
 
   @override
   final int maxWrite;
   final int bootId;
+  final int fw;
   final _rx = StreamController<Uint8List>.broadcast();
   final _parser = FrameParser();
 
@@ -72,6 +80,8 @@ class FakeDevice implements ByteLink {
   bool otaEnded = false;
   final List<int> otaBegins = [];
   bool otaCorrupt = false;
+  bool unpaired = false;
+  bool restartAfterOta = false;
 
   @override
   Stream<Uint8List> get incoming => _rx.stream;
@@ -160,7 +170,7 @@ class FakeDevice implements ByteLink {
         final b = ByteData(18)
           ..setUint8(0, stOk)
           ..setUint8(1, 1)
-          ..setUint32(2, 8, le)
+          ..setUint32(2, fw, le)
           ..setUint32(6, bootId, le)
           ..setUint32(10, 123456, le)
           ..setUint8(14, timeState)
@@ -247,6 +257,12 @@ class FakeDevice implements ByteLink {
         if (corruptCommit || crc32(r.data) != crc) return Uint8List.fromList([stCrcMismatch]);
         r.synced = true;
         return Uint8List.fromList([stOk]);
+      case cmdBatteryFull:
+        batteryPct = 100;
+        return Uint8List.fromList([stOk, 100]);
+      case cmdUnpair:
+        unpaired = true;
+        return Uint8List.fromList([stOk]);
       case cmdOtaBegin:
         final size = p.getUint32(0, le);
         final sha = Uint8List.fromList(f.payload.sublist(4, 36));
@@ -272,6 +288,9 @@ class FakeDevice implements ByteLink {
             .asUint8List();
       case cmdOtaEnd:
         otaEnded = otaImage.length == otaSize && _eq(sha256.convert(otaImage.toBytes()).bytes, otaSha);
+        if (otaEnded && restartAfterOta) {
+          Future<void>.delayed(const Duration(milliseconds: 20), dropConnection); // Neustart
+        }
         return Uint8List.fromList([otaEnded ? stOk : stCrcMismatch]);
       case cmdDiscard:
         final id = p.getUint32(0, le);

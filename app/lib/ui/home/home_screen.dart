@@ -28,6 +28,7 @@ class HomeScreen extends StatefulWidget {
     this.transcription,
     this.upload,
     this.onCloud,
+    this.onDevice,
     this.onOpen,
     this.onDownloadModel,
     this.now = DateTime.now,
@@ -40,6 +41,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Öffnet die Einrichtung der Cloud-Ablage.
   final VoidCallback? onCloud;
+
+  /// Öffnet „Gerät & Energie“.
+  final VoidCallback? onDevice;
   final VoidCallback onPair;
   final void Function(Recording)? onOpen;
 
@@ -314,6 +318,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     onTap: tr.modelReady || p != null ? null : widget.onDownloadModel,
                   );
+                },
+              ),
+            if (widget.onDevice != null && widget.connection.state != LinkState.none)
+              ListTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: const Text('Gerät & Energie'),
+                subtitle: const Text('Schlafmodus, Haltezeit, Akku, Kopplung'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onDevice!();
                 },
               ),
             if (widget.onCloud != null)

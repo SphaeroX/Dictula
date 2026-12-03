@@ -25,6 +25,8 @@ enum {
     PROTO_DISCARD = 0x07,
     PROTO_CONFIG_GET = 0x08,
     PROTO_CONFIG_SET = 0x09,
+    PROTO_BATTERY_FULL = 0x0A, /* -> battery_pct u8 (Akkuschätzung auf 100 %) */
+    PROTO_UNPAIR = 0x0B,       /* -> Status; Gerät löscht alle Bonds und trennt */
     PROTO_OTA_FIRST = 0x10,
     PROTO_OTA_BEGIN = 0x10, /* size u32, sha256[32] -> offset u32 */
     PROTO_OTA_DATA = 0x11,  /* offset u32, Daten -> next u32 (auch bei Fehler) */
@@ -123,6 +125,9 @@ typedef struct {
                         uint32_t *next);
     uint8_t (*ota_end)(void *ctx);
     uint8_t (*ota_abort)(void *ctx);
+    /* Wartung (Task_16); NULL = UNSUPPORTED */
+    uint8_t (*battery_full)(void *ctx, uint8_t *battery_pct);
+    uint8_t (*unpair)(void *ctx);
 } proto_backend_t;
 
 /* Bearbeitet eine Anfrage und schreibt den Antwortrahmen nach out (cap >= PROTO_MAX_FRAME).

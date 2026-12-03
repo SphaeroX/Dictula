@@ -149,7 +149,10 @@ void app_main(void)
     storage_ok = false; /* absichtlich defektes Image für den Rollback-Test (Task_19) */
 #endif
     /* Nach einem Update: Aufnahmespeicher (Ring-Recovery) muss laufen, sonst Rollback. */
-    ota_confirm(storage_ok);
+    if (ota_confirm(storage_ok)) {
+        /* Nach einem Update 60 s sichtbar, damit die App wieder verbindet und die Version prüft */
+        ble_event(BLEP_EV_CLICK, devtime_ms());
+    }
 
     button_fsm_t fsm;
     button_fsm_init(&fsm, sync_hold_ms(), on_button, NULL);

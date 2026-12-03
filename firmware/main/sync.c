@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "ble.h"
 #include "button_fsm.h"
 #include "codec.h"
 #include "crc32.h"
@@ -240,9 +241,23 @@ static uint8_t be_ota_abort(void *c)
     return ota_hal_abort();
 }
 
+static uint8_t be_battery_full(void *c, uint8_t *pct)
+{
+    (void)c;
+    *pct = power_battery_set_full();
+    return PROTO_ST_OK;
+}
+static uint8_t be_unpair(void *c)
+{
+    (void)c;
+    ble_forget_all();
+    return PROTO_ST_OK;
+}
+
 static const proto_backend_t k_backend = {
-    NULL,       be_hello,   be_set_time, be_status,    be_list,     be_read,    be_commit,
-    be_discard, be_cfg_get, be_cfg_set,  be_ota_begin, be_ota_data, be_ota_end, be_ota_abort,
+    NULL,       be_hello,     be_set_time,     be_status,  be_list,      be_read,
+    be_commit,  be_discard,   be_cfg_get,      be_cfg_set, be_ota_begin, be_ota_data,
+    be_ota_end, be_ota_abort, be_battery_full, be_unpair,
 };
 
 /* ---------- Transport ---------- */

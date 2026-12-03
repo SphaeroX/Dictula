@@ -41,6 +41,8 @@ void bm_init(battery_model_t *bm, uint64_t cap_uah, uint64_t level_uah);
 void bm_account(battery_model_t *bm, bm_state_t state, uint32_t ms);
 uint8_t bm_percent(const battery_model_t *bm);
 bool bm_low(const battery_model_t *bm);
+/* Nutzer meldet „Akku ist voll“ (App, Task_16). */
+void bm_set_full(battery_model_t *bm);
 /* Reset durch Unterspannung: Akku ist fast leer. */
 void bm_brownout(battery_model_t *bm);
 void bm_save(const battery_model_t *bm, uint8_t out[BM_BLOB_SIZE]);

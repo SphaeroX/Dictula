@@ -58,4 +58,19 @@ void main() {
     expect(find.text('Dictula koppeln'), findsOneWidget);
     k.dispose();
   });
+
+  testWidgets('Einstellungen → Gerät & Energie öffnet den Screen mit Gerätewerten', (t) async {
+    final c = FakeCentral()..bonded.add('AA:BB');
+    await DeviceRegistry().save('AA:BB', 'Dictula-4892');
+    final k = conn(c);
+    await t.pumpWidget(DictulaApp(central: c, connection: k));
+    await settle(t);
+    await t.tap(find.byTooltip('Einstellungen'));
+    await settle(t);
+    await t.tap(find.text('Gerät & Energie'));
+    await settle(t);
+    expect(find.text('GERÄT'), findsOneWidget);
+    expect(find.text('Build 8'), findsOneWidget);
+    k.dispose();
+  });
 }

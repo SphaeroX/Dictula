@@ -1,6 +1,10 @@
 /// App-Gerüst: Theme hell/dunkel nach System, Einrichtung beim ersten Start, sonst Startscreen.
 library;
 
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'ble/central.dart';
@@ -13,7 +17,11 @@ import 'player/player_controller.dart';
 import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
 import 'transcribe/transcription_controller.dart';
+import 'settings/device_settings.dart';
+import 'settings/firmware_update.dart';
+import 'ui/settings/firmware_update_tile.dart';
 import 'ui/cloud/cloud_settings_screen.dart';
+import 'ui/settings/device_settings_screen.dart';
 import 'upload/upload_controller.dart';
 import 'ui/detail/detail_screen.dart';
 import 'ui/home/home_screen.dart';
@@ -31,7 +39,11 @@ class DictulaApp extends StatefulWidget {
     this.transcription,
     this.downloadModel,
     this.upload,
+    this.pickFirmware,
   });
+
+  /// Firmware-Datei wählen (Tests); Standard: Android-Dateiauswahl.
+  final Future<Uint8List?> Function()? pickFirmware;
 
   /// Upload nach R2 (Task_18); läuft nach jeder Transkription.
   final UploadController? upload;
@@ -117,6 +129,30 @@ class _DictulaAppState extends State<DictulaApp> {
     _lastTranscribing = now;
   }
 
+  void _openDevice() {
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => DeviceSettingsScreen(
+          settings: DeviceSettings(widget.connection),
+          firmwareUpdate: FirmwareUpdateTile(
+            update: FirmwareUpdate(widget.connection, pick: widget.pickFirmware ?? _pickFirmware),
+          ),
+          onUnpaired: () {
+            Navigator.of(ctx).popUntil((r) => r.isFirst);
+            _openPairing();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Android-Dateiauswahl für dictula.bin.
+  static Future<Uint8List?> _pickFirmware() async {
+    final files = await FilePicker.pickFiles(dialogTitle: 'Firmware wählen (dictula.bin)');
+    final path = files.isEmpty ? null : files.first.path;
+    return path == null ? null : File(path).readAsBytes();
+  }
+
   void _openCloud() {
     final up = widget.upload;
     if (up == null) return;
@@ -187,6 +223,7 @@ class _DictulaAppState extends State<DictulaApp> {
               transcription: widget.transcription,
               upload: widget.upload,
               onCloud: widget.upload != null ? _openCloud : null,
+              onDevice: _openDevice,
               onPair: _openPairing,
               onOpen: _openDetail,
               onDownloadModel: widget.transcription != null && widget.downloadModel != null

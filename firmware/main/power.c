@@ -220,6 +220,14 @@ void power_rearm_button(void)
     }
 }
 
+uint8_t power_battery_set_full(void)
+{
+    bm_set_full(&s_bm);
+    battery_save();
+    ESP_LOGI(TAG, "Akku als voll gemeldet (App)");
+    return bm_percent(&s_bm);
+}
+
 uint8_t power_battery_percent(void)
 {
     return bm_percent(&s_bm);

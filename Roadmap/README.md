@@ -42,10 +42,10 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 13 | App: Aufnahmeliste und Sync | erledigt (Durchsatz und Sync am Handy durch Nutzer offen) |
 | 14 | App: Aufnahme-Detail und Player | erledigt (Wiedergabe am Handy durch Nutzer offen) |
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | erledigt |
-| 16 | App: Gerät & Energie | offen |
+| 16 | App: Gerät & Energie | erledigt (Bedienung am Handy durch Nutzer offen) |
 | 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
 | 18 | R2-Upload und Claude-Routine | Code fertig; wartet auf Nutzer (R2-Zugang, Routine-Inhalt, Ende-zu-Ende-Test) |
-| 19 | OTA A/B mit Rollback | Firmware + CLI fertig (am Gerät geprüft); App-Teil wartet auf Task_16 |
+| 19 | OTA A/B mit Rollback | erledigt (Update aus der App am Handy durch Nutzer offen) |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
 
@@ -91,6 +91,7 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_17]** Spracherkennung offline mit sherpa-onnx + Parakeet-TDT v3 (Modell 670 MB, Download in der App). Ergebnis `<name>.md` mit Frontmatter neben der Audiodatei. PC-Referenz: wortgleich, Echtzeitfaktor 0,24. Release-APK arm64 45,5 MB.
 - **[Task_18]** Upload direkt nach R2 mit bucket-begrenztem Token (ADR 0001), Zugang im Keystore. Routine-Prompt `pipeline/routine.md` mit Standard-Verarbeitung; Inhalt und Ende-zu-Ende-Test brauchen den Nutzer.
 - **[Task_19]** Firmware-Update über das Protokoll mit Rollback: `dictula ota` (USB 101 KB/s, BLE 16 KB/s), Fortsetzen nach Abbruch, defektes Image → Rollback (am Gerät belegt). USB-Empfangspuffer 4,5 KB. `FW_BUILD` = 9.
+- **[Task_16]** Screen „Gerät & Energie“ fertig; neue Befehle BATTERY_FULL/UNPAIR. **Windows-PC koppelt derzeit nicht neu** (Fehler im Windows-Bluetooth-Stack, mit Task_11-Firmware gegengeprüft) → Bluetooth am PC aus/an oder Neustart; die Firmware ist nicht betroffen.
 
 ## Auffälligkeiten & Details
 
