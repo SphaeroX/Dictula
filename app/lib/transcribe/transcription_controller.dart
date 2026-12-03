@@ -54,24 +54,30 @@ class TranscriptionController extends ChangeNotifier {
     _notify();
   }
 
-  /// Arbeitet die Warteschlange ab; ein zweiter Aufruf während des Laufs wartet auf denselben.
+  /// Arbeitet die Warteschlange ab; ein zweiter Aufruf während des Laufs wartet auf denselben
+  /// (die Sperre wird gesetzt, bevor das erste `await` läuft).
   Future<int> run() async {
-    if (_running != null) {
-      await _running;
+    final running = _running;
+    if (running != null) {
+      await running;
       return 0;
     }
-    modelReady = await modelReadyCheck();
-    if (!modelReady) {
-      _notify();
-      return 0;
-    }
-    final f = _run();
+    final f = _checkAndRun();
     _running = f;
     try {
       return await f;
     } finally {
       _running = null;
     }
+  }
+
+  Future<int> _checkAndRun() async {
+    modelReady = await modelReadyCheck();
+    if (!modelReady) {
+      _notify();
+      return 0;
+    }
+    return _run();
   }
 
   Future<int> _run() async {

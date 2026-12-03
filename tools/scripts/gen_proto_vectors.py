@@ -5,6 +5,7 @@ struct und zlib gebaut. Aufruf: uv run python tools/scripts/gen_proto_vectors.py
 Ausgabe: tests/vectors/protocol/frames.json und frames.h
 """
 
+import hashlib
 import json
 import struct
 import zlib
@@ -118,6 +119,20 @@ def main() -> None:
         ("config_set_req", 0x09, 8, struct.pack("<Hi", 1, 1500)),
         ("unknown_cmd_resp", 0xD5, 9, bytes([1])),
         ("seq_max", 0x03, 0xFFFF, b""),
+        # Firmware-Update (Task_19): Image 1 000 000 B, SHA-256 von b"dictula"
+        (
+            "ota_begin_req",
+            0x10,
+            20,
+            struct.pack("<I", 1000000) + hashlib.sha256(b"dictula").digest(),
+        ),
+        ("ota_begin_resume_resp", 0x90, 20, struct.pack("<BI", 0, 8192)),
+        ("ota_data_req", 0x11, 21, struct.pack("<I", 8192) + bytes(range(16))),
+        ("ota_data_resp", 0x91, 21, struct.pack("<BI", 0, 8208)),
+        ("ota_data_bad_offset_resp", 0x91, 22, struct.pack("<BI", 2, 8208)),
+        ("ota_end_req", 0x12, 23, b""),
+        ("ota_end_crc_mismatch_resp", 0x92, 23, bytes([4])),
+        ("ota_abort_req", 0x13, 24, b""),
     ]
     cases = []
     for name, t, seq, pl in valid:

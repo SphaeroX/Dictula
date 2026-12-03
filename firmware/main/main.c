@@ -15,6 +15,7 @@
 #include "hal_led.h"
 #include "hal_nor.h"
 #include "led_pattern.h"
+#include "ota.h"
 #include "pcm_dump.h"
 #include "power.h"
 #include "recorder.h"
@@ -134,7 +135,8 @@ void app_main(void)
     hal_button_init();
     led_engine_init(&s_leds);
     selftest();
-    if (!storage_init()) {
+    bool storage_ok = storage_init();
+    if (!storage_ok) {
         led_request(LED_PAT_ERROR);
     }
     sync_init();
@@ -143,6 +145,11 @@ void app_main(void)
     recorder_init(on_recorder);
     ble_init();
     pcm_dump_init();
+#ifdef DICTULA_SELFTEST_FAIL
+    storage_ok = false; /* absichtlich defektes Image für den Rollback-Test (Task_19) */
+#endif
+    /* Nach einem Update: Aufnahmespeicher (Ring-Recovery) muss laufen, sonst Rollback. */
+    ota_confirm(storage_ok);
 
     button_fsm_t fsm;
     button_fsm_init(&fsm, sync_hold_ms(), on_button, NULL);

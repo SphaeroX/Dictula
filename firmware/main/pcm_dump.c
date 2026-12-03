@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal_mic.h"
+#include "ota.h"
 #include "power.h"
 #include "recorder.h"
 #include "storage.h"
@@ -183,6 +184,8 @@ static void cmd_task(void *arg)
             } else {
                 start_capture();
             }
+        } else if (strcmp(line, "OTAINFO") == 0) {
+            ota_log_info();
         } else if (sscanf(line, "BENCH %lu %c", &ms, &mode) == 2) {
             codec_bench(mode == 'a' ? CODEC_ADPCM : CODEC_OPUS, (unsigned)ms);
         } else if (n == 0 && line[0] && !storage_command(line) && !recorder_command(line) &&
@@ -194,7 +197,10 @@ static void cmd_task(void *arg)
 
 void pcm_dump_init(void)
 {
-    usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 8192, .rx_buffer_size = 1024};
+    /* RX fasst einen ganzen Rahmen (OTA_DATA 4108 B): Bytes, die während eines
+     * Flash-Schreibvorgangs ankommen und nicht in den Puffer passen, verwirft der Treiber
+     * (Task_19). */
+    usb_serial_jtag_driver_config_t cfg = {.tx_buffer_size = 8192, .rx_buffer_size = 4608};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&cfg));
     usb_serial_jtag_vfs_use_driver();
     xTaskCreate(capture_task, "pcm_cap", 4096, NULL, 6, &s_capture_task);

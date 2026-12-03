@@ -12,6 +12,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "nvs.h"
+#include "ota.h"
 #include "power.h"
 #include "proto.h"
 #include "recorder.h"
@@ -218,9 +219,30 @@ static uint8_t be_cfg_set(void *c, uint16_t key, int32_t *v)
     return st;
 }
 
+static uint8_t be_ota_begin(void *c, uint32_t size, const uint8_t *sha, uint32_t *offset)
+{
+    (void)c;
+    return ota_hal_begin(size, sha, offset);
+}
+static uint8_t be_ota_data(void *c, uint32_t offset, const uint8_t *d, uint16_t len, uint32_t *next)
+{
+    (void)c;
+    return ota_hal_data(offset, d, len, next);
+}
+static uint8_t be_ota_end(void *c)
+{
+    (void)c;
+    return ota_hal_end();
+}
+static uint8_t be_ota_abort(void *c)
+{
+    (void)c;
+    return ota_hal_abort();
+}
+
 static const proto_backend_t k_backend = {
-    NULL,    be_hello,  be_set_time, be_status,  be_list,
-    be_read, be_commit, be_discard,  be_cfg_get, be_cfg_set,
+    NULL,       be_hello,   be_set_time, be_status,    be_list,     be_read,    be_commit,
+    be_discard, be_cfg_get, be_cfg_set,  be_ota_begin, be_ota_data, be_ota_end, be_ota_abort,
 };
 
 /* ---------- Transport ---------- */

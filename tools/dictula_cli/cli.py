@@ -186,6 +186,36 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ota(args: argparse.Namespace) -> int:
+    """Firmware-Update über das Protokoll (USB oder BLE), danach Version prüfen."""
+    from dictula_cli.ota import check_image
+
+    image = Path(args.image).read_bytes()
+    check_image(image)
+    t0 = time.time()
+    with open_device(args) as dev:
+        before = dev.hello().fw
+        print(f"Firmware-Build vorher: {before}, Image {len(image)} B", file=sys.stderr)
+        last = [-1]
+
+        def show(done: int) -> None:
+            pct = done * 100 // len(image)
+            if pct != last[0] and pct % 5 == 0:
+                last[0] = pct
+                print(f"  {pct:3d} %  {done} B", file=sys.stderr)
+
+        dev.ota(image, chunk=args.chunk, progress=show)
+    secs = time.time() - t0
+    print(f"übertragen in {secs:.1f} s ({len(image) / secs / 1024:.1f} KB/s), Gerät startet neu …")
+    if args.no_verify:
+        return 0
+    time.sleep(args.wait)
+    with open_device(args) as dev:
+        after = dev.hello().fw
+    print(f"Firmware-Build nachher: {after}")
+    return 0 if after != before or args.same_ok else 4
+
+
 def cmd_r2(args: argparse.Namespace) -> int:
     """Zugriff auf den R2-Bucket für die Claude-Routine (pipeline/routine.md)."""
     from dictula_cli import r2
@@ -258,6 +288,16 @@ def build_parser() -> argparse.ArgumentParser:
     bs = sub.add_parser("ble-scan", help="Dictula-Geräte in Funkreichweite suchen")
     bs.add_argument("--timeout", type=float, default=8.0)
     bs.set_defaults(func=cmd_ble_scan)
+    ot = sub.add_parser("ota", help="Firmware-Image (firmware/build/dictula.bin) einspielen")
+    ot.add_argument("image")
+    ot.add_argument("--port")
+    ot.add_argument("--ble", nargs="?", const="", help="über BLE (optional Adresse)")
+    ot.add_argument("--pair", action="store_true", help="vor dem Zugriff koppeln")
+    ot.add_argument("--chunk", type=int, default=4092, help="Bytes je OTA_DATA (max. 4092)")
+    ot.add_argument("--wait", type=float, default=6.0, help="Sekunden bis zur Versionsprüfung")
+    ot.add_argument("--no-verify", action="store_true", help="Version danach nicht prüfen")
+    ot.add_argument("--same-ok", action="store_true", help="gleiche Build-Nummer gilt als Erfolg")
+    ot.set_defaults(func=cmd_ota)
     rr = sub.add_parser("r2", help="R2-Bucket für die Claude-Routine (inbox, get, put, mark)")
     rsub = rr.add_subparsers(dest="action", required=True)
     rsub.add_parser("inbox", help="unverarbeitete Transkripte auflisten")

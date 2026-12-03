@@ -26,6 +26,10 @@ enum {
     PROTO_CONFIG_GET = 0x08,
     PROTO_CONFIG_SET = 0x09,
     PROTO_OTA_FIRST = 0x10,
+    PROTO_OTA_BEGIN = 0x10, /* size u32, sha256[32] -> offset u32 */
+    PROTO_OTA_DATA = 0x11,  /* offset u32, Daten -> next u32 (auch bei Fehler) */
+    PROTO_OTA_END = 0x12,   /* -> Status; OK: Neustart ins neue Image */
+    PROTO_OTA_ABORT = 0x13,
     PROTO_OTA_LAST = 0x1F,
 };
 
@@ -113,6 +117,12 @@ typedef struct {
     uint8_t (*discard)(void *ctx, uint32_t rec_id);
     uint8_t (*config_get)(void *ctx, uint16_t key, int32_t *value);
     uint8_t (*config_set)(void *ctx, uint16_t key, int32_t *value);
+    /* Firmware-Update (Task_19); NULL = UNSUPPORTED */
+    uint8_t (*ota_begin)(void *ctx, uint32_t size, const uint8_t *sha256, uint32_t *offset);
+    uint8_t (*ota_data)(void *ctx, uint32_t offset, const uint8_t *data, uint16_t len,
+                        uint32_t *next);
+    uint8_t (*ota_end)(void *ctx);
+    uint8_t (*ota_abort)(void *ctx);
 } proto_backend_t;
 
 /* Bearbeitet eine Anfrage und schreibt den Antwortrahmen nach out (cap >= PROTO_MAX_FRAME).

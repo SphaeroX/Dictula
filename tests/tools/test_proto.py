@@ -80,3 +80,25 @@ def test_config_set_vectors(case) -> None:
     assert status == case["status"]
     if status == 0:
         assert value == case["stored"]
+
+
+def test_ota_payloads_match_vectors() -> None:
+    import hashlib
+
+    from dictula_cli import proto
+
+    v = {c["name"]: c for c in VEC["cases"]}
+    sha = hashlib.sha256(b"dictula").digest()
+    assert proto.ota_begin_payload(1000000, sha).hex() == v["ota_begin_req"]["payload"]
+    assert proto.ota_data_payload(8192, bytes(range(16))).hex() == v["ota_data_req"]["payload"]
+    assert proto.parse_ota_offset(bytes.fromhex(v["ota_begin_resume_resp"]["payload"])) == (0, 8192)
+    assert proto.parse_ota_offset(bytes.fromhex(v["ota_data_bad_offset_resp"]["payload"])) == (
+        2,
+        8208,
+    )
+    assert (proto.OTA_BEGIN, proto.OTA_DATA, proto.OTA_END, proto.OTA_ABORT) == (
+        0x10,
+        0x11,
+        0x12,
+        0x13,
+    )

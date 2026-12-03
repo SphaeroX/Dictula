@@ -122,6 +122,70 @@
    "bytes": "d1c70103ffff0000ca3aa35d"
   },
   {
+   "name": "ota_begin_req",
+   "valid": true,
+   "type": 16,
+   "seq": 20,
+   "payload": "40420f0040ca2849baca975f7ce89594d171ffe5e92ccea8c79529b72abe1c3360aeda3d",
+   "bytes": "d1c701101400240040420f0040ca2849baca975f7ce89594d171ffe5e92ccea8c79529b72abe1c3360aeda3d57d4debd"
+  },
+  {
+   "name": "ota_begin_resume_resp",
+   "valid": true,
+   "type": 144,
+   "seq": 20,
+   "payload": "0000200000",
+   "bytes": "d1c70190140005000000200000ff9cfbf0"
+  },
+  {
+   "name": "ota_data_req",
+   "valid": true,
+   "type": 17,
+   "seq": 21,
+   "payload": "00200000000102030405060708090a0b0c0d0e0f",
+   "bytes": "d1c701111500140000200000000102030405060708090a0b0c0d0e0f082d82d3"
+  },
+  {
+   "name": "ota_data_resp",
+   "valid": true,
+   "type": 145,
+   "seq": 21,
+   "payload": "0010200000",
+   "bytes": "d1c701911500050000102000001db45b58"
+  },
+  {
+   "name": "ota_data_bad_offset_resp",
+   "valid": true,
+   "type": 145,
+   "seq": 22,
+   "payload": "0210200000",
+   "bytes": "d1c70191160005000210200000b8db161b"
+  },
+  {
+   "name": "ota_end_req",
+   "valid": true,
+   "type": 18,
+   "seq": 23,
+   "payload": "",
+   "bytes": "d1c7011217000000c2d970ad"
+  },
+  {
+   "name": "ota_end_crc_mismatch_resp",
+   "valid": true,
+   "type": 146,
+   "seq": 23,
+   "payload": "04",
+   "bytes": "d1c7019217000100043e86dabf"
+  },
+  {
+   "name": "ota_abort_req",
+   "valid": true,
+   "type": 19,
+   "seq": 24,
+   "payload": "",
+   "bytes": "d1c701131800000024e073c8"
+  },
+  {
    "name": "bad_crc",
    "valid": false,
    "bytes": "d1c701050a000a0007000000000000004000c902f15a"

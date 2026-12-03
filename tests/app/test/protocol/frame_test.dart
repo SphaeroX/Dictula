@@ -128,6 +128,17 @@ void main() {
     }
   });
 
+  test('OTA-Nutzdaten (Task_19)', () {
+    Uint8List payloadOf(String name) => hex(cases.firstWhere((c) => c['name'] == name)['payload'] as String);
+    final sha = payloadOf('ota_begin_req').sublist(4); // sha256("dictula") aus dem Vektor
+    expect(otaBeginPayload(1000000, sha), payloadOf('ota_begin_req'));
+    expect(otaDataPayload(8192, Uint8List.fromList(List.generate(16, (i) => i))), payloadOf('ota_data_req'));
+    expect(OtaOffset.fromPayload(payloadOf('ota_begin_resume_resp')).offset, 8192);
+    final bad = OtaOffset.fromPayload(payloadOf('ota_data_bad_offset_resp'));
+    expect([bad.status, bad.offset], [stBadArg, 8208]);
+    expect([cmdOtaBegin, cmdOtaData, cmdOtaEnd, cmdOtaAbort], [0x10, 0x11, 0x12, 0x13]);
+  });
+
   test('zu lange Nutzdaten werden abgelehnt', () {
     expect(() => encodeFrame(cmdStatus, 1, Uint8List(maxPayload + 1)), throwsArgumentError);
   });

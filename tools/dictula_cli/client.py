@@ -151,6 +151,37 @@ class Device:
     def discard(self, rec_id: int) -> int:
         return self.request(proto.DISCARD, struct.pack("<I", rec_id))[0]
 
+    def ota(
+        self, image: bytes, chunk: int = proto.OTA_DATA_MAX, progress=lambda done: None
+    ) -> None:
+        """Spielt ein Firmware-Image ein (OTA_BEGIN/DATA/END). Bei gleichem Image setzt das Gerät
+        nach einem Abbruch fort. Nach OK startet das Gerät neu (ca. 0,5 s)."""
+        import hashlib
+
+        sha = hashlib.sha256(image).digest()
+        # BEGIN löscht den Ziel-Slot (bis ~10 s)
+        st, off = proto.parse_ota_offset(
+            self.request(proto.OTA_BEGIN, proto.ota_begin_payload(len(image), sha), timeout=30)
+        )
+        if st != proto.ST_OK:
+            raise ProtocolError(f"OTA_BEGIN: {proto.STATUS_NAMES.get(st, st)}")
+        progress(off)
+        while off < len(image):
+            blk = image[off : off + chunk]
+            st, nxt = proto.parse_ota_offset(
+                self.request(proto.OTA_DATA, proto.ota_data_payload(off, blk), timeout=10)
+            )
+            if st == proto.ST_BAD_ARG and nxt <= len(image):
+                off = nxt  # Gerät erwartet einen anderen Offset (z. B. nach Wiederholung)
+                continue
+            if st != proto.ST_OK:
+                raise ProtocolError(f"OTA_DATA bei {off}: {proto.STATUS_NAMES.get(st, st)}")
+            off = nxt
+            progress(off)
+        st = self.request(proto.OTA_END, b"", timeout=30)[0]
+        if st != proto.ST_OK:
+            raise ProtocolError(f"OTA_END: {proto.STATUS_NAMES.get(st, st)}")
+
     def config(self, key: int, value: int | None = None) -> int:
         if value is None:
             p = self.request(proto.CONFIG_GET, struct.pack("<H", key))

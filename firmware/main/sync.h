@@ -5,7 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FW_BUILD 8 /* bei jedem Firmware-Task erhöhen, den die Gegenseite kennen muss */
+#ifndef FW_BUILD
+#define FW_BUILD 9 /* bei jedem Firmware-Task erhöhen, den die Gegenseite kennen muss */
+#endif
 
 typedef void (*sync_write_fn)(const uint8_t *data, size_t len);
 

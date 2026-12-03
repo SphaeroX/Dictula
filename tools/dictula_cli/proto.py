@@ -11,6 +11,8 @@ MAX_PAYLOAD = 4096
 RESP = 0x80
 
 HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET, CONFIG_SET = range(1, 10)
+OTA_BEGIN, OTA_DATA, OTA_END, OTA_ABORT = 0x10, 0x11, 0x12, 0x13
+OTA_DATA_MAX = MAX_PAYLOAD - 4
 
 ST_OK, ST_UNKNOWN_CMD, ST_BAD_ARG, ST_NOT_FOUND, ST_CRC_MISMATCH = 0, 1, 2, 3, 4
 ST_BUSY, ST_IO_ERROR, ST_UNSUPPORTED = 5, 6, 7
@@ -88,6 +90,21 @@ CONFIG_KEYS = {
     "awake_window_s": 5,
 }
 SLEEP_MODES = {"LIGHT_BUTTON": 0, "DEEP_IMU": 1}
+
+
+def ota_begin_payload(size: int, sha256: bytes) -> bytes:
+    if len(sha256) != 32:
+        raise ValueError("sha256 muss 32 Byte lang sein")
+    return struct.pack("<I", size) + sha256
+
+
+def ota_data_payload(offset: int, data: bytes) -> bytes:
+    return struct.pack("<I", offset) + data
+
+
+def parse_ota_offset(p: bytes) -> tuple[int, int]:
+    """Antwort auf OTA_BEGIN/OTA_DATA: (Status, Offset bzw. nächster erwarteter Offset)."""
+    return p[0], (struct.unpack_from("<I", p, 1)[0] if len(p) >= 5 else 0)
 
 
 def config_set_payload(key: int, value: int) -> bytes:

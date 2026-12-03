@@ -6,6 +6,8 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import '../protocol/frame.dart';
 import '../protocol/messages.dart';
 import 'link.dart';
@@ -174,6 +176,35 @@ class DeviceClient {
       (await request(cmdCommit, commitPayload(recId, crc), const Duration(seconds: 15)))[0];
 
   Future<int> discard(int recId) async => (await request(cmdDiscard, discardPayload(recId)))[0];
+
+  /// Firmware-Update (docs/protocol.md, OTA): BEGIN (Gerät meldet Startoffset, > 0 = Fortsetzen),
+  /// DATA lückenlos, END. Nach OK startet das Gerät neu.
+  Future<void> ota(Uint8List image, {int chunk = 4092, void Function(int done)? onProgress}) async {
+    final sha = Uint8List.fromList(sha256.convert(image).bytes);
+    final b = OtaOffset.fromPayload(
+      await _ok(cmdOtaBegin, otaBeginPayload(image.length, sha), const Duration(seconds: 30)),
+    );
+    var off = b.offset;
+    onProgress?.call(off);
+    while (off < image.length) {
+      final end = off + chunk < image.length ? off + chunk : image.length;
+      final r = OtaOffset.fromPayload(
+        await request(
+          cmdOtaData,
+          otaDataPayload(off, Uint8List.sublistView(image, off, end)),
+          const Duration(seconds: 10),
+        ),
+      );
+      if (r.status == stBadArg && r.offset <= image.length) {
+        off = r.offset; // Gerät erwartet einen anderen Offset
+        continue;
+      }
+      if (r.status != stOk) throw DeviceError(cmdOtaData, r.status);
+      off = r.offset;
+      onProgress?.call(off);
+    }
+    await _ok(cmdOtaEnd, null, const Duration(seconds: 30));
+  }
 
   /// Liest (value == null) oder setzt einen CONFIG-Wert; liefert den gespeicherten Wert.
   Future<int> config(int key, [int? value]) async {

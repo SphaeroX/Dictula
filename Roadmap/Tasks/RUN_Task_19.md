@@ -60,6 +60,13 @@ Keine.
 
 ## Notizen zu diesem Task
 
+- **Reihenfolge:** Task_16 (App-Screen) wartet auf die Abnahme von Task_15. Firmware, Protokoll und CLI dieses Tasks hängen nicht davon ab und sind umgesetzt; der App-Teil (Update im Screen „Gerät & Energie“) folgt nach Task_16. Der Task bleibt bis dahin laufend.
+- **Protokoll (2026-12-03):** OTA_BEGIN 0x10 (size, sha256 → offset), OTA_DATA 0x11 (offset, Daten → next, auch bei BAD_ARG), OTA_END 0x12, OTA_ABORT 0x13; Spezifikation `docs/protocol.md`; Vektoren in `frames.json` (8 neue Fälle) geprüft in C (Dispatch byte-gleich zu den Vektor-Antworten), Python und Dart. Der bestehende C-Testbackend-Initialisierer bekam vier `NULL` für die neuen Felder (Verhalten unverändert: ohne OTA → UNSUPPORTED).
+- **Tests:** ctest 13 Suiten (neu `test_sha256` FIPS-Vektoren inkl. 1 Mio. 'a', `test_ota_fsm` 6 Fälle, OTA-Dispatch 2); pytest 107 (neu `test_ota.py` 4); Dart: OTA-Client 3, Nutzdaten 1.
+- **Gerät (2026-12-03, COM5):** USB 10→9 mit 1-KB-Blöcken (30 KB/s, alter Puffer), 9→10 mit 4-KB-Blöcken **101,8 KB/s**; Build 11 mit absichtlich fehlschlagendem Selbsttest → Bootlog „Selbsttest nach Update fehlgeschlagen -> Rollback“, „Rollback to previously worked partition“, danach wieder Build 10 (state 2 = gültig); Abbruch nach 4 s bei 35 % → Build 10 läuft weiter, zweiter Aufruf setzt fort (4,1 s statt 7,9 s), danach Build 9; BLE 9→10 in 49 s (**16,4 KB/s**); zurück auf Build 9 per USB.
+- **Fund:** Mit 1 KB USB-Empfangspuffer gingen Bytes großer Rahmen verloren (Gerät antwortete nicht) → Puffer 4,5 KB.
+- **Offen:** App-Teil (nach Task_16): `DeviceClient.ota` ist fertig und getestet, es fehlt die Bedienung im Screen. BLE-Durchsatz ließe sich mit Pipelining (wie READ) erhöhen.
+
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
 ## Abschluss-Checkliste

@@ -217,7 +217,8 @@ static uint8_t f_cfg_set(void *c, uint16_t key, int32_t *v)
 }
 
 static const proto_backend_t be = {NULL,   f_hello,  f_set_time, f_status,  f_list,
-                                   f_read, f_commit, f_discard,  f_cfg_get, f_cfg_set};
+                                   f_read, f_commit, f_discard,  f_cfg_get, f_cfg_set,
+                                   NULL,   NULL,     NULL,       NULL}; /* ohne OTA */
 
 static uint8_t resp[PROTO_MAX_FRAME];
 static proto_list_entry_t scratch[127];
@@ -318,6 +319,92 @@ static void test_dispatch_errors(void)
     TEST_ASSERT_EQUAL_UINT8(PROTO_ST_BAD_ARG, call(PROTO_SET_TIME, 17, short_pl, 3)->payload[0]);
 }
 
+/* ---------- Firmware-Update (Task_19) ---------- */
+
+static uint32_t ota_size_seen, ota_data_len_seen;
+static uint8_t ota_sha_seen[32];
+static uint8_t o_begin(void *c, uint32_t size, const uint8_t *sha, uint32_t *offset)
+{
+    (void)c;
+    ota_size_seen = size;
+    memcpy(ota_sha_seen, sha, 32);
+    *offset = 8192;
+    return PROTO_ST_OK;
+}
+static uint8_t o_data(void *c, uint32_t offset, const uint8_t *d, uint16_t len, uint32_t *next)
+{
+    (void)c;
+    (void)d;
+    ota_data_len_seen = len;
+    *next = offset + len;
+    return offset == 8192 ? PROTO_ST_OK : PROTO_ST_BAD_ARG;
+}
+static uint8_t o_end(void *c)
+{
+    (void)c;
+    return PROTO_ST_CRC_MISMATCH;
+}
+static uint8_t o_abort(void *c)
+{
+    (void)c;
+    return PROTO_ST_OK;
+}
+static const proto_backend_t be_ota = {NULL,    f_hello,  f_set_time, f_status,  f_list,
+                                       f_read,  f_commit, f_discard,  f_cfg_get, f_cfg_set,
+                                       o_begin, o_data,   o_end,      o_abort};
+
+static const proto_vec_t *vec(const char *name)
+{
+    for (size_t i = 0; i < PROTO_VECTOR_COUNT; i++) {
+        if (strcmp(proto_vectors[i].name, name) == 0) {
+            return &proto_vectors[i];
+        }
+    }
+    TEST_FAIL_MESSAGE(name);
+    return NULL;
+}
+
+static void dispatch_vec(const char *req, const char *want)
+{
+    const proto_vec_t *q = vec(req), *w = vec(want);
+    proto_frame_t f = {q->type, q->seq, (uint16_t)q->plen, q->payload};
+    size_t n = proto_dispatch(&be_ota, &f, resp, sizeof resp, scratch, 127);
+    TEST_ASSERT_EQUAL_size_t(w->len, n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(w->bytes, resp, n);
+}
+
+static void test_dispatch_ota_matches_vectors(void)
+{
+    dispatch_vec("ota_begin_req", "ota_begin_resume_resp");
+    TEST_ASSERT_EQUAL_UINT32(1000000, ota_size_seen);
+    TEST_ASSERT_EQUAL_UINT8(0x40, ota_sha_seen[0]); /* sha256("dictula") = 40… (Generator) */
+    dispatch_vec("ota_data_req", "ota_data_resp");
+    TEST_ASSERT_EQUAL_UINT32(16, ota_data_len_seen);
+    dispatch_vec("ota_end_req", "ota_end_crc_mismatch_resp");
+}
+
+static void test_dispatch_ota_errors(void)
+{
+    uint8_t short_pl[3] = {1, 2, 3};
+    proto_frame_t f = {PROTO_OTA_BEGIN, 30, 3, short_pl};
+    size_t n = proto_dispatch(&be_ota, &f, resp, sizeof resp, scratch, 127);
+    setUp();
+    feed(resp, n);
+    TEST_ASSERT_EQUAL_UINT8(PROTO_ST_BAD_ARG, got[0].payload[0]);
+    uint8_t data_pl[5] = {0, 0, 0, 0, 9}; /* Offset 0 statt 8192 → BAD_ARG mit next */
+    f = (proto_frame_t){PROTO_OTA_DATA, 31, 5, data_pl};
+    n = proto_dispatch(&be_ota, &f, resp, sizeof resp, scratch, 127);
+    setUp();
+    feed(resp, n);
+    TEST_ASSERT_EQUAL_UINT8(PROTO_ST_BAD_ARG, got[0].payload[0]);
+    TEST_ASSERT_EQUAL_UINT16(5, got[0].len);
+    f = (proto_frame_t){0x14, 32, 0, NULL}; /* reserviert */
+    n = proto_dispatch(&be_ota, &f, resp, sizeof resp, scratch, 127);
+    setUp();
+    feed(resp, n);
+    TEST_ASSERT_EQUAL_UINT8(PROTO_ST_UNSUPPORTED, got[0].payload[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -334,5 +421,7 @@ int main(void)
     RUN_TEST(test_dispatch_read_resume_and_end);
     RUN_TEST(test_dispatch_commit_discard_config);
     RUN_TEST(test_dispatch_errors);
+    RUN_TEST(test_dispatch_ota_matches_vectors);
+    RUN_TEST(test_dispatch_ota_errors);
     return UNITY_END();
 }

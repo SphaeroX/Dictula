@@ -46,7 +46,11 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 | 0x07 | DISCARD | `rec_id` u32 | – |
 | 0x08 | CONFIG_GET | `key` u16 | `key` u16, `value` i32 |
 | 0x09 | CONFIG_SET | `key` u16, `value` i32 | `key` u16, `value` i32 (gespeicherter Wert) |
-| 0x10–0x1F | OTA_* | reserviert | UNSUPPORTED |
+| 0x10 | OTA_BEGIN | `size` u32, `sha256` 32 B | `offset` u32 (ab hier senden; > 0 = Fortsetzen) |
+| 0x11 | OTA_DATA | `offset` u32, Daten (1 … 4092 B) | `next` u32 (nächster erwarteter Offset, **auch bei BAD_ARG**) |
+| 0x12 | OTA_END | – | – (OK: Gerät startet nach ~0,5 s ins neue Image) |
+| 0x13 | OTA_ABORT | – | – |
+| 0x14–0x1F | reserviert | – | UNSUPPORTED |
 
 ### LIST-Eintrag (32 B)
 
@@ -61,6 +65,15 @@ Aufsteigend nach `rec_id`; der Host blättert mit `after_id` = letzte erhaltene 
 ### COMMIT
 
 Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und markiert sie nur bei Übereinstimmung als `synced`. Eine bereits synchronisierte Aufnahme liefert NOT_FOUND – der Host wertet das bei einer Wiederholung als Erfolg, wenn er die Datei schon hat.
+
+## Firmware-Update (OTA, Task_19)
+
+- Ziel ist der jeweils andere App-Slot (`ota_0`/`ota_1`, je 1,875 MB). `OTA_BEGIN` prüft die Größe (1 … Slotgröße, sonst BAD_ARG), löscht den Slot (bis ~10 s, Host-Timeout ≥ 30 s) und antwortet mit `offset` 0. Während einer Aufnahme: BUSY.
+- **Fortsetzen:** Ein erneutes `OTA_BEGIN` mit gleicher Größe und gleichem SHA-256 in derselben Boot-Sitzung antwortet mit dem bisher geschriebenen `offset`; der Host sendet ab dort weiter. Ein anderes Image beginnt von vorn.
+- `OTA_DATA` muss lückenlos und in Reihenfolge kommen (`offset` = bisher geschrieben). Abweichung oder Überlänge → BAD_ARG mit dem erwarteten `next`; der Host setzt dort fort.
+- `OTA_END`: SHA-256 über alle Bytes stimmt nicht → CRC_MISMATCH (Image verworfen, neues BEGIN nötig); Image ungültig (ESP-Format) → IO_ERROR; sonst Boot-Partition umschalten, OK senden, Neustart.
+- **Rollback:** Das neue Image läuft zuerst auf Probe (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). Nach dem Start prüft es den Aufnahmespeicher (Mount mit Ring-Recovery); erst dann gilt es als gültig. Schlägt der Selbsttest fehl oder startet es nicht bis dahin, kehrt der Bootloader beim nächsten Start zur alten Firmware zurück.
+- USB: höchstens ein OTA-Rahmen gleichzeitig unterwegs (Empfangspuffer des Geräts 4,5 KB).
 
 ## Konfiguration (CONFIG_GET/SET)
 

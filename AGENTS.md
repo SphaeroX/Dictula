@@ -27,6 +27,7 @@ uv sync                                          # Python-Dev-Umgebung (.venv)
 uv run pytest                                    # CLI-Tests
 uv run dictula dump-pcm --port COM5 --seconds 10 --out x.wav   # Mikrofon-Mitschnitt (Gerät per USB)
 uv run dictula pull --port COM5 --out recordings   # Aufnahmen holen (Ogg Opus + JSON), auf dem Gerät als synchronisiert markieren
+uv run dictula ota firmware/build/dictula.bin --port COM5   # Firmware-Update über das Protokoll (USB/BLE)
 uv run dictula r2 inbox                          # offene Transkripte im R2-Bucket (DICTULA_R2_* in der Shell)
 uv run ruff check . && uv run ruff format --check .   # Python Lint/Format prüfen
 cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/firmware/build && ctest --test-dir tests/firmware/build --output-on-failure   # Firmware-Kern (ab Task_03)

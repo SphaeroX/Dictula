@@ -12,6 +12,10 @@ const int cmdCommit = 0x06;
 const int cmdDiscard = 0x07;
 const int cmdConfigGet = 0x08;
 const int cmdConfigSet = 0x09;
+const int cmdOtaBegin = 0x10;
+const int cmdOtaData = 0x11;
+const int cmdOtaEnd = 0x12;
+const int cmdOtaAbort = 0x13;
 
 const int stOk = 0;
 const int stUnknownCmd = 1;
@@ -92,6 +96,27 @@ Uint8List configSetPayload(int key, int value) {
     ..setUint16(0, key, _le)
     ..setInt32(2, value, _le);
   return b;
+}
+
+Uint8List otaBeginPayload(int size, Uint8List sha256) {
+  if (sha256.length != 32) throw ArgumentError.value(sha256.length, 'sha256', 'muss 32 Byte lang sein');
+  final b = Uint8List(36);
+  _bd(b).setUint32(0, size, _le);
+  b.setAll(4, sha256);
+  return b;
+}
+
+Uint8List otaDataPayload(int offset, Uint8List data) {
+  final b = Uint8List(4 + data.length);
+  _bd(b).setUint32(0, offset, _le);
+  b.setAll(4, data);
+  return b;
+}
+
+/// Antwort auf OTA_BEGIN (Startoffset) bzw. OTA_DATA (nächster erwarteter Offset, auch bei Fehler).
+class OtaOffset {
+  OtaOffset.fromPayload(Uint8List p) : status = p[0], offset = p.length >= 5 ? _bd(p).getUint32(1, _le) : 0;
+  final int status, offset;
 }
 
 class Hello {

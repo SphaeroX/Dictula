@@ -53,6 +53,9 @@ uv run dictula console --port COM5 BLEPAIR --until Pairing-Fenster            # 
 uv run dictula status --ble --pair                                           # PC koppeln (alter Windows-Bond wird entfernt)
 uv run dictula pull --ble --out recordings                                   # über BLE holen; gibt KB/s aus
 uv run dictula console --port COM5 "BLEUSB 0" --until BLEUSB                  # Fenster-Test trotz USB; BLECLICK = Kurzklick
+uv run dictula ota firmware/build/dictula.bin --port COM5        # Firmware-Update über USB (oder --ble), prüft danach die Build-Nummer
+uv run dictula console --port COM5 OTAINFO --until OTAINFO        # laufender Slot und Zustand (2 = gültig)
+cd firmware; ..\tools\scripts\idf.ps1 -B build_fail -DDICTULA_FW_BUILD=11 -DDICTULA_SELFTEST_FAIL=1 build   # defektes Testimage für den Rollback
 uv run dictula console --port COM5 NORTEST --until "NORTEST done" --timeout 900    # 16-MB-Mustertest, LÖSCHT ALLES
 
 # C-Format prüfen (clang-format 23 als uv-Dev-Abhängigkeit)

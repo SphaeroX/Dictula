@@ -35,6 +35,22 @@ static const uint8_t pv_unknown_cmd_resp[] = {209,199,1,213,9,0,1,0,1,134,97,61,
 static const uint8_t pv_unknown_cmd_resp_pl[] = {1};
 static const uint8_t pv_seq_max[] = {209,199,1,3,255,255,0,0,202,58,163,93};
 static const uint8_t pv_seq_max_pl[] = {0};
+static const uint8_t pv_ota_begin_req[] = {209,199,1,16,20,0,36,0,64,66,15,0,64,202,40,73,186,202,151,95,124,232,149,148,209,113,255,229,233,44,206,168,199,149,41,183,42,190,28,51,96,174,218,61,87,212,222,189};
+static const uint8_t pv_ota_begin_req_pl[] = {64,66,15,0,64,202,40,73,186,202,151,95,124,232,149,148,209,113,255,229,233,44,206,168,199,149,41,183,42,190,28,51,96,174,218,61};
+static const uint8_t pv_ota_begin_resume_resp[] = {209,199,1,144,20,0,5,0,0,0,32,0,0,255,156,251,240};
+static const uint8_t pv_ota_begin_resume_resp_pl[] = {0,0,32,0,0};
+static const uint8_t pv_ota_data_req[] = {209,199,1,17,21,0,20,0,0,32,0,0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,8,45,130,211};
+static const uint8_t pv_ota_data_req_pl[] = {0,32,0,0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+static const uint8_t pv_ota_data_resp[] = {209,199,1,145,21,0,5,0,0,16,32,0,0,29,180,91,88};
+static const uint8_t pv_ota_data_resp_pl[] = {0,16,32,0,0};
+static const uint8_t pv_ota_data_bad_offset_resp[] = {209,199,1,145,22,0,5,0,2,16,32,0,0,184,219,22,27};
+static const uint8_t pv_ota_data_bad_offset_resp_pl[] = {2,16,32,0,0};
+static const uint8_t pv_ota_end_req[] = {209,199,1,18,23,0,0,0,194,217,112,173};
+static const uint8_t pv_ota_end_req_pl[] = {0};
+static const uint8_t pv_ota_end_crc_mismatch_resp[] = {209,199,1,146,23,0,1,0,4,62,134,218,191};
+static const uint8_t pv_ota_end_crc_mismatch_resp_pl[] = {4};
+static const uint8_t pv_ota_abort_req[] = {209,199,1,19,24,0,0,0,36,224,115,200};
+static const uint8_t pv_ota_abort_req_pl[] = {0};
 static const uint8_t pv_bad_crc[] = {209,199,1,5,10,0,10,0,7,0,0,0,0,0,0,0,64,0,201,2,241,90};
 static const uint8_t pv_bad_version[] = {209,199,2,1,11,0,0,0,25,174,107,22};
 static const uint8_t pv_len_over_max[] = {209,199,1,1,12,0,1,16,14,228,40,13};
@@ -55,6 +71,14 @@ static const proto_vec_t proto_vectors[] = {
  {"config_set_req", true, 9, 8, pv_config_set_req, 18, pv_config_set_req_pl, 6},
  {"unknown_cmd_resp", true, 213, 9, pv_unknown_cmd_resp, 13, pv_unknown_cmd_resp_pl, 1},
  {"seq_max", true, 3, 65535, pv_seq_max, 12, pv_seq_max_pl, 0},
+ {"ota_begin_req", true, 16, 20, pv_ota_begin_req, 48, pv_ota_begin_req_pl, 36},
+ {"ota_begin_resume_resp", true, 144, 20, pv_ota_begin_resume_resp, 17, pv_ota_begin_resume_resp_pl, 5},
+ {"ota_data_req", true, 17, 21, pv_ota_data_req, 32, pv_ota_data_req_pl, 20},
+ {"ota_data_resp", true, 145, 21, pv_ota_data_resp, 17, pv_ota_data_resp_pl, 5},
+ {"ota_data_bad_offset_resp", true, 145, 22, pv_ota_data_bad_offset_resp, 17, pv_ota_data_bad_offset_resp_pl, 5},
+ {"ota_end_req", true, 18, 23, pv_ota_end_req, 12, pv_ota_end_req_pl, 0},
+ {"ota_end_crc_mismatch_resp", true, 146, 23, pv_ota_end_crc_mismatch_resp, 13, pv_ota_end_crc_mismatch_resp_pl, 1},
+ {"ota_abort_req", true, 19, 24, pv_ota_abort_req, 12, pv_ota_abort_req_pl, 0},
  {"bad_crc", false, 0, 0, pv_bad_crc, 22, NULL, 0},
  {"bad_version", false, 0, 0, pv_bad_version, 12, NULL, 0},
  {"len_over_max", false, 0, 0, pv_len_over_max, 12, NULL, 0},

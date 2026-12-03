@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dictula/ble/link.dart';
 import 'package:dictula/protocol/crc32.dart';
 import 'package:dictula/protocol/frame.dart';
@@ -63,6 +64,14 @@ class FakeDevice implements ByteLink {
   /// COMMIT meldet immer CRC_MISMATCH (Daten auf dem Gerät anders als beim Host).
   bool corruptCommit = false;
   final List<int> commits = [];
+
+  /// Simuliertes Firmware-Update (Task_19).
+  int otaSize = 0;
+  Uint8List otaSha = Uint8List(0);
+  final BytesBuilder otaImage = BytesBuilder();
+  bool otaEnded = false;
+  final List<int> otaBegins = [];
+  bool otaCorrupt = false;
 
   @override
   Stream<Uint8List> get incoming => _rx.stream;
@@ -133,6 +142,14 @@ class FakeDevice implements ByteLink {
     final r = FakeRecording(id, b.toBytes(), unixS: unixS, timeFlags: timeFlags, codec: codec)..frames = packets.length;
     recordings.add(r);
     return r;
+  }
+
+  static bool _eq(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   Uint8List _handle(Frame f) {
@@ -230,6 +247,32 @@ class FakeDevice implements ByteLink {
         if (corruptCommit || crc32(r.data) != crc) return Uint8List.fromList([stCrcMismatch]);
         r.synced = true;
         return Uint8List.fromList([stOk]);
+      case cmdOtaBegin:
+        final size = p.getUint32(0, le);
+        final sha = Uint8List.fromList(f.payload.sublist(4, 36));
+        if (size != otaSize || !_eq(sha, otaSha)) {
+          otaSize = size;
+          otaSha = sha;
+          otaImage.clear();
+        }
+        otaBegins.add(otaImage.length);
+        return (ByteData(5)
+              ..setUint8(0, stOk)
+              ..setUint32(1, otaImage.length, le))
+            .buffer
+            .asUint8List();
+      case cmdOtaData:
+        final off = p.getUint32(0, le);
+        final ok = off == otaImage.length;
+        if (ok) otaImage.add(otaCorrupt ? f.payload.sublist(4).map((b) => b ^ 1).toList() : f.payload.sublist(4));
+        return (ByteData(5)
+              ..setUint8(0, ok ? stOk : stBadArg)
+              ..setUint32(1, otaImage.length, le))
+            .buffer
+            .asUint8List();
+      case cmdOtaEnd:
+        otaEnded = otaImage.length == otaSize && _eq(sha256.convert(otaImage.toBytes()).bytes, otaSha);
+        return Uint8List.fromList([otaEnded ? stOk : stCrcMismatch]);
       case cmdDiscard:
         final id = p.getUint32(0, le);
         final n = recordings.length;

@@ -279,12 +279,48 @@ size_t proto_dispatch(const proto_backend_t *be, const proto_frame_t *req, uint8
         }
         break;
     }
+    case PROTO_OTA_BEGIN: {
+        uint32_t off = 0;
+        if (!be->ota_begin) {
+            st = PROTO_ST_UNSUPPORTED;
+        } else if (req->len < 36) {
+            st = PROTO_ST_BAD_ARG;
+        } else {
+            st = be->ota_begin(c, get32(in), in + 4, &off);
+        }
+        if (st == PROTO_ST_OK) {
+            put32(&pl[1], off);
+            n = 5;
+        }
+        break;
+    }
+    case PROTO_OTA_DATA: {
+        uint32_t next = 0;
+        if (!be->ota_data) {
+            st = PROTO_ST_UNSUPPORTED;
+            break;
+        }
+        if (req->len < 5) {
+            st = PROTO_ST_BAD_ARG;
+            break;
+        }
+        st = be->ota_data(c, get32(in), in + 4, (uint16_t)(req->len - 4), &next);
+        put32(&pl[1], next); /* auch bei Fehler: erwarteter Offset */
+        n = 5;
+        break;
+    }
+    case PROTO_OTA_END:
+        st = be->ota_end ? be->ota_end(c) : PROTO_ST_UNSUPPORTED;
+        break;
+    case PROTO_OTA_ABORT:
+        st = be->ota_abort ? be->ota_abort(c) : PROTO_ST_UNSUPPORTED;
+        break;
     default:
         st = (req->type >= PROTO_OTA_FIRST && req->type <= PROTO_OTA_LAST) ? PROTO_ST_UNSUPPORTED
                                                                            : PROTO_ST_UNKNOWN_CMD;
         break;
     }
-    if (st != PROTO_ST_OK) {
+    if (st != PROTO_ST_OK && !(req->type == PROTO_OTA_DATA && n == 5)) {
         n = req->type == PROTO_SET_TIME ? n : 1;
     }
     pl[0] = st;

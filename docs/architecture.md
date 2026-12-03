@@ -118,6 +118,14 @@ Research: `docs/research/Task_10-deep-sleep-imu.md`. Kern: `dictula_core/power_f
 - RAM: Der C3 hat ohne PSRAM ~200 KB Heap. Für BLE wurden der dlog-Index auf 8 B/Sektor (32 KB) gepackt, Task-Stacks verkleinert (Encoder 28 KB, Kommandotask 6 KB) und NimBLE-Puffer reduziert (Legacy-Advertising, `BT_CTRL_BLE_MAX_ACT=2`).
 - Gemessen (2026-12-03, Windows-PC mit Intel-Adapter, MTU 247): `dictula pull --ble` mit Pipelining (6 READs gleichzeitig) **50,5 KB/s** (ohne Pipelining 13,4 KB/s; USB 64 KB/s); 5,25 MB identisch zu USB (gleiche CRC); Abbruch und Fortsetzen per Offset ok. Advertising-Fenster: ohne Fenster Stack aus und per Scanner unsichtbar; nach BLECLICK sichtbar; nach 66 s wieder unsichtbar, Stack aus; Heap nach Stack-Neustart unverändert (86 260 B frei).
 
+## Firmware-Update (Task_19)
+
+- Zwei App-Slots `ota_0`/`ota_1` (je 1,875 MB, Image derzeit ~0,8 MB), Bootloader mit `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`. Protokoll `OTA_BEGIN/DATA/END/ABORT` (docs/protocol.md), Zustandslogik `dictula_core/ota_fsm`, SHA-256 `dictula_core/sha256` (portabel, FIPS-Vektoren), Flash `main/ota.c` über `esp_ota_*`.
+- Selbsttest nach dem Start eines neuen Images: Aufnahmespeicher gemountet (inkl. Ring-Recovery) → `esp_ota_mark_app_valid_cancel_rollback`, sonst Rollback und Neustart. IMU zählt nicht (eigener Fallback, Task_10).
+- USB-Empfangspuffer 4,5 KB (ein ganzer OTA-Rahmen); mit 1 KB gingen während Flash-Schreibvorgängen Bytes verloren.
+- Gemessen (2026-12-03): USB 101 KB/s (820 KB in 7,9 s), BLE 16,4 KB/s sequentiell (49 s); Abbruch bei 35 % → alte Firmware läuft weiter, nächster Versuch setzt fort (4,1 s Rest); absichtlich defektes Image (Selbsttest schlägt fehl) → automatischer Rollback, im Bootlog belegt.
+- Testbilder: `idf.py -B build_fw10 -DDICTULA_FW_BUILD=10 build`, defekt: `-DDICTULA_SELFTEST_FAIL=1`. `FW_BUILD` (HELLO) ist 9.
+
 ## App (Task_12)
 
 Flutter, nur Android, Struktur `app/lib/{ble,protocol,sync,storage,player,transcribe,export,ui}` (Ordner entstehen mit ihren Tasks).
