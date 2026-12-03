@@ -61,7 +61,13 @@ class SyncEngine {
   Future<SyncResult> run({void Function(SyncProgress)? onProgress, void Function(List<ListEntry>)? onList}) async {
     final res = SyncResult();
     final sw = Stopwatch()..start();
-    final entries = await client.listAll();
+    // Lokal gelöschte Aufnahmen zuerst auf dem Gerät verwerfen (Task_14)
+    for (final id in await store.pendingDiscards()) {
+      final st = await client.discard(id);
+      if (st == stOk || st == stNotFound) await store.removePendingDiscard(id);
+    }
+    final skip = (await store.pendingDiscards()).toSet();
+    final entries = (await client.listAll()).where((e) => !skip.contains(e.recId)).toList();
     onList?.call(entries);
     final bytesTotal = entries.fold<int>(0, (a, e) => a + e.bytes);
     var bytesDone = 0;

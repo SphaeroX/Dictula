@@ -147,6 +147,23 @@ class SyncController extends ChangeNotifier {
     }
   }
 
+  /// Löscht lokal und auf dem Gerät (DISCARD; ohne Verbindung vorgemerkt bis zum nächsten Sync).
+  Future<void> deleteRecording(Recording r) async {
+    await store.addPendingDiscard(r.recId);
+    await store.delete(r);
+    recordings = await store.list();
+    _notify();
+    final c = connection.client;
+    if (c != null && state != SyncState.syncing) {
+      try {
+        final st = await c.discard(r.recId);
+        if (st == stOk || st == stNotFound) await store.removePendingDiscard(r.recId);
+      } catch (_) {
+        // bleibt vorgemerkt
+      }
+    }
+  }
+
   Future<void> reload() async {
     recordings = await store.list();
     _notify();

@@ -58,6 +58,39 @@ class RecordingStore {
     }
   }
 
+  File get _pendingFile => File('${dir.path}/pending_discard.json');
+
+  /// recIds, die lokal gelöscht wurden und auf dem Gerät noch per DISCARD entfernt werden müssen.
+  Future<List<int>> pendingDiscards() async {
+    if (!_pendingFile.existsSync()) return [];
+    try {
+      return (jsonDecode(await _pendingFile.readAsString()) as List).cast<int>();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> addPendingDiscard(int recId) async {
+    final l = await pendingDiscards();
+    if (!l.contains(recId)) l.add(recId);
+    await _writePending(l);
+  }
+
+  Future<void> removePendingDiscard(int recId) async {
+    final l = await pendingDiscards()
+      ..remove(recId);
+    await _writePending(l);
+  }
+
+  Future<void> _writePending(List<int> l) async {
+    dir.createSync(recursive: true);
+    if (l.isEmpty) {
+      if (_pendingFile.existsSync()) await _pendingFile.delete();
+      return;
+    }
+    await _atomic(_pendingFile, (f) => f.writeAsString(jsonEncode(l), flush: true));
+  }
+
   Future<void> _atomic(File target, Future<void> Function(File) write) async {
     final tmp = File('${target.path}.tmp');
     await write(tmp);

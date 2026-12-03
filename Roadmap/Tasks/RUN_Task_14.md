@@ -61,6 +61,9 @@ Keine.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- **Stand (2026-12-03, unterbrochen durch Nutzungslimit):** `just_audio` (ExoPlayer, Ogg Opus) und `share_plus` hinzugefügt (Begründung fehlt noch in `docs/architecture.md`). Fertig und grün: `PlayerController` + `AudioBackend` (6 Tests), Löschen mit DISCARD bzw. Vormerken in `pending_discard.json`, Nachholen beim Sync (2 Tests), `DetailScreen` (4 von 5 Widget-Tests grün).
+- **Offen:** Widget-Test „Löschen fragt nach …“ findet den Löschen-Knopf nicht (vermutlich liegt er in der `ListView` außerhalb des 800×600-Testfensters und wird nicht gebaut; Lösung prüfen: Knopf in `bottomNavigationBar`/feste Fußzeile wie im Entwurf). Danach: Detail in `app.dart` an `HomeScreen.onOpen` anbinden (Teilen über `SharePlus.instance.share(ShareParams(files: [XFile(path)]))`, Löschen über `SyncController.deleteRecording`), Screenshots hell/dunkel, Doku, Archivierung.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
