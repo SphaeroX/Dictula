@@ -124,7 +124,15 @@ Touch-Ziele ≥ 48 dp. Icons: Material Symbols Rounded, Outline, 24 dp (Chips 16
 | Aufnahme-Detail | mit Transkript; wird transkribiert (Busy-Chip + Fortschritt); Lösch-Dialog | AppBar klein (Zurück, Teilen, Mehr), PlayerBar, StatusChip, Transkript (`body-large`), Metadaten-Liste, Tonal „Erneut hochladen“, Danger „Löschen“, Dialog |
 | Einrichtung / Pairing | 1 Geste erklären (Dreifachklick); 2 Suche/Kopplung; 3 Erfolg + R2-Felder (Platzhalter bis Task_18); Fehler (Fenster geschlossen) | Schritt-Punkte, Geräte-Illustration aus Flächen, Gefunden-Karte mit Spinner, SyncProgress, TextField, Banner, Filled/Text-Buttons |
 
-Der Screen „Gerät & Energie“ entsteht in Task_15.
+### Gerät & Energie (Task_15, abgenommen 2026-12-03, https://claude.ai/artifact/P8k2qmni4vnLCLwNYpq7a5)
+
+| Zustand | Inhalt |
+|---|---|
+| verbunden | Kleine App-Bar „Gerät & Energie“ mit Zurück. Karten: **GERÄT** (Name + Punkt `status-uploaded` „Verbunden“, Firmware „Build n“, Speicher mit 4-dp-Meter „x % belegt · y min frei“, Akku mit Meter „ca. x %“ + Hinweis „Schätzung …“ in `body-small` kursiv), **AUFNAHME** (Haltezeit-Slider 0,5–2,0 s, Wert rechts), **ENERGIE** (SegmentedButton „Knopf“/„Bewegung“, darunter Standby-Schätzung und Info-Hinweis zur Erreichbarkeit; nur bei „Bewegung“: Empfindlichkeit Hoch/Mittel/Niedrig, Wecken durch Bewegung/Tippen/Beides mit Tippen/Beides ausgegraut, Wachfenster-Slider 15 s–10 min), **WARTUNG** („Akku voll geladen?“ + Tonal „Akku ist voll“, Zeile Firmware-Update, Danger-Text „Kopplung löschen“ mit Erklärung). |
+| nicht verbunden | Fehler-Banner „Gerät nicht erreichbar“ (Kurzklick, 60 s), Punkt `outline`, „Nicht verbunden · zuletzt …“, Einstellkarten mit 38 % Deckkraft, Knopf „Akku ist voll“ deaktiviert. |
+| wird übertragen | Spinner im gewählten Segment, Snackbar „Wird übertragen …“. |
+| Fehler | Banner „<Einstellung> nicht übertragen“ (alter Wert gilt), Snackbar „Nicht übertragen“ mit Aktion „Erneut versuchen“. |
+| Kopplung löschen | Dialog „Kopplung löschen?“ (Text: beide Seiten vergessen, Aufnahmen bleiben, Dreifachklick zum Neu-Koppeln), Abbrechen / Löschen in `error`. |
 
 ---
 Pflege: Neue Komponenten oder Abweichungen erst im Design-Artefakt ergänzen und vom Nutzer abnehmen lassen, dann hier und in den Tokens nachziehen.

@@ -41,12 +41,10 @@ Der Einstellungs-Screen für Gerät und Energie ist auf Basis des Design-Systems
 
 Ersetzt bei diesem Task die automatisierten Tests. Erst ausfüllen, wenn der Nutzer ausdrücklich zugestimmt hat; der Agent erklärt das Design nie selbst für abgenommen.
 
-<!-- ABNAHME-OFFEN: Nach der ausdrücklichen Zustimmung des Nutzers ausfüllen und diese Zeile löschen. -->
-
-- **Abgenommen am:**
-- **Artefakt (Link/Pfad, Stand):**
-- **Zustimmung des Nutzers (wörtlich):**
-- **Änderungen gegenüber dem ersten Entwurf:**
+- **Abgenommen am:** 2026-12-03
+- **Artefakt (Link/Pfad, Stand):** https://claude.ai/artifact/P8k2qmni4vnLCLwNYpq7a5 (Version 7)
+- **Zustimmung des Nutzers (wörtlich):** „Passt fahre fort“ (Antwort auf die Frage, ob der Entwurf „Gerät & Energie“ so passt)
+- **Änderungen gegenüber dem ersten Entwurf:** keine.
 
 ## Akzeptanzkriterien
 
@@ -70,19 +68,15 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitte "Design-Abnahme" und "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
-- [ ] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
+- [x] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Wichtige Design-Entscheidungen und ihre Gründe:**
-- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:**
-- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):**
+- **Umgesetzt (und Abweichungen vom Plan):** Ein Screen mit fünf Zuständen (verbunden, nicht verbunden, wird übertragen, Fehler, Kopplung löschen) hell und dunkel, als eigenes Canvas-Artefakt; ein Artboard mit Varianten-Prop, die anderen importieren es. Keine neuen Komponenten nötig (Slider und SegmentedButton aus dem abgenommenen System).
+- **Wichtige Design-Entscheidungen und ihre Gründe:** Gruppen GERÄT / AUFNAHME / ENERGIE / WARTUNG als Karten; Schlafmodus als SegmentedButton „Knopf“/„Bewegung“ mit Standby-Schätzung und Hinweis zur Erreichbarkeit; IMU-Einstellungen nur im Modus „Bewegung“; nicht unterstützte Optionen sichtbar, aber ausgegraut (Tippen/Beides); Akku immer als Schätzung gekennzeichnet; Änderungen werden sofort übertragen (Spinner im Segment + Snackbar), Fehler als Banner + Snackbar mit „Erneut versuchen“; ohne Verbindung zuletzt gelesene Werte gedimmt.
+- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:** ohne Änderungswünsche abgenommen.
+- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):** Task_16 baut den Screen; „Akku ist voll“ braucht einen neuen Protokollbefehl bzw. CONFIG-Schlüssel. Task_19 ersetzt die Zeile „Firmware-Update – kommt später“ durch Dateiauswahl + Fortschritt (gleiche Karte, Muster SyncProgress).
