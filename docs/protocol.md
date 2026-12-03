@@ -107,7 +107,7 @@ Rahmen laufen über die USB-Serial-JTAG-Konsole des Geräts, zwischen den Logzei
 - **Pairing-Geste:** **Dreifachklick** (drei Kurzklicks innerhalb von 1,5 s) öffnet das Pairing-Fenster für 120 s (LED „Advertising“). Der Entwicklungsbefehl `BLEPAIR` auf USB tut dasselbe, `BLEUNPAIR` löscht alle Bonds.
 - **Advertising nur bei Bedarf:** 60 s nach einem Aufnahmeende, 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
 
-## Ablauf `dictula pull`
+## Ablauf `dictula pull` (App: gleicher Ablauf, `app/lib/sync/sync_engine.dart`)
 
 1. `HELLO`, `SET_TIME` (Uhr des PCs).
 2. `LIST` blättern.

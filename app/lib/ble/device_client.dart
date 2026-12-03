@@ -116,6 +116,65 @@ class DeviceClient {
 
   Future<DeviceStatus> status() async => DeviceStatus.fromPayload(await _ok(cmdStatus));
 
+  /// Alle Aufnahmen auf dem Gerät, aufsteigend (LIST blättern bis `count` = 0).
+  Future<List<ListEntry>> listAll({int pageSize = 64}) async {
+    final out = <ListEntry>[];
+    var after = 0;
+    while (true) {
+      final p = await _ok(cmdList, listPayload(after, pageSize));
+      final n = p[1];
+      if (n == 0) return out;
+      for (var i = 0; i < n; i++) {
+        out.add(ListEntry.fromBytes(p, 2 + i * ListEntry.size));
+      }
+      after = out.last.recId;
+    }
+  }
+
+  Future<Uint8List> read(int recId, int offset, int length) async {
+    final p = await _ok(cmdRead, readPayload(recId, offset, length));
+    final bd = ByteData.sublistView(p);
+    if (bd.getUint32(1, Endian.little) != recId || bd.getUint32(5, Endian.little) != offset) {
+      throw ProtocolException('READ-Antwort passt nicht zur Anfrage');
+    }
+    return Uint8List.sublistView(p, 9);
+  }
+
+  /// Liest `[start, end)` mit bis zu [window] gleichzeitigen READs (verdeckt die BLE-Laufzeit)
+  /// und liefert die Blöcke in Reihenfolge.
+  Stream<Uint8List> readRange(int recId, int start, int end, {int chunk = 2048, int window = 6}) async* {
+    final pending = <Future<Uint8List>>[];
+    var next = start;
+    var delivered = start;
+    void fill() {
+      while (pending.length < window && next < end) {
+        final n = end - next < chunk ? end - next : chunk;
+        // Fehler nachfolgender Anfragen erst beim Abholen melden, nicht als unbehandelt.
+        pending.add(read(recId, next, n)..ignore());
+        next += n;
+      }
+    }
+
+    fill();
+    try {
+      while (pending.isNotEmpty) {
+        final blk = await pending.removeAt(0);
+        if (blk.isEmpty) throw ProtocolException('READ lieferte bei $delivered keine Daten');
+        delivered += blk.length;
+        yield blk;
+        fill();
+      }
+    } finally {
+      pending.clear();
+    }
+  }
+
+  /// Liefert den Status (OK, NOT_FOUND = schon bestätigt, CRC_MISMATCH …) statt zu werfen.
+  Future<int> commit(int recId, int crc) async =>
+      (await request(cmdCommit, commitPayload(recId, crc), const Duration(seconds: 15)))[0];
+
+  Future<int> discard(int recId) async => (await request(cmdDiscard, discardPayload(recId)))[0];
+
   /// Liest (value == null) oder setzt einen CONFIG-Wert; liefert den gespeicherten Wert.
   Future<int> config(int key, [int? value]) async {
     final p = value == null

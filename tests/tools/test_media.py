@@ -101,3 +101,12 @@ def test_adpcm_decoder_matches_reference() -> None:
     pcm = adpcm_decode_frames(frames)
     count = len(frames) * n
     assert list(struct.unpack(f"<{count}h", pcm)) == ref["decoded"][:count]
+
+
+def test_ogg_opus_matches_shared_reference(tmp_path) -> None:
+    """Gemeinsamer Vektor für CLI und App (tools/scripts/gen_ogg_vectors.py)."""
+    ref = json.loads((VEC / "audio/ogg_opus_ref.json").read_text("utf-8"))
+    packets = split_frame_stream(bytes.fromhex(ref["frame_stream"]))
+    out = tmp_path / "x.opus"
+    write_ogg_opus(out, packets, ref["preskip"], ref["serial"], dict(ref["tags"]))
+    assert out.read_bytes() == bytes.fromhex(ref["ogg"])

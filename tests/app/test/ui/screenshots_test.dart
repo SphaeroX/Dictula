@@ -6,12 +6,19 @@ import 'dart:ui' as ui;
 
 import 'package:dictula/ble/device_connection.dart';
 import 'package:dictula/ble/device_registry.dart';
+import 'package:dictula/protocol/messages.dart';
+import 'package:dictula/storage/recording_store.dart';
+import 'package:dictula/sync/sync_controller.dart';
+import 'package:dictula/sync/sync_engine.dart';
 import 'package:dictula/ui/home/home_screen.dart';
 import 'package:dictula/ui/pairing/pairing_screen.dart';
 import 'package:dictula/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,6 +121,72 @@ void main() {
       await settle(t);
       await shoot(t, 'home_leer_$mode');
       conn2.dispose();
+    }, skip: outDir == null);
+  }
+
+  for (final dark in [false, true]) {
+    final mode = dark ? 'dunkel' : 'hell';
+    testWidgets('Screenshots Aufnahmeliste ($mode)', (t) async {
+      t.view.physicalSize = const Size(390, 844) * 2;
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync('dictula_shot_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final now = DateTime(2026, 12, 3, 9, 5);
+      int at(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+      List<List<int>> pk(int n) => [for (var i = 0; i < n; i++) List.filled(40, i & 0xFF)];
+      final c = FakeCentral()..bonded.add('AA:BB');
+      await t.runAsync(() => DeviceRegistry().save('AA:BB', 'Dictula-4892'));
+      c.devices['AA:BB']!
+        ..addRecording(pk(4550), unixS: at(DateTime(2026, 12, 2, 17, 40)), timeFlags: 2)
+        ..addRecording(pk(27100), unixS: at(DateTime(2026, 12, 2, 18, 3)), timeFlags: 2)
+        ..addRecording(pk(6700), unixS: at(DateTime(2026, 12, 3, 8, 14)), timeFlags: 2);
+      final conn = DeviceConnection(c, DeviceRegistry(), timeout: const Duration(milliseconds: 300));
+      final s = SyncController(conn, RecordingStore(dir));
+      await t.runAsync(s.init);
+      Widget app() => RepaintBoundary(
+        key: const Key('shot'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: dark ? DictulaTheme.dark() : DictulaTheme.light(),
+          home: HomeScreen(connection: conn, sync: s, onPair: () {}, now: () => now),
+        ),
+      );
+      await t.pumpWidget(app());
+      await t.runAsync(conn.start);
+      for (var i = 0; i < 40 && s.lastResult == null; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pump(const Duration(seconds: 5)); // Snackbar weg
+      await t.pump(const Duration(seconds: 1));
+      await shoot(t, 'liste_synchronisiert_$mode');
+
+      // Sync-Zustand nachstellen: eine Aufnahme wird geholt, eine liegt noch auf dem Gerät
+      Uint8List entry(int id, DateTime d, int frames) {
+        final b = ByteData(ListEntry.size)
+          ..setUint32(0, id, Endian.little)
+          ..setUint32(4, frames * 42, Endian.little)
+          ..setUint32(8, frames, Endian.little)
+          ..setUint32(20, at(d), Endian.little)
+          ..setUint8(25, 2);
+        return b.buffer.asUint8List();
+      }
+
+      s
+        ..deviceEntries = [
+          ListEntry.fromBytes(entry(10, DateTime(2026, 12, 3, 7, 52), 1900), 0),
+          ListEntry.fromBytes(entry(11, DateTime(2026, 11, 30, 21, 12), 16000), 0),
+        ]
+        ..state = SyncState.syncing
+        ..syncStarted = DateTime.now().subtract(const Duration(seconds: 20))
+        ..progress = const SyncProgress(index: 1, total: 2, bytesDone: 40000, bytesTotal: 752000, recId: 10);
+      s.notifyListeners();
+      await t.pump(const Duration(milliseconds: 100));
+      await shoot(t, 'liste_sync_laeuft_$mode');
+
+      conn.dispose();
+      s.dispose();
     }, skip: outDir == null);
   }
 }

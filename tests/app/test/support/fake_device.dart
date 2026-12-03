@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dictula/ble/link.dart';
+import 'package:dictula/protocol/crc32.dart';
 import 'package:dictula/protocol/frame.dart';
 import 'package:dictula/protocol/messages.dart';
 
@@ -12,11 +13,20 @@ class FakeRecording {
   final int recId;
   final Uint8List data;
   final int unixS, timeFlags, codec;
+  int frames = 0;
+  int rtcMs = 5000;
+  int bootId = 3;
   bool synced = false;
 }
 
 class FakeDevice implements ByteLink {
-  FakeDevice({this.maxWrite = 244, this.bootId = 3});
+  FakeDevice({this.maxWrite = 244, this.bootId = 3, List<FakeRecording>? recordings}) : recordings = recordings ?? [];
+
+  /// Neue Verbindung zum selben Gerät (gleicher Speicher, frischer Link).
+  FakeDevice reconnect() => FakeDevice(maxWrite: maxWrite, bootId: bootId, recordings: recordings)
+    ..corruptCommit = corruptCommit
+    ..batteryPct = batteryPct
+    ..sleepMode = sleepMode;
 
   @override
   final int maxWrite;
@@ -32,7 +42,7 @@ class FakeDevice implements ByteLink {
   int sleepMode = 0;
   int batteryPct = 255;
   bool closed = false;
-  final List<FakeRecording> recordings = [];
+  final List<FakeRecording> recordings;
   final Map<int, int> config = {1: 1000, 2: 0, 3: 1, 4: 0, 5: 60};
 
   /// Antworten auf die nächsten n Befehle verschlucken (verlorene Notification).
@@ -45,6 +55,15 @@ class FakeDevice implements ByteLink {
   /// Gerät antwortet überhaupt nicht.
   bool mute = false;
 
+  /// Nach so vielen READ-Antworten bricht die Verbindung ab (null = nie).
+  int? dropAfterReads;
+  int reads = 0;
+  final List<int> readOffsets = [];
+
+  /// COMMIT meldet immer CRC_MISMATCH (Daten auf dem Gerät anders als beim Host).
+  bool corruptCommit = false;
+  final List<int> commits = [];
+
   @override
   Stream<Uint8List> get incoming => _rx.stream;
 
@@ -53,6 +72,7 @@ class FakeDevice implements ByteLink {
     if (closed) throw StateError('Link geschlossen');
     writeSizes.add(data.length);
     for (final f in _parser.feed(data).toList()) {
+      if (closed) return;
       commands.add(f.type);
       final rsp = _handle(f);
       if (mute) continue;
@@ -72,11 +92,16 @@ class FakeDevice implements ByteLink {
         continue;
       }
       _send(frame);
+      if (f.type == cmdRead && dropAfterReads != null && ++reads >= dropAfterReads!) {
+        scheduleMicrotask(dropConnection);
+        return;
+      }
     }
   }
 
   void _send(Uint8List frame) {
     scheduleMicrotask(() {
+      if (_rx.isClosed) return;
       for (var i = 0; i < frame.length; i += maxWrite) {
         _rx.add(Uint8List.sublistView(frame, i, (i + maxWrite).clamp(0, frame.length)));
       }
@@ -90,8 +115,24 @@ class FakeDevice implements ByteLink {
 
   /// Gerät trennt von sich aus (z. B. außerhalb des Pairing-Fensters).
   void dropConnection() {
+    if (_rx.isClosed) return;
     closed = true;
     _rx.close();
+  }
+
+  /// Simulierte Aufnahme: Frame-Strom aus [packets] (je `[len u16][Paket]`).
+  FakeRecording addRecording(List<List<int>> packets, {int unixS = 0, int timeFlags = 0, int codec = 0}) {
+    final b = BytesBuilder();
+    for (final p in packets) {
+      b
+        ..addByte(p.length & 0xFF)
+        ..addByte(p.length >> 8)
+        ..add(p);
+    }
+    final id = recordings.isEmpty ? 1 : recordings.last.recId + 1;
+    final r = FakeRecording(id, b.toBytes(), unixS: unixS, timeFlags: timeFlags, codec: codec)..frames = packets.length;
+    recordings.add(r);
+    return r;
   }
 
   Uint8List _handle(Frame f) {
@@ -137,6 +178,63 @@ class FakeDevice implements ByteLink {
           ..setUint16(1, key, le)
           ..setInt32(3, config[key]!, le);
         return b.buffer.asUint8List();
+      case cmdList:
+        final after = p.getUint32(0, le);
+        final max = p.getUint8(4);
+        final list = recordings.where((r) => !r.synced && r.recId > after).take(max).toList();
+        final b = ByteData(2 + list.length * ListEntry.size)
+          ..setUint8(0, stOk)
+          ..setUint8(1, list.length);
+        for (var i = 0; i < list.length; i++) {
+          final r = list[i];
+          final o = 2 + i * ListEntry.size;
+          b
+            ..setUint32(o, r.recId, le)
+            ..setUint32(o + 4, r.data.length, le)
+            ..setUint32(o + 8, r.frames, le)
+            ..setUint32(o + 12, r.bootId, le)
+            ..setUint32(o + 16, r.rtcMs, le)
+            ..setUint32(o + 20, r.unixS, le)
+            ..setUint8(o + 24, r.codec)
+            ..setUint8(o + 25, r.timeFlags)
+            ..setUint16(o + 26, 312, le)
+            ..setUint16(o + 28, 1, le);
+        }
+        return b.buffer.asUint8List();
+      case cmdRead:
+        final id = p.getUint32(0, le);
+        final off = p.getUint32(4, le);
+        final len = p.getUint16(8, le);
+        final r = recordings.where((r) => r.recId == id && !r.synced).firstOrNull;
+        if (r == null) return Uint8List.fromList([stNotFound]);
+        readOffsets.add(off);
+        final end = (off + len).clamp(0, r.data.length);
+        final chunk = off >= r.data.length ? Uint8List(0) : r.data.sublist(off, end);
+        final b = BytesBuilder()
+          ..addByte(stOk)
+          ..add(
+            (ByteData(8)
+                  ..setUint32(0, id, le)
+                  ..setUint32(4, off, le))
+                .buffer
+                .asUint8List(),
+          )
+          ..add(chunk);
+        return b.toBytes();
+      case cmdCommit:
+        final id = p.getUint32(0, le);
+        final crc = p.getUint32(4, le);
+        commits.add(id);
+        final r = recordings.where((r) => r.recId == id && !r.synced).firstOrNull;
+        if (r == null) return Uint8List.fromList([stNotFound]);
+        if (corruptCommit || crc32(r.data) != crc) return Uint8List.fromList([stCrcMismatch]);
+        r.synced = true;
+        return Uint8List.fromList([stOk]);
+      case cmdDiscard:
+        final id = p.getUint32(0, le);
+        final n = recordings.length;
+        recordings.removeWhere((r) => r.recId == id);
+        return Uint8List.fromList([recordings.length < n ? stOk : stNotFound]);
       default:
         return Uint8List.fromList([stUnknownCmd]);
     }

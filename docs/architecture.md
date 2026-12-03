@@ -9,7 +9,7 @@
 | Firmware | `firmware/` | C (C11) | ESP-IDF **v6.1.1** (gepinnt), NimBLE, `esp_pm` |
 | Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
 | CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot, installierbares Paket (hatchling) mit Befehl `uv run dictula`; `pyserial` für USB; BLE später über `bleak` |
-| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android (Paket `de.dictula.dictula`); BLE `universal_ble`, Ablage `shared_preferences` (Begründung im Abschnitt App) |
+| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android (Paket `de.dictula.dictula`); BLE `universal_ble`, Ablage `shared_preferences`/`path_provider`, Foreground Service `flutter_foreground_task` (Begründung im Abschnitt App) |
 | Cloud | – | – | Cloudflare R2, ggf. Worker (Task_18), Claude-Routine |
 
 ## Umgebung
@@ -126,6 +126,10 @@ Flutter, nur Android, Struktur `app/lib/{ble,protocol,sync,storage,player,transc
 - **Bluetooth hinter `DictulaCentral`** (`ble/central.dart`): echte Umsetzung `UniversalBleCentral`, Tests nutzen ein simuliertes Gerät (`tests/app/test/support/`). Kopplung: `connect` → `pair` (Android-Dialog) → Services → MTU 247 → Verbindungspriorität hoch → RSP abonnieren. Fehler → `DeviceUnreachable` (advertised nicht) bzw. `PairingRejected` (Fenster zu, Gerät trennt).
 - **Abhängigkeiten:** `universal_ble` (BSD-3, aktiv gepflegt, Pairing-API, Android/Windows) statt `flutter_blue_plus` (eigene Lizenz, auf pub.dev nicht als Open-Source-Lizenz erkannt); `shared_preferences` (flutter.dev, BSD) merkt sich das gekoppelte Gerät (BLE-Adresse; die Schlüssel hält Android).
 - **Berechtigungen:** Android 12+ `BLUETOOTH_SCAN` (`neverForLocation`) und `BLUETOOTH_CONNECT`; bis Android 11 `ACCESS_FINE_LOCATION`.
+- **Sync (Task_13):** `sync/sync_engine.dart` macht dasselbe wie `dictula pull`: LIST → READ mit 6 gleichzeitigen Anfragen in `<name>.part` (Fortsetzen ab Dateigröße) → Ogg Opus (byte-gleich zum CLI, Vektor `tests/vectors/audio/ogg_opus_ref.json`) bzw. WAV + JSON atomar speichern → erst dann COMMIT. CRC_MISMATCH → lokale Kopie löschen, nächster Sync holt neu. `sync/sync_controller.dart` startet den Sync bei jeder neuen Verbindung und auf Knopfdruck, hält die Liste und den Gerätespeicher (STATUS) für die Oberfläche.
+- **Ablage:** `storage/recording_store.dart`, Dateien im App-Dokumentenordner `recordings/` (`dictula_r000007.opus` + `.json`, Felder wie CLI plus `synced_at_ms`). Keine Datenbank: die JSON-Dateien sind die Metadaten.
+- **Zeit:** Geräte-Zeit (`unix_s`) wenn vorhanden; sonst schätzt `estimateStartTimes` (Aufnahme endet spätestens beim Start der nächsten bekannten bzw. beim Sync) und die Liste zeigt „Zeit geschätzt“.
+- **Hintergrund:** Während eines Syncs läuft ein Android-Foreground-Service (Typ `connectedDevice`, `flutter_foreground_task`, MIT) mit Benachrichtigung „Aufnahmen werden synchronisiert“, damit Android die App nicht anhält. Hinter `BackgroundGuard`, in Tests ein Fake. `path_provider` (flutter.dev, BSD) liefert den App-Ordner.
 - **Theme:** `ui/theme/tokens.g.dart` wird von `tools/scripts/gen_design_tokens.py` aus `docs/design/tokens.json` erzeugt (nie von Hand ändern), `ui/theme/theme.dart` baut daraus ColorScheme, TextTheme (Roboto), Komponenten-Themes und `DictulaColors` (Statusfarben).
 
 ## Bedienung und LED-Muster

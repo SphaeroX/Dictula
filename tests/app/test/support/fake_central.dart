@@ -45,7 +45,7 @@ class FakeCentral implements DictulaCentral {
     if (pair && !pairingWindowOpen) throw const PairingRejected();
     if (!pair && !bonded.contains(id)) throw const PairingRejected();
     if (pair) bonded.add(id);
-    final fresh = FakeDevice(maxWrite: d.maxWrite, bootId: d.bootId);
+    final fresh = d.reconnect();
     devices[id] = fresh;
     return fresh;
   }

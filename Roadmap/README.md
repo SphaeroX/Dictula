@@ -39,7 +39,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 10 | Deep Sleep mit IMU-Wake (Research) | erledigt (Praxistest mit Bewegung durch Nutzer offen) |
 | 11 | BLE-Transport | erledigt (Dreifachklick am Gerät durch Nutzer offen) |
 | 12 | App-Durchstich: Design-Tokens und Pairing | erledigt (Kopplung am Handy durch Nutzer offen) |
-| 13 | App: Aufnahmeliste und Sync | offen |
+| 13 | App: Aufnahmeliste und Sync | erledigt (Durchsatz und Sync am Handy durch Nutzer offen) |
 | 14 | App: Aufnahme-Detail und Player | offen |
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | offen |
 | 16 | App: Gerät & Energie | offen |
@@ -87,12 +87,13 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_11]** BLE-Sync läuft (`dictula pull --ble`, 50 KB/s mit Pipelining). Pairing nur im Fenster (Dreifachklick/`BLEPAIR`). Heap ist knapp (C3 ohne PSRAM): neue RAM-Verbraucher vorher prüfen. Keine blockierenden NimBLE-HCI-Aufrufe in Callbacks.
 
 - **[Task_12]** App unter `app/`, Tests unter `tests/app/` (66). BLE über `universal_ble` hinter `DictulaCentral`/`ByteLink`; Fake-Gerät für Tests in `tests/app/test/support/`. Theme nur aus `docs/design/tokens.json` (Generator `tools/scripts/gen_design_tokens.py`). Kein Android-Handy am Entwicklungs-PC: Gerätetests der App macht der Nutzer.
+- **[Task_13]** App-Sync wie `dictula pull` (Dateien + JSON im App-Ordner `recordings/`, keine DB). **Durchsatz am Zielhandy: noch nicht gemessen** (kein Handy am PC) – Nutzer misst beim ersten Sync (Erwartung ~50 KB/s wie am PC). Ogg-Ausgabe von CLI und App ist byte-gleich (gemeinsamer Vektor).
 
 ## Auffälligkeiten & Details
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13 Sync/Durchsatz am Handy stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

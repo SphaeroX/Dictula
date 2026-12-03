@@ -188,7 +188,7 @@ abstract final class DictulaTheme {
         linearMinHeight: 4,
         borderRadius: BorderRadius.circular(DictulaRadius.full),
         // ignore: deprecated_member_use
-        year2023: false,
+        year2023: true, // durchgehende 4-dp-Leiste wie im Entwurf (ohne Lücke und Endpunkt)
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

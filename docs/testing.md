@@ -74,6 +74,7 @@ cd tests/app && flutter test                     # alle
 cd tests/app && flutter test test/<datei>_test.dart   # eine Datei
 cd tests/app && DICTULA_SCREENSHOTS=build/screenshots flutter test test/ui/screenshots_test.dart   # PNGs 390x844 hell/dunkel mit Roboto für den Design-Abgleich
 uv run python tools/scripts/gen_design_tokens.py   # app/lib/ui/theme/tokens.g.dart aus docs/design/tokens.json neu erzeugen
+uv run python tools/scripts/gen_ogg_vectors.py     # Ogg-Opus-Referenz (CLI) für CLI- und App-Test neu erzeugen
 cd app && flutter build apk --debug                # baut die App (Gerätetest: adb install)
 ```
 
@@ -107,7 +108,8 @@ Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
 
 ## Teststruktur
 
-- App-Tests nutzen `FakeDevice`/`FakeCentral` (`tests/app/test/support/`): simuliertes Gerät hinter `ByteLink`, das Antworten wie die Firmware in MTU-Stücke zerlegt und Verlust, Umordnung und Trennung nachstellen kann. Echte BLE-Verbindungen prüft nur der Gerätetest am Handy.
+- Ogg-Opus-Ausgabe: CLI (`test_media.py`) und App (`media_test.dart`) erzeugen aus `tests/vectors/audio/ogg_opus_ref.json` byte-gleiche Dateien; die Referenz schreibt das CLI (mit mutagen geprüft).
+- App-Tests nutzen `FakeDevice`/`FakeCentral` (`tests/app/test/support/`): simuliertes Gerät hinter `ByteLink` mit LIST/READ/COMMIT/DISCARD, das Antworten wie die Firmware in MTU-Stücke zerlegt und Verlust, Umordnung, Trennung nach n READs und CRC-Fehler beim COMMIT nachstellen kann. Widget-Tests mit Datei-I/O laufen über `tester.runAsync`. Echte BLE-Verbindungen prüft nur der Gerätetest am Handy.
 - Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.
 - `tests/firmware/support/nor_sim.c` simuliert den W25Q128 (1→0, Erase auf 0xFF, Stromausfall nach N Operationen mit halb programmierten Bytes und halb gelöschten Sektoren); `test_dlog.c` schneidet an jeder Operation eines Szenarios den Strom ab.
 - ADPCM-Orakel: `tests/vectors/audio/ima_adpcm_ref.{json,h}` aus `audioop` (Python 3.12) – neu erzeugen nur mit `uv run --python 3.12 --no-project python tools/scripts/gen_adpcm_vectors.py`. C-Tests finden Vektoren über das Include-Verzeichnis `tests/vectors`.
