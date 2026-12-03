@@ -9,8 +9,12 @@ import 'package:dictula/ble/device_registry.dart';
 import 'package:dictula/protocol/messages.dart';
 import 'package:dictula/storage/recording_store.dart';
 import 'package:dictula/sync/sync_controller.dart';
-import 'package:dictula/sync/sync_engine.dart';
 import 'package:dictula/ui/home/home_screen.dart';
+import 'package:dictula/ui/detail/detail_screen.dart';
+import 'package:dictula/player/player_controller.dart';
+
+import '../support/fake_audio.dart';
+
 import 'package:dictula/ui/pairing/pairing_screen.dart';
 import 'package:dictula/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
@@ -187,6 +191,56 @@ void main() {
 
       conn.dispose();
       s.dispose();
+    }, skip: outDir == null);
+  }
+
+  for (final dark in [false, true]) {
+    final mode = dark ? 'dunkel' : 'hell';
+    testWidgets('Screenshots Detail ($mode)', (t) async {
+      t.view.physicalSize = const Size(390, 844) * 2;
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final start = DateTime(2026, 12, 3, 8, 14);
+      final r = Recording(
+        recId: 7,
+        file: 'x.opus',
+        bootId: 3,
+        rtcMs: 0,
+        unixS: start.millisecondsSinceEpoch ~/ 1000,
+        time: 'synced',
+        codec: 'opus',
+        frames: 6700,
+        durationS: 134,
+        bytes: 319488,
+        crc32: 0,
+        syncedAtMs: 0,
+      );
+      final b = FakeAudioBackend();
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: const Key('shot'),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: dark ? DictulaTheme.dark() : DictulaTheme.light(),
+            home: DetailScreen(
+              recording: r,
+              path: '/x.opus',
+              player: PlayerController(b),
+              now: () => DateTime(2026, 12, 3, 9),
+              onShare: () async {},
+              onDelete: () async {},
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.tap(find.byTooltip('Abspielen'));
+      b.advance(const Duration(seconds: 47));
+      await t.pump(const Duration(milliseconds: 100));
+      await shoot(t, 'detail_$mode');
+      await t.tap(find.text('Löschen'));
+      await t.pumpAndSettle();
+      await shoot(t, 'detail_loeschen_$mode');
     }, skip: outDir == null);
   }
 }

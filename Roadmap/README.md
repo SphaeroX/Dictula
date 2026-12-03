@@ -40,7 +40,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 11 | BLE-Transport | erledigt (Dreifachklick am Gerät durch Nutzer offen) |
 | 12 | App-Durchstich: Design-Tokens und Pairing | erledigt (Kopplung am Handy durch Nutzer offen) |
 | 13 | App: Aufnahmeliste und Sync | erledigt (Durchsatz und Sync am Handy durch Nutzer offen) |
-| 14 | App: Aufnahme-Detail und Player | offen |
+| 14 | App: Aufnahme-Detail und Player | erledigt (Wiedergabe am Handy durch Nutzer offen) |
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | offen |
 | 16 | App: Gerät & Energie | offen |
 | 17 | On-device-Transkription Deutsch (Research) | offen |
@@ -93,7 +93,7 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13 Sync/Durchsatz am Handy stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13/14 Sync/Durchsatz/Wiedergabe am Handy stehen noch aus (Nutzer abwesend).
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

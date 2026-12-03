@@ -109,9 +109,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_title),
-        actions: [
-          IconButton(tooltip: 'Teilen', icon: const Icon(Icons.share_outlined), onPressed: widget.onShare),
-        ],
+        actions: [IconButton(tooltip: 'Teilen', icon: const Icon(Icons.share_outlined), onPressed: widget.onShare)],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, DictulaSpace.s2, DictulaSpace.s4, DictulaSpace.s6),
@@ -138,19 +136,28 @@ class _DetailScreenState extends State<DetailScreen> {
               ('Transkription', '–'),
             ],
           ),
-          const SizedBox(height: DictulaSpace.s6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              style: TextButton.styleFrom(foregroundColor: s.error),
-              onPressed: _confirmDelete,
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [Icon(Icons.delete_outline_rounded), SizedBox(width: DictulaSpace.s2), Text('Löschen')],
-              ),
-            ),
-          ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, DictulaSpace.s2, DictulaSpace.s4, DictulaSpace.s4),
+          child: Row(
+            children: [
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: s.error),
+                onPressed: _confirmDelete,
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.delete_outline_rounded),
+                    SizedBox(width: DictulaSpace.s2),
+                    Text('Löschen'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -206,10 +213,7 @@ class _PlayerBar extends StatelessWidget {
             padding: const EdgeInsets.all(DictulaSpace.s4),
             child: Column(
               children: [
-                Text(
-                  formatDuration(pos / 1000),
-                  style: DictulaTheme.timeDisplay.copyWith(color: s.onSurface),
-                ),
+                Text(formatDuration(pos / 1000), style: DictulaTheme.timeDisplay.copyWith(color: s.onSurface)),
                 if (player.state == PlayerState.error)
                   Padding(
                     padding: const EdgeInsets.only(top: DictulaSpace.s2),

@@ -5,18 +5,38 @@ import 'package:flutter/material.dart';
 
 import 'ble/central.dart';
 import 'ble/device_connection.dart';
+
+import 'package:share_plus/share_plus.dart';
+
+import 'player/audio_backend.dart';
+import 'player/player_controller.dart';
+import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
+import 'ui/detail/detail_screen.dart';
 import 'ui/home/home_screen.dart';
 import 'ui/pairing/pairing_screen.dart';
 import 'ui/theme/theme.dart';
 
 class DictulaApp extends StatefulWidget {
-  const DictulaApp({super.key, required this.central, required this.connection, this.sync});
+  const DictulaApp({
+    super.key,
+    required this.central,
+    required this.connection,
+    this.sync,
+    this.audioBackend,
+    this.share,
+  });
   final DictulaCentral central;
   final DeviceConnection connection;
 
   /// Sync und Aufnahmeliste (ohne: nur Leerzustand, z. B. in Tests des App-Gerüsts).
   final SyncController? sync;
+
+  /// Audio-Backend je Detail-Screen (Standard: just_audio).
+  final AudioBackend Function()? audioBackend;
+
+  /// Teilen einer Datei (Standard: Android-Share-Sheet).
+  final Future<void> Function(String path)? share;
 
   @override
   State<DictulaApp> createState() => _DictulaAppState();
@@ -49,6 +69,30 @@ class _DictulaAppState extends State<DictulaApp> {
     );
   }
 
+  void _openDetail(Recording r) {
+    final sync = widget.sync;
+    if (sync == null) return;
+    final path = sync.store.mediaFile(r).path;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => DetailScreen(
+          recording: r,
+          path: path,
+          player: PlayerController((widget.audioBackend ?? JustAudioBackend.new)()),
+          onShare: () => (widget.share ?? _shareFile)(path),
+          onDelete: () async {
+            await sync.deleteRecording(r);
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          },
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _shareFile(String path) async {
+    await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'audio/ogg')]));
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -59,7 +103,7 @@ class _DictulaAppState extends State<DictulaApp> {
       darkTheme: DictulaTheme.dark(),
       themeMode: ThemeMode.system,
       home: _started
-          ? HomeScreen(connection: widget.connection, sync: widget.sync, onPair: _openPairing)
+          ? HomeScreen(connection: widget.connection, sync: widget.sync, onPair: _openPairing, onOpen: _openDetail)
           : const Scaffold(body: SizedBox.shrink()),
     );
   }
