@@ -61,6 +61,9 @@ Keine.
 
 ## Notizen zu diesem Task
 
+- **Entwurf (2026-12-03, Abnahme offen):** https://claude.ai/artifact/P8k2qmni4vnLCLwNYpq7a5 – Zustände verbunden, nicht verbunden, wird übertragen, Fehler, Kopplung löschen (Dialog), dazu eine Dunkel-Reihe. Werte aus `docs/design/tokens.json`, Komponenten aus dem abgenommenen System (Karte, SegmentedButton, Slider, Banner, Snackbar, Dialog, Danger-Text-Button).
+- **Inhaltliche Entscheidungen zur Abnahme:** Schlafmodus als „Knopf“ (LIGHT_BUTTON) / „Bewegung“ (DEEP_IMU) mit Standby-Schätzung aus `docs/architecture.md` (33 bzw. 52–74 Tage) und Hinweis zur Erreichbarkeit; IMU-Einstellungen nur sichtbar bei „Bewegung“; „Tippen“/„Beides“ als Wecken-Quelle ausgegraut (Firmware kennt nur Bewegung, `docs/protocol.md` key 4); Haltezeit 0,5–2 s, Wachfenster 15 s–10 min; Akku ausdrücklich als Schätzung; „Akku ist voll“ braucht einen neuen Protokollbefehl (Task_16); Firmware-Update als Platzhalter (Task_19); Kopplung löschen mit Bestätigungsdialog.
+
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
 ## Abschluss-Checkliste
