@@ -44,12 +44,10 @@ Die drei wichtigsten Screens der App sind auf Basis des abgenommenen Design-Syst
 
 Ersetzt bei diesem Task die automatisierten Tests. Erst ausfüllen, wenn der Nutzer ausdrücklich zugestimmt hat; der Agent erklärt das Design nie selbst für abgenommen.
 
-<!-- ABNAHME-OFFEN: Nach der ausdrücklichen Zustimmung des Nutzers ausfüllen und diese Zeile löschen. -->
-
-- **Abgenommen am:**
-- **Artefakt (Link/Pfad, Stand):**
-- **Zustimmung des Nutzers (wörtlich):**
-- **Änderungen gegenüber dem ersten Entwurf:**
+- **Abgenommen am:** 2026-12-03
+- **Artefakt (Link/Pfad, Stand):** https://claude.ai/artifact/1jfWL8Mv6CoXr4M2FHHEpf (Version 3)
+- **Zustimmung des Nutzers (wörtlich):** „Sieht alles gut aus mach weiter“ (Antwort auf die Zusammenfassung mit beiden Design-Links und der Frage nach Abnahme)
+- **Änderungen gegenüber dem ersten Entwurf:** keine. 
 
 ## Akzeptanzkriterien
 
@@ -74,19 +72,15 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitte "Design-Abnahme" und "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
-- [ ] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
+- [x] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Wichtige Design-Entscheidungen und ihre Gründe:**
-- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:**
-- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):**
+- **Umgesetzt (und Abweichungen vom Plan):** 9 Screens in hell und dunkel (Liste: Sync/leer/Fehler; Detail: Transkript/transkribiert+Löschdialog; Einrichtung: Geste/Suche/Erfolg+R2/Fehler). Beschreibung in `docs/design.md`, Abschnitt Screens.
+- **Wichtige Design-Entscheidungen und ihre Gründe:** Keine Bottom-Navigation (ein Hauptscreen); Liste nach Tagen gruppiert, Uhrzeit als Titel; Fehler „Gerät nicht erreichbar“ erklärt den Kurzklick (60-s-Fenster der Firmware); Pairing erklärt den Dreifachklick (Firmware erlaubt Koppeln nur im 120-s-Fenster).
+- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:** Kern-Screens Liste+Sync, Detail, Pairing/Einrichtung; ohne Änderungswünsche abgenommen.
+- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):** Task_12 Pairing-Flow (Screens 6–9), Task_13 Liste (1–3), Task_14 Detail (4–5). R2-Felder sind Platzhalter bis Task_18. Snackbar „7 Aufnahmen synchronisiert“ nach Sync.

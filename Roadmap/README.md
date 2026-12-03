@@ -27,8 +27,8 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 
 | Task | Titel | Status |
 |---|---|---|
-| 01 | Design-System festlegen (Abnahme) | Entwurf vorgelegt, Abnahme offen |
-| 02 | Kern-Screens entwerfen (Abnahme) | Entwurf vorgelegt, Abnahme offen |
+| 01 | Design-System festlegen (Abnahme) | erledigt |
+| 02 | Kern-Screens entwerfen (Abnahme) | erledigt |
 | 03 | Firmware-Durchstich: Bring-up | erledigt |
 | 04 | Button-State-Machine und LED-Muster | erledigt (Gerätetest durch Nutzer offen) |
 | 05 | I2S-Capture, DSP und CLI `dump-pcm` | erledigt (Hörprobe durch Nutzer offen) |
@@ -53,8 +53,8 @@ Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (
 
 Verbindlich für alle Oberflächen-Tasks (Regeln: [AGENTS.md](AGENTS.md), Abschnitt "Design-Abnahme"). Die abgenommenen Werte stehen in `docs/design.md`.
 
-- **Design-System:** Entwurf (nicht abgenommen): https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6
-- **Kern-Screens (Aufnahmeliste + Sync, Aufnahme-Detail, Pairing/Einrichtung):** Entwurf (nicht abgenommen): https://claude.ai/artifact/1jfWL8Mv6CoXr4M2FHHEpf
+- **Design-System:** abgenommen 2026-12-03: https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6 (Werte: `docs/design.md`, `docs/design/tokens.json`)
+- **Kern-Screens (Aufnahmeliste + Sync, Aufnahme-Detail, Pairing/Einrichtung):** abgenommen 2026-12-03: https://claude.ai/artifact/1jfWL8Mv6CoXr4M2FHHEpf
 - **Screen „Gerät & Energie“:** noch nicht abgenommen – entsteht in Task_15.
 
 ## Taskübergreifende Entwicklungsinfos

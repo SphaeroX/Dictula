@@ -44,12 +44,10 @@ Für die Android-App liegt ein verbindliches Design-System als Claude-Design-Art
 
 Ersetzt bei diesem Task die automatisierten Tests. Erst ausfüllen, wenn der Nutzer ausdrücklich zugestimmt hat; der Agent erklärt das Design nie selbst für abgenommen.
 
-<!-- ABNAHME-OFFEN: Nach der ausdrücklichen Zustimmung des Nutzers ausfüllen und diese Zeile löschen. -->
-
-- **Abgenommen am:**
-- **Artefakt (Link/Pfad, Stand):**
-- **Zustimmung des Nutzers (wörtlich):**
-- **Änderungen gegenüber dem ersten Entwurf:**
+- **Abgenommen am:** 2026-12-03
+- **Artefakt (Link/Pfad, Stand):** https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6 (Version 2)
+- **Zustimmung des Nutzers (wörtlich):** „Sieht alles gut aus mach weiter“ (Antwort auf die Zusammenfassung mit beiden Design-Links und der Frage nach Abnahme)
+- **Änderungen gegenüber dem ersten Entwurf:** keine. Tokens als `docs/design/tokens.json` im Repo.
 
 ## Akzeptanzkriterien
 
@@ -73,19 +71,15 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitte "Design-Abnahme" und "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
-- [ ] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Design vom Nutzer ausdrücklich abgenommen, Abschnitt "Abnahme" ausgefüllt
+- [x] `Roadmap/README.md` (Design-Referenz) und `docs/design.md` aktualisiert
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks geprüft: UI-Tasks verweisen auf das abgenommene Design
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Wichtige Design-Entscheidungen und ihre Gründe:**
-- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:**
-- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):**
+- **Umgesetzt (und Abweichungen vom Plan):** Design-System-Artefakt mit 29 Farb-Tokens hell/dunkel, Roboto-M3-Skala, Abständen, Radien, Schatten, Zustands-Deckkräften und 10 Komponenten; Werte in `docs/design.md` und `docs/design/tokens.json`. Abnahme kam erst nach den Firmware-Tasks (Nutzer war abwesend).
+- **Wichtige Design-Entscheidungen und ihre Gründe:** Petrol als einzige Akzentfarbe (ruhig, nicht verspielt), Rot exklusiv für „nimmt auf“, Roboto statt eingebetteter Schrift (keine Abhängigkeit, Android-nativ), M3-Namen für 1:1-Abbildung in Flutter.
+- **Was der Nutzer ausdrücklich wollte oder abgelehnt hat:** Vorgabe „ruhig & werkzeughaft“, hell und dunkel nach System, Deutsch; ohne Änderungswünsche abgenommen.
+- **Auswirkungen auf Folge-Tasks (Tokens, Komponenten, Screens):** Task_12 baut das Theme aus `docs/design/tokens.json` (Test: Werte stammen aus den Tokens). Statusfarben als ThemeExtension. Neue Komponenten erst im Artefakt ergänzen.
