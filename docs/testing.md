@@ -109,6 +109,7 @@ Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
 
 ## Teststruktur
 
+- SigV4 (R2-Upload): App (`tests/app/test/upload/sigv4_test.dart`) und CLI (`tests/tools/test_r2.py`) gegen die Beispiele der AWS-Doku in `tests/vectors/s3/sigv4_aws_examples.json`; der R2-Client der App gegen einen lokalen Testserver.
 - Ogg-Opus-Ausgabe: CLI (`test_media.py`) und App (`media_test.dart`) erzeugen aus `tests/vectors/audio/ogg_opus_ref.json` byte-gleiche Dateien; die Referenz schreibt das CLI (mit mutagen geprüft).
 - App-Tests nutzen `FakeDevice`/`FakeCentral` (`tests/app/test/support/`): simuliertes Gerät hinter `ByteLink` mit LIST/READ/COMMIT/DISCARD, das Antworten wie die Firmware in MTU-Stücke zerlegt und Verlust, Umordnung, Trennung nach n READs und CRC-Fehler beim COMMIT nachstellen kann. Widget-Tests mit Datei-I/O laufen über `tester.runAsync`. Echte BLE-Verbindungen prüft nur der Gerätetest am Handy.
 - Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.

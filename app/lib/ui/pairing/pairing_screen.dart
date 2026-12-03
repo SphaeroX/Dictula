@@ -314,8 +314,8 @@ class _Done extends StatelessWidget {
               _PlaceholderField(label: 'Bucket', hint: 'dictula-inbox'),
               _PlaceholderField(
                 label: 'Zugangsschlüssel',
-                hint: 'wird in Task 18 festgelegt',
-                help: 'Felder sind Platzhalter, die genaue Form klärt die Cloud-Anbindung.',
+                hint: 'R2-API-Token',
+                help: 'Einrichten über Einstellungen → Cloud-Ablage (Schlüssel werden verschlüsselt gespeichert).',
               ),
             ],
           ),

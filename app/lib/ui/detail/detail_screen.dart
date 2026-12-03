@@ -23,8 +23,16 @@ class DetailScreen extends StatefulWidget {
     this.transcript,
     this.transcriptModel,
     this.transcribing = false,
+    this.uploaded = false,
+    this.onReupload,
     this.now = DateTime.now,
   });
+
+  /// Transkript und Audio liegen in der Cloud-Ablage (Task_18).
+  final bool uploaded;
+
+  /// „Erneut hochladen“; null = Cloud-Ablage nicht eingerichtet.
+  final Future<void> Function()? onReupload;
 
   /// Erkannter Text (Task_17) oder null.
   final String? transcript;
@@ -133,7 +141,9 @@ class _DetailScreenState extends State<DetailScreen> {
           const SizedBox(height: DictulaSpace.s4),
           Row(
             children: [
-              if (widget.transcribing)
+              if (widget.uploaded)
+                const StatusChip(ChipKind.uploaded, 'Hochgeladen')
+              else if (widget.transcribing)
                 const StatusChip(ChipKind.busy, 'Wird transkribiert …')
               else if (widget.transcript != null)
                 const StatusChip(ChipKind.transcribed, 'Transkribiert')
@@ -169,6 +179,20 @@ class _DetailScreenState extends State<DetailScreen> {
           padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, DictulaSpace.s2, DictulaSpace.s4, DictulaSpace.s4),
           child: Row(
             children: [
+              if (widget.onReupload != null && widget.transcript != null) ...[
+                FilledButton.tonal(
+                  onPressed: widget.onReupload,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.upload_rounded),
+                      SizedBox(width: DictulaSpace.s2),
+                      Text('Erneut hochladen'),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: DictulaSpace.s2),
+              ],
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: s.error),
                 onPressed: _confirmDelete,

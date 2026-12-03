@@ -64,6 +64,12 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 ## Notizen zu diesem Task
 
+- **Schritt 1 (Klärung mit dem Nutzer) offen:** Nutzer abwesend. Vom Agenten entschieden: direkter Upload mit bucket-begrenztem Token (ADR 0001, umstellbar auf Worker). Inhalt der Routine: Standard „Zusammenfassung + Aufgaben + Termine + bereinigtes Transkript“ nach `results/`, im Prompt als änderbar markiert. **Der Nutzer muss das bestätigen oder ändern.**
+- **Umgesetzt (2026-12-03):** App: SigV4, `R2ObjectStore`, `UploadQueue` (Schlüssel UTC, `_zeit-geschaetzt`, idempotent über `<name>.upload.json`), `UploadController` (Lauf nach Transkription und beim Start), Zugang im Keystore (`flutter_secure_storage` 11.2.0, BSD), Screen „Cloud-Ablage“ in den Einstellungen, Chip „Hochgeladen“ (weitester Status), „Erneut hochladen“ im Detail. CLI: `dictula r2 inbox|get|put|mark` (nur Standardbibliothek). Doku: ADR 0001, `docs/cloud-setup.md`, `pipeline/routine.md`.
+- **Tests:** Dart 144 grün (neu: SigV4 gegen AWS-Beispiele 3, Upload-Warteschlange 5, R2-Client gegen lokalen Server 3, Controller/Keystore 3, UI 2); pytest 86 grün (neu: SigV4 2, List-XML, Inbox/Marker, Konfiguration, CLI).
+- **Nicht im Repo / keine Klartext-Zugangsdaten:** Test-Zugangsdaten sind die öffentlichen AWS-Beispielwerte; echte Werte nur im Keystore bzw. als Routine-Geheimnisse.
+- **Offen (Nutzer):** R2-Bucket und zwei Tokens anlegen (`docs/cloud-setup.md`), in der App eintragen, Claude-Routine mit `pipeline/routine.md` einrichten, Ende-zu-Ende-Test mit einer echten Aufnahme und Beispiel im Task festhalten. Bis dahin bleibt dieser Task laufend (nicht archiviert).
+
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
 ## Abschluss-Checkliste

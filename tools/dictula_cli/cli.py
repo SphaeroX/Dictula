@@ -3,6 +3,7 @@
 import argparse
 import sys
 import time
+from pathlib import Path
 
 from dictula_cli.pcm_stream import PcmStreamParser, collect_pcm
 from dictula_cli.wav import write_wav
@@ -185,6 +186,27 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_r2(args: argparse.Namespace) -> int:
+    """Zugriff auf den R2-Bucket für die Claude-Routine (pipeline/routine.md)."""
+    from dictula_cli import r2
+
+    b = r2.config_from_env()
+    if args.action == "inbox":
+        for k in r2.pending(b):
+            print(k)
+    elif args.action == "get":
+        sys.stdout.buffer.write(b.get(args.key))
+        sys.stdout.buffer.write(chr(10).encode())
+        sys.stdout.flush()
+    elif args.action == "put":
+        md = args.key.endswith(".md")
+        ctype = "text/markdown; charset=utf-8" if md else "application/octet-stream"
+        b.put(args.key, Path(args.file).read_bytes(), ctype)
+    elif args.action == "mark":
+        r2.mark_processed(b, args.key, args.result)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dictula", description="Dictula Referenz-Client")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -236,6 +258,18 @@ def build_parser() -> argparse.ArgumentParser:
     bs = sub.add_parser("ble-scan", help="Dictula-Geräte in Funkreichweite suchen")
     bs.add_argument("--timeout", type=float, default=8.0)
     bs.set_defaults(func=cmd_ble_scan)
+    rr = sub.add_parser("r2", help="R2-Bucket für die Claude-Routine (inbox, get, put, mark)")
+    rsub = rr.add_subparsers(dest="action", required=True)
+    rsub.add_parser("inbox", help="unverarbeitete Transkripte auflisten")
+    g = rsub.add_parser("get", help="Objekt ausgeben")
+    g.add_argument("key")
+    pu = rsub.add_parser("put", help="Datei hochladen")
+    pu.add_argument("key")
+    pu.add_argument("file")
+    mk = rsub.add_parser("mark", help="Transkript als verarbeitet markieren")
+    mk.add_argument("key")
+    mk.add_argument("--result", default=None, help="Schlüssel des Ergebnisses")
+    rr.set_defaults(func=cmd_r2)
     return p
 
 

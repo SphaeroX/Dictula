@@ -27,6 +27,7 @@ uv sync                                          # Python-Dev-Umgebung (.venv)
 uv run pytest                                    # CLI-Tests
 uv run dictula dump-pcm --port COM5 --seconds 10 --out x.wav   # Mikrofon-Mitschnitt (Gerät per USB)
 uv run dictula pull --port COM5 --out recordings   # Aufnahmen holen (Ogg Opus + JSON), auf dem Gerät als synchronisiert markieren
+uv run dictula r2 inbox                          # offene Transkripte im R2-Bucket (DICTULA_R2_* in der Shell)
 uv run ruff check . && uv run ruff format --check .   # Python Lint/Format prüfen
 cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/firmware/build && ctest --test-dir tests/firmware/build --output-on-failure   # Firmware-Kern (ab Task_03)
 cd firmware; ..\tools\scripts\idf.ps1 build     # Firmware bauen (PowerShell-Wrapper, setzt ESP-IDF v6.1.1 + Python 3.12)
@@ -51,6 +52,8 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/design.md](docs/design.md) – Lies das, bevor du an der Oberfläche der App arbeitest (abgenommene Tokens, Komponenten, Screens).
 - [docs/flash-format.md](docs/flash-format.md) – Lies das, bevor du den Aufnahmespeicher (`dlog`) oder das Auslesen anfasst.
 - [docs/protocol.md](docs/protocol.md) – Lies das, bevor du Protokoll, Zeitbasis, einen Transport (USB/BLE) oder die Gegenseite in CLI/App anfasst.
+- [docs/cloud-setup.md](docs/cloud-setup.md) – Lies das, bevor du Upload, Bucket-Layout oder die Claude-Routine (`pipeline/routine.md`) anfasst.
+- `docs/adr/` – Architekturentscheidungen (z. B. 0001 R2-Upload).
 - `docs/research/` – Theorie-Aufarbeitungen der Research-Tasks; lesen, bevor du das jeweilige Modul änderst.
 - [Roadmap/AGENTS.md](Roadmap/AGENTS.md) – Lies das, bevor du einen Task anlegst oder abarbeitest.
 

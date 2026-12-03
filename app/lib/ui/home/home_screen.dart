@@ -9,6 +9,7 @@ import '../../protocol/messages.dart';
 import '../../storage/recording.dart';
 import '../../sync/sync_controller.dart';
 import '../../transcribe/transcription_controller.dart';
+import '../../upload/upload_controller.dart';
 import '../format.dart';
 import '../theme/theme.dart';
 import '../widgets/banner.dart';
@@ -25,6 +26,8 @@ class HomeScreen extends StatefulWidget {
     required this.onPair,
     this.sync,
     this.transcription,
+    this.upload,
+    this.onCloud,
     this.onOpen,
     this.onDownloadModel,
     this.now = DateTime.now,
@@ -33,6 +36,10 @@ class HomeScreen extends StatefulWidget {
   final DeviceConnection connection;
   final SyncController? sync;
   final TranscriptionController? transcription;
+  final UploadController? upload;
+
+  /// Öffnet die Einrichtung der Cloud-Ablage.
+  final VoidCallback? onCloud;
   final VoidCallback onPair;
   final void Function(Recording)? onOpen;
 
@@ -91,6 +98,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   StatusChip _chipFor(Recording r) {
+    final up = widget.upload;
+    if (up?.current == r.recId) return const StatusChip(ChipKind.busy, 'Wird hochgeladen …');
+    if (up?.isUploaded(r.recId) ?? false) return const StatusChip(ChipKind.uploaded, 'Hochgeladen');
     final tr = widget.transcription;
     if (tr?.current == r.recId) return const StatusChip(ChipKind.busy, 'Wird transkribiert …');
     if (tr?.isTranscribed(r.recId) ?? false) return const StatusChip(ChipKind.transcribed, 'Transkribiert');
@@ -134,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final listenables = <Listenable>[widget.connection, ?widget.sync, ?widget.transcription];
+    final listenables = <Listenable>[widget.connection, ?widget.sync, ?widget.transcription, ?widget.upload];
     return ListenableBuilder(
       listenable: Listenable.merge(listenables),
       builder: (context, _) {
@@ -304,6 +314,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     onTap: tr.modelReady || p != null ? null : widget.onDownloadModel,
                   );
+                },
+              ),
+            if (widget.onCloud != null)
+              ListTile(
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Cloud-Ablage'),
+                subtitle: Text(
+                  widget.upload?.configured ?? false
+                      ? 'Eingerichtet: ${widget.upload!.config!.bucket}'
+                      : 'Noch nicht eingerichtet (Cloudflare R2)',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onCloud!();
                 },
               ),
             ListTile(

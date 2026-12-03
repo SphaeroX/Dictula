@@ -13,6 +13,8 @@ import 'player/player_controller.dart';
 import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
 import 'transcribe/transcription_controller.dart';
+import 'ui/cloud/cloud_settings_screen.dart';
+import 'upload/upload_controller.dart';
 import 'ui/detail/detail_screen.dart';
 import 'ui/home/home_screen.dart';
 import 'ui/pairing/pairing_screen.dart';
@@ -28,7 +30,11 @@ class DictulaApp extends StatefulWidget {
     this.share,
     this.transcription,
     this.downloadModel,
+    this.upload,
   });
+
+  /// Upload nach R2 (Task_18); läuft nach jeder Transkription.
+  final UploadController? upload;
 
   /// Spracherkennung (Task_17); läuft nach jedem Sync und beim Start.
   final TranscriptionController? transcription;
@@ -69,7 +75,9 @@ class _DictulaAppState extends State<DictulaApp> {
     super.initState();
     widget.sync?.addListener(_afterSync);
     final tr = widget.transcription;
-    if (tr != null) tr.init().then((_) => tr.run());
+    final up = widget.upload;
+    if (tr != null) tr.addListener(_afterTranscription);
+    _startPipeline(tr, up);
     (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.start()).whenComplete(() {
       if (!mounted) return;
       setState(() => _started = true);
@@ -90,8 +98,44 @@ class _DictulaAppState extends State<DictulaApp> {
     );
   }
 
+  /// Beim Start: Stand laden, offene Erkennungen abarbeiten, dann offene Uploads.
+  Future<void> _startPipeline(TranscriptionController? tr, UploadController? up) async {
+    await up?.init();
+    if (tr != null) {
+      await tr.init();
+      await tr.run();
+    }
+    await up?.run();
+  }
+
+  int? _lastTranscribing;
+
+  /// Nach jeder fertigen Erkennung hochladen.
+  void _afterTranscription() {
+    final now = widget.transcription!.current;
+    if (_lastTranscribing != null && now != _lastTranscribing) widget.upload?.run();
+    _lastTranscribing = now;
+  }
+
+  void _openCloud() {
+    final up = widget.upload;
+    if (up == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => CloudSettingsScreen(
+          initial: up.config,
+          onSave: (c) async {
+            await up.saveConfig(c);
+            await up.run();
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    widget.transcription?.removeListener(_afterTranscription);
     widget.sync?.removeListener(_afterSync);
     super.dispose();
   }
@@ -110,6 +154,8 @@ class _DictulaAppState extends State<DictulaApp> {
           transcript: text?.text,
           transcriptModel: text?.model,
           transcribing: tr?.current == r.recId,
+          uploaded: widget.upload?.isUploaded(r.recId) ?? false,
+          onReupload: widget.upload?.configured ?? false ? () => widget.upload!.reupload(r) : null,
           player: PlayerController((widget.audioBackend ?? JustAudioBackend.new)()),
           onShare: () => (widget.share ?? _shareFile)(path),
           onDelete: () async {
@@ -139,6 +185,8 @@ class _DictulaAppState extends State<DictulaApp> {
               connection: widget.connection,
               sync: widget.sync,
               transcription: widget.transcription,
+              upload: widget.upload,
+              onCloud: widget.upload != null ? _openCloud : null,
               onPair: _openPairing,
               onOpen: _openDetail,
               onDownloadModel: widget.transcription != null && widget.downloadModel != null

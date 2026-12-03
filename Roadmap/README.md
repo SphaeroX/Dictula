@@ -44,7 +44,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | Entwurf vorgelegt, Abnahme offen |
 | 16 | App: Gerät & Energie | offen |
 | 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
-| 18 | R2-Upload und Claude-Routine | offen |
+| 18 | R2-Upload und Claude-Routine | Code fertig; wartet auf Nutzer (R2-Zugang, Routine-Inhalt, Ende-zu-Ende-Test) |
 | 19 | OTA A/B mit Rollback | offen |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
@@ -89,6 +89,7 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_12]** App unter `app/`, Tests unter `tests/app/` (66). BLE über `universal_ble` hinter `DictulaCentral`/`ByteLink`; Fake-Gerät für Tests in `tests/app/test/support/`. Theme nur aus `docs/design/tokens.json` (Generator `tools/scripts/gen_design_tokens.py`). Kein Android-Handy am Entwicklungs-PC: Gerätetests der App macht der Nutzer.
 - **[Task_13]** App-Sync wie `dictula pull` (Dateien + JSON im App-Ordner `recordings/`, keine DB). **Durchsatz am Zielhandy: noch nicht gemessen** (kein Handy am PC) – Nutzer misst beim ersten Sync (Erwartung ~50 KB/s wie am PC). Ogg-Ausgabe von CLI und App ist byte-gleich (gemeinsamer Vektor).
 - **[Task_17]** Spracherkennung offline mit sherpa-onnx + Parakeet-TDT v3 (Modell 670 MB, Download in der App). Ergebnis `<name>.md` mit Frontmatter neben der Audiodatei. PC-Referenz: wortgleich, Echtzeitfaktor 0,24. Release-APK arm64 45,5 MB.
+- **[Task_18]** Upload direkt nach R2 mit bucket-begrenztem Token (ADR 0001), Zugang im Keystore. Routine-Prompt `pipeline/routine.md` mit Standard-Verarbeitung; Inhalt und Ende-zu-Ende-Test brauchen den Nutzer.
 
 ## Auffälligkeiten & Details
 

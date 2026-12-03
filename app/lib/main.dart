@@ -13,6 +13,8 @@ import 'sync/sync_controller.dart';
 import 'transcribe/device_engine.dart';
 import 'transcribe/model_manager.dart';
 import 'transcribe/transcription_controller.dart';
+import 'upload/cloud_config.dart';
+import 'upload/upload_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +38,7 @@ Future<void> main() async {
       sync: sync,
       transcription: transcription,
       downloadModel: (progress) => models.ensure(parakeetV3, onProgress: progress),
+      upload: UploadController(store, CloudConfigStore(const KeystoreSecretStore())),
     ),
   );
 }
