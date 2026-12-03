@@ -9,7 +9,7 @@
 | Firmware | `firmware/` | C (C11) | ESP-IDF **v6.1.1** (gepinnt), NimBLE, `esp_pm` |
 | Firmware-Kern | `firmware/components/dictula_core` | C, ohne IDF-Includes | host-testbar mit Unity + CMake/CTest |
 | CLI | `tools/dictula_cli/` | Python ≥ 3.12 (lokal 3.15) | uv, `.venv` im Projektroot, installierbares Paket (hatchling) mit Befehl `uv run dictula`; `pyserial` für USB; BLE später über `bleak` |
-| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android; BLE z. B. `flutter_blue_plus` (Task_12 entscheidet) |
+| App | `app/` | Dart 3.13 / Flutter 3.47 | nur Android (Paket `de.dictula.dictula`); BLE `universal_ble`, Ablage `shared_preferences` (Begründung im Abschnitt App) |
 | Cloud | – | – | Cloudflare R2, ggf. Worker (Task_18), Claude-Routine |
 
 ## Umgebung
@@ -23,7 +23,7 @@
 ## Erster Implementierungsschritt
 
 - Firmware (Task_03, erledigt; FreeRTOS-Tick 1 kHz seit Task_06): Projekt von Hand unter `firmware/` angelegt, Ziel `esp32c3` in `sdkconfig.defaults`; Partitionstabelle `firmware/partitions.csv` (nvs, otadata, phy_init, ota_0/ota_1 je 1,875 MB).
-- App (Task_12): `flutter create --platforms=android --org <org> app`.
+- App (Task_12, erledigt): `flutter create --platforms=android --org de.dictula --project-name dictula --empty app`; Testpaket `tests/app/` von Hand.
 
 Taschen-Diktiergerät: Button 1 s halten → Aufnahme, solange gehalten. Aufnahmen werden komprimiert im externen Flash gespeichert, per BLE mit der Android-App synchronisiert, von dort in die Cloud geladen und von einer Claude-Routine (Abo) weiterverarbeitet.
 
@@ -118,6 +118,16 @@ Research: `docs/research/Task_10-deep-sleep-imu.md`. Kern: `dictula_core/power_f
 - RAM: Der C3 hat ohne PSRAM ~200 KB Heap. Für BLE wurden der dlog-Index auf 8 B/Sektor (32 KB) gepackt, Task-Stacks verkleinert (Encoder 28 KB, Kommandotask 6 KB) und NimBLE-Puffer reduziert (Legacy-Advertising, `BT_CTRL_BLE_MAX_ACT=2`).
 - Gemessen (2026-12-03, Windows-PC mit Intel-Adapter, MTU 247): `dictula pull --ble` mit Pipelining (6 READs gleichzeitig) **50,5 KB/s** (ohne Pipelining 13,4 KB/s; USB 64 KB/s); 5,25 MB identisch zu USB (gleiche CRC); Abbruch und Fortsetzen per Offset ok. Advertising-Fenster: ohne Fenster Stack aus und per Scanner unsichtbar; nach BLECLICK sichtbar; nach 66 s wieder unsichtbar, Stack aus; Heap nach Stack-Neustart unverändert (86 260 B frei).
 
+## App (Task_12)
+
+Flutter, nur Android, Struktur `app/lib/{ble,protocol,sync,storage,player,transcribe,export,ui}` (Ordner entstehen mit ihren Tasks).
+
+- **Schichten:** `protocol/` (Rahmen, CRC, Nutzdaten; gegen `tests/vectors/protocol/frames.json` geprüft) → `ble/link.dart` (`ByteLink`: verbundener Bytestrom) → `ble/device_client.dart` (Anfragen über `seq` zugeordnet, mehrere gleichzeitig = Pipelining, Wiederholung nach Timeout) → `ble/device_connection.dart` (gekoppeltes Gerät halten: Connect beim Start, `HELLO` + `SET_TIME` + `STATUS` bei jedem Connect, alle 15 s neuer Versuch, solange das Gerät nicht advertised) → UI.
+- **Bluetooth hinter `DictulaCentral`** (`ble/central.dart`): echte Umsetzung `UniversalBleCentral`, Tests nutzen ein simuliertes Gerät (`tests/app/test/support/`). Kopplung: `connect` → `pair` (Android-Dialog) → Services → MTU 247 → Verbindungspriorität hoch → RSP abonnieren. Fehler → `DeviceUnreachable` (advertised nicht) bzw. `PairingRejected` (Fenster zu, Gerät trennt).
+- **Abhängigkeiten:** `universal_ble` (BSD-3, aktiv gepflegt, Pairing-API, Android/Windows) statt `flutter_blue_plus` (eigene Lizenz, auf pub.dev nicht als Open-Source-Lizenz erkannt); `shared_preferences` (flutter.dev, BSD) merkt sich das gekoppelte Gerät (BLE-Adresse; die Schlüssel hält Android).
+- **Berechtigungen:** Android 12+ `BLUETOOTH_SCAN` (`neverForLocation`) und `BLUETOOTH_CONNECT`; bis Android 11 `ACCESS_FINE_LOCATION`.
+- **Theme:** `ui/theme/tokens.g.dart` wird von `tools/scripts/gen_design_tokens.py` aus `docs/design/tokens.json` erzeugt (nie von Hand ändern), `ui/theme/theme.dart` baut daraus ColorScheme, TextTheme (Roboto), Komponenten-Themes und `DictulaColors` (Statusfarben).
+
 ## Bedienung und LED-Muster
 
 Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04); die Konstanten im Header sind maßgeblich.
@@ -148,7 +158,7 @@ Umgesetzt in `dictula_core/button_fsm` und `dictula_core/led_pattern` (Task_04);
 | Status OK (Kurzklick) | einmal | grün 80 – 120 – 80 ms |
 | Speicher voll | einmal | rot 3 × 100 ms |
 | Akku schwach | einmal | rot 2 × 50 ms |
-| Advertising | Schleife | grün 20 ms / aus 1980 ms |
+| Advertising | Schleife, nur solange das Pairing-Fenster offen ist (Task_12) | grün 20 ms / aus 1980 ms |
 | Sync | Schleife | grün 40 ms / aus 460 ms |
 | Fehler | einmal | rot+grün 3 × 500 ms |
 

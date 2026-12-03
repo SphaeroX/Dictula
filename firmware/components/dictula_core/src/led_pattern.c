@@ -96,6 +96,15 @@ void led_engine_play(led_engine_t *e, led_pattern_id_t p, uint32_t now_ms)
     }
 }
 
+void led_engine_indicate(led_engine_t *e, led_pattern_id_t p, bool on, uint32_t now_ms)
+{
+    if (on && e->bg == LED_PAT_OFF) {
+        led_engine_play(e, p, now_ms);
+    } else if (!on && e->bg == p) {
+        led_engine_play(e, LED_PAT_OFF, now_ms);
+    }
+}
+
 bool led_engine_busy(led_engine_t *e, uint32_t now_ms)
 {
     if (e->fg == LED_PAT_OFF) {

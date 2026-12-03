@@ -35,6 +35,9 @@ bool led_pattern_loops(led_pattern_id_t p);
 void led_engine_init(led_engine_t *e);
 /* Schleifenmuster (und LED_PAT_OFF) ersetzen den Hintergrund, Einmal-Muster laufen darüber. */
 void led_engine_play(led_engine_t *e, led_pattern_id_t p, uint32_t now_ms);
+/* Zustandsanzeige als Hintergrund (z. B. LED_PAT_ADVERTISING im Pairing-Fenster): startet nur,
+ * wenn kein anderes Schleifenmuster läuft, und endet nur, wenn sie selbst läuft. */
+void led_engine_indicate(led_engine_t *e, led_pattern_id_t p, bool on, uint32_t now_ms);
 /* true, solange ein Einmal-Muster läuft. */
 bool led_engine_busy(led_engine_t *e, uint32_t now_ms);
 /* Bitmaske LED_RED | LED_GREEN für den Zeitpunkt now_ms. */

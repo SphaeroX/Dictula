@@ -8,7 +8,7 @@
 |---|---|---|---|
 | C (Firmware, Host-Tests) | `clang-format -i <dateien>` | Compiler-Warnungen (`-Wall -Wextra -Werror` im Host-Build) | `.clang-format` |
 | Python | `uv run ruff format .` | `uv run ruff check .` | `pyproject.toml` |
-| Dart/Flutter | `dart format .` | `flutter analyze` | `analysis_options.yaml` (entsteht in Task_12) |
+| Dart/Flutter | `dart format .` | `flutter analyze` | `app/analysis_options.yaml`, `tests/app/analysis_options.yaml` (flutter_lints, Zeilenbreite 120) |
 
 Die Regeln in den Konfigurationsdateien sind maßgeblich und werden hier nicht wiederholt.
 
@@ -18,7 +18,7 @@ Die Regeln in den Konfigurationsdateien sind maßgeblich und werden hier nicht w
 - **C allgemein:** keine dynamische Speicherallokation im Audio-Hot-Path (Capture → Encode → Write); keine Floats im DSP-Pfad (C3 hat keine FPU).
 - **C allgemein:** Fixed-Width-Typen (`uint32_t` usw.) für alles, was auf Flash oder über das Protokoll geht; Byte-Reihenfolge explizit (Little Endian) serialisieren, nie Structs roh kopieren.
 - **Python:** Typannotationen für öffentliche Funktionen.
-- **Dart:** Gestaltungswerte nur aus den zentralen Design-Tokens (siehe `docs/design.md`, entsteht mit Task_01).
+- **Dart:** Gestaltungswerte nur aus den zentralen Design-Tokens (`docs/design.md`): Farben über `Theme.of(context).colorScheme` bzw. `DictulaColors.of(context)`, Abstände `DictulaSpace`, Radien `DictulaRadius`. `tokens.g.dart` ist generiert.
 
 ## Empfehlung
 

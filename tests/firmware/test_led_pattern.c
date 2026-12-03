@@ -106,6 +106,29 @@ static void test_one_shot_patterns_end(void)
     }
 }
 
+/* Anzeige „Pairing-Fenster offen“: läuft nur, solange kein anderes Schleifenmuster aktiv ist,
+ * und verdrängt weder Armed noch Recording. */
+static void test_indicator_background(void)
+{
+    led_engine_init(&e);
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, true, 0);
+    TEST_ASSERT_EQUAL(LED_PAT_ADVERTISING, e.bg);
+    TEST_ASSERT_EQUAL_UINT8(LED_GREEN, out(0));
+    led_engine_play(&e, LED_PAT_RECORDING, 100);
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, true, 200);
+    TEST_ASSERT_EQUAL(LED_PAT_RECORDING, e.bg); /* Aufnahme hat Vorrang */
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, false, 300);
+    TEST_ASSERT_EQUAL(LED_PAT_RECORDING, e.bg); /* fremdes Muster bleibt */
+    led_engine_play(&e, LED_PAT_OFF, 400);
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, true, 500);
+    TEST_ASSERT_EQUAL(LED_PAT_ADVERTISING, e.bg);
+    uint32_t start = e.bg_start;
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, true, 900);
+    TEST_ASSERT_EQUAL_UINT32(start, e.bg_start); /* kein Neustart bei jedem Aufruf */
+    led_engine_indicate(&e, LED_PAT_ADVERTISING, false, 1000);
+    TEST_ASSERT_EQUAL(LED_PAT_OFF, e.bg);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -117,5 +140,6 @@ int main(void)
     RUN_TEST(test_error_uses_both_leds);
     RUN_TEST(test_stop_background);
     RUN_TEST(test_one_shot_patterns_end);
+    RUN_TEST(test_indicator_background);
     return UNITY_END();
 }

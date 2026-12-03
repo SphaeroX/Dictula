@@ -173,6 +173,8 @@ void app_main(void)
             power_rearm_button();
         }
         ble_tick(now, power_usb_connected());
+        /* Pairing-Fenster offen: grünes Blinken (docs/architecture.md, LED-Muster Advertising) */
+        led_engine_indicate(&s_leds, LED_PAT_ADVERTISING, fsm_idle && ble_pairing_open(now), now);
         power_inputs_t in = {
             .recording = recorder_busy() || pcm_dump_active(),
             .syncing = ble_radio_on(),

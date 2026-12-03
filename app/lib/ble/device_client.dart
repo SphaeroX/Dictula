@@ -1,0 +1,126 @@
+/// Protokoll-Client über einem [ByteLink] (Gegenstück zu tools/dictula_cli/client.py).
+/// Mehrere Anfragen dürfen gleichzeitig offen sein (Pipelining, docs/protocol.md);
+/// Antworten werden über `seq` zugeordnet.
+library;
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import '../protocol/frame.dart';
+import '../protocol/messages.dart';
+import 'link.dart';
+
+class ProtocolException implements Exception {
+  ProtocolException(this.message);
+  final String message;
+  @override
+  String toString() => 'ProtocolException: $message';
+}
+
+/// Das Gerät hat geantwortet, aber mit einem Fehlerstatus.
+class DeviceError implements Exception {
+  DeviceError(this.command, this.status);
+  final int command;
+  final int status;
+  String get statusName => statusNames[status] ?? '?';
+  @override
+  String toString() => 'DeviceError: Befehl 0x${command.toRadixString(16)} → $statusName';
+}
+
+class DeviceClient {
+  DeviceClient(this._link, {this.timeout = const Duration(seconds: 3), this.retries = 3}) {
+    _sub = _link.incoming.listen(_onData, onDone: _onClosed, onError: (_) => _onClosed());
+  }
+
+  final ByteLink _link;
+  final Duration timeout;
+  final int retries;
+  final _parser = FrameParser();
+  final _pending = <int, ({int type, Completer<Uint8List> done})>{};
+  late final StreamSubscription<Uint8List> _sub;
+  int _seq = 0;
+  bool _closed = false;
+
+  bool get isClosed => _closed;
+
+  /// Läuft ab, wenn die Verbindung endet (Gerät trennt oder [close]).
+  final Completer<void> _closedSignal = Completer<void>();
+  Future<void> get done => _closedSignal.future;
+
+  void _onData(Uint8List data) {
+    for (final f in _parser.feed(data)) {
+      final p = _pending[f.seq];
+      if (p != null && f.type == (p.type | respFlag)) {
+        _pending.remove(f.seq);
+        p.done.complete(f.payload);
+      }
+    }
+  }
+
+  void _onClosed() {
+    if (_closed) return;
+    _closed = true;
+    for (final p in _pending.values) {
+      p.done.completeError(ProtocolException('Verbindung getrennt'));
+    }
+    _pending.clear();
+    if (!_closedSignal.isCompleted) _closedSignal.complete();
+  }
+
+  Future<void> close() async {
+    _onClosed();
+    await _sub.cancel();
+    await _link.close();
+  }
+
+  /// Schickt einen Befehl und liefert die Antwort-Nutzdaten (erstes Byte = Status).
+  /// Nach Timeout wird mit neuer `seq` wiederholt; alle Befehle sind wiederholbar.
+  Future<Uint8List> request(int type, [Uint8List? payload, Duration? wait]) async {
+    for (var attempt = 0; attempt < retries; attempt++) {
+      if (_closed) throw ProtocolException('Verbindung getrennt');
+      _seq = (_seq + 1) & 0xFFFF;
+      final seq = _seq;
+      final done = Completer<Uint8List>();
+      _pending[seq] = (type: type, done: done);
+      final frame = encodeFrame(type, seq, payload);
+      try {
+        for (var i = 0; i < frame.length; i += _link.maxWrite) {
+          final end = i + _link.maxWrite < frame.length ? i + _link.maxWrite : frame.length;
+          await _link.write(Uint8List.sublistView(frame, i, end));
+        }
+      } catch (e) {
+        _pending.remove(seq);
+        _onClosed();
+        throw ProtocolException('Schreiben fehlgeschlagen: $e');
+      }
+      try {
+        return await done.future.timeout(wait ?? timeout);
+      } on TimeoutException {
+        _pending.remove(seq);
+      }
+    }
+    throw ProtocolException('keine Antwort auf Befehl 0x${type.toRadixString(16)}');
+  }
+
+  Future<Uint8List> _ok(int type, [Uint8List? payload, Duration? wait]) async {
+    final p = await request(type, payload, wait);
+    if (p.isEmpty) throw ProtocolException('leere Antwort');
+    if (p[0] != stOk) throw DeviceError(type, p[0]);
+    return p;
+  }
+
+  Future<Hello> hello() async => Hello.fromPayload(await _ok(cmdHello));
+
+  /// Liefert `time_state` des Geräts.
+  Future<int> setTime(int unixMs) async => (await _ok(cmdSetTime, setTimePayload(unixMs)))[1];
+
+  Future<DeviceStatus> status() async => DeviceStatus.fromPayload(await _ok(cmdStatus));
+
+  /// Liest (value == null) oder setzt einen CONFIG-Wert; liefert den gespeicherten Wert.
+  Future<int> config(int key, [int? value]) async {
+    final p = value == null
+        ? await _ok(cmdConfigGet, configGetPayload(key))
+        : await _ok(cmdConfigSet, configSetPayload(key, value));
+    return ConfigResult.fromPayload(p).value;
+  }
+}

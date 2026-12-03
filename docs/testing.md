@@ -10,7 +10,7 @@ Alle Tests liegen ausschließlich unter `tests/` im Projektroot (Vorgabe der Roa
 |---|---|---|---|
 | Firmware-Kern (`dictula_core`) | `tests/firmware/` | Unity + CMake/CTest, Host-Build mit MinGW-gcc | Kern ist plattformfrei; schnelle TDD-Zyklen ohne Board, Fakes für Flash/Zeit/Transport |
 | Python-CLI | `tests/tools/` | pytest | Ökosystem-Standard, über `uv run` in der `.venv` |
-| Flutter-App | `tests/app/` | flutter_test | eigenes Dart-Paket mit `path:`-Abhängigkeit auf `../../app` (entsteht in Task_12) |
+| Flutter-App | `tests/app/` | flutter_test | eigenes Dart-Paket mit `path:`-Abhängigkeit auf `../../app`; liest Vektoren und `docs/design/tokens.json` relativ zu `tests/app/` |
 | Gemeinsame Testvektoren | `tests/vectors/` | – | Protokoll-/Formatvektoren, von C, Python und Dart identisch geprüft |
 | Hardware-in-the-Loop | `tests/hil/` (bei Bedarf) | pytest + echtes Gerät per USB | nur für Verhalten, das Hardware braucht; als `hil` markiert und nicht Teil des Standardlaufs |
 
@@ -69,9 +69,12 @@ uv run clang-format --dry-run --Werror firmware/main/*.c firmware/components/*/s
 
 ```bash
 
-# App – Testpaket tests/app/ entsteht in Task_12
+# App – Testpaket tests/app/ (Task_12)
 cd tests/app && flutter test                     # alle
 cd tests/app && flutter test test/<datei>_test.dart   # eine Datei
+cd tests/app && DICTULA_SCREENSHOTS=build/screenshots flutter test test/ui/screenshots_test.dart   # PNGs 390x844 hell/dunkel mit Roboto für den Design-Abgleich
+uv run python tools/scripts/gen_design_tokens.py   # app/lib/ui/theme/tokens.g.dart aus docs/design/tokens.json neu erzeugen
+cd app && flutter build apk --debug                # baut die App (Gerätetest: adb install)
 ```
 
 Befehle, die erst mit einem Task entstehen, trägt der jeweilige Agent hier nach, sobald sie laufen.
@@ -104,11 +107,12 @@ Eine Aufgabe ist fertig, wenn mechanisch prüfbar gilt:
 
 ## Teststruktur
 
+- App-Tests nutzen `FakeDevice`/`FakeCentral` (`tests/app/test/support/`): simuliertes Gerät hinter `ByteLink`, das Antworten wie die Firmware in MTU-Stücke zerlegt und Verlust, Umordnung und Trennung nachstellen kann. Echte BLE-Verbindungen prüft nur der Gerätetest am Handy.
 - Namensschema: C `tests/firmware/test_<modul>.c`, Python `tests/tools/test_<modul>.py`, Dart `tests/app/test/<bereich>/<name>_test.dart`.
 - `tests/firmware/support/nor_sim.c` simuliert den W25Q128 (1→0, Erase auf 0xFF, Stromausfall nach N Operationen mit halb programmierten Bytes und halb gelöschten Sektoren); `test_dlog.c` schneidet an jeder Operation eines Szenarios den Strom ab.
 - ADPCM-Orakel: `tests/vectors/audio/ima_adpcm_ref.{json,h}` aus `audioop` (Python 3.12) – neu erzeugen nur mit `uv run --python 3.12 --no-project python tools/scripts/gen_adpcm_vectors.py`. C-Tests finden Vektoren über das Include-Verzeichnis `tests/vectors`.
 - Jede `tests/firmware/test_*.c` wird automatisch ein eigenes CTest-Programm (Glob in `tests/firmware/CMakeLists.txt`) mit eigenem `main()` (`UNITY_BEGIN/RUN_TEST/UNITY_END`). Gemeinsame Fakes liegen in `tests/firmware/support/`. Der Kern wird dort mit `-Wall -Wextra -Werror -Wconversion` gebaut.
-- Protokoll-Vektoren `tests/vectors/protocol/frames.{json,h}` erzeugt `tools/scripts/gen_proto_vectors.py` unabhängig vom CLI-Code (nur struct + zlib); C (`test_proto.c`) und Python (`test_proto.py`) prüfen dieselben Bytes, Dart folgt in Task_12. Ogg-Ausgabe wird mit `mutagen` (Dev-Abhängigkeit, eigene Ogg-Implementierung) als Orakel geprüft.
+- Protokoll-Vektoren `tests/vectors/protocol/frames.{json,h}` erzeugt `tools/scripts/gen_proto_vectors.py` unabhängig vom CLI-Code (nur struct + zlib); C (`test_proto.c`), Python (`test_proto.py`) und Dart (`tests/app/test/protocol/frame_test.dart`) prüfen dieselben Bytes. Ogg-Ausgabe wird mit `mutagen` (Dev-Abhängigkeit, eigene Ogg-Implementierung) als Orakel geprüft.
 - Testvektoren: ein Ordner pro Thema (`tests/vectors/protocol/`, `tests/vectors/flash/`, `tests/vectors/audio/`); Dateien werden nie stillschweigend geändert, Änderungen gelten als Protokolländerung.
 - Zeit wird immer injiziert (keine echte Uhr in Unit-Tests).
 

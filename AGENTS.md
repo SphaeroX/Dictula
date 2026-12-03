@@ -32,8 +32,8 @@ cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/
 cd firmware; ..\tools\scripts\idf.ps1 build     # Firmware bauen (PowerShell-Wrapper, setzt ESP-IDF v6.1.1 + Python 3.12)
 cd firmware; ..\tools\scripts\idf.ps1 -p COM5 flash   # Flashen über USB-Serial-JTAG; Log: tools/scripts/serial_capture.py (docs/testing.md)
 uv run clang-format --dry-run --Werror <dateien>    # C-Format prüfen
-cd tests/app && flutter test                     # App-Tests (ab Task_12)
-cd app && flutter analyze && dart format --set-exit-if-changed .   # App Lint/Format (ab Task_12)
+cd tests/app && flutter test                     # App-Tests
+cd app && flutter analyze && dart format --set-exit-if-changed .   # App Lint/Format
 ```
 
 Gezielte Einzeltests und weitere Befehle: `docs/testing.md`.
