@@ -17,6 +17,7 @@ String buildTranscriptMarkdown(
   required DateTime start,
   required bool estimated,
   required DateTime transcribedAt,
+  double? asrSeconds,
 }) {
   // Zeilen, die nur aus '---' bestehen, würden das Frontmatter beenden → Gedankenstrich.
   final body = text.split('\n').map((l) => l.trim() == '---' ? '—' : l).join('\n');
@@ -31,6 +32,8 @@ String buildTranscriptMarkdown(
       'model: ${_q(model)}\n'
       'language: "de"\n'
       'transcribed_at: ${_q(_iso(transcribedAt))}\n'
+      '${asrSeconds == null ? '' : 'asr_seconds: ${asrSeconds.toStringAsFixed(1)}\n'}'
+      '${asrSeconds == null ? '' : 'realtime_factor: ${(asrSeconds / r.durationS).toStringAsFixed(2)}\n'}'
       '---\n\n'
       '$body\n';
 }

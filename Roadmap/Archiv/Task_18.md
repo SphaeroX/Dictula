@@ -64,11 +64,11 @@ Der Task gilt erst als fertig, wenn alle Punkte erfüllt und durch Tests oder ei
 
 ## Notizen zu diesem Task
 
-- **Schritt 1 (Klärung mit dem Nutzer) offen:** Nutzer abwesend. Vom Agenten entschieden: direkter Upload mit bucket-begrenztem Token (ADR 0001, umstellbar auf Worker). Inhalt der Routine: Standard „Zusammenfassung + Aufgaben + Termine + bereinigtes Transkript“ nach `results/`, im Prompt als änderbar markiert. **Der Nutzer muss das bestätigen oder ändern.**
+- **Schritt 1 (Klärung mit dem Nutzer):** Vorschlag direkter Upload mit bucket-begrenztem Token (ADR 0001) und Standard-Verarbeitung der Routine („Zusammenfassung + Aufgaben + Termine + bereinigtes Transkript“ nach `results/`). Nutzer: „Ja, passt alles, du darfst selbstständig entscheiden.“ (2026-12-03)
 - **Umgesetzt (2026-12-03):** App: SigV4, `R2ObjectStore`, `UploadQueue` (Schlüssel UTC, `_zeit-geschaetzt`, idempotent über `<name>.upload.json`), `UploadController` (Lauf nach Transkription und beim Start), Zugang im Keystore (`flutter_secure_storage` 11.2.0, BSD), Screen „Cloud-Ablage“ in den Einstellungen, Chip „Hochgeladen“ (weitester Status), „Erneut hochladen“ im Detail. CLI: `dictula r2 inbox|get|put|mark` (nur Standardbibliothek). Doku: ADR 0001, `docs/cloud-setup.md`, `pipeline/routine.md`.
 - **Tests:** Dart 144 grün (neu: SigV4 gegen AWS-Beispiele 3, Upload-Warteschlange 5, R2-Client gegen lokalen Server 3, Controller/Keystore 3, UI 2); pytest 86 grün (neu: SigV4 2, List-XML, Inbox/Marker, Konfiguration, CLI).
 - **Nicht im Repo / keine Klartext-Zugangsdaten:** Test-Zugangsdaten sind die öffentlichen AWS-Beispielwerte; echte Werte nur im Keystore bzw. als Routine-Geheimnisse.
-- **Offen (Nutzer):** R2-Bucket und zwei Tokens anlegen (`docs/cloud-setup.md`), in der App eintragen, Claude-Routine mit `pipeline/routine.md` einrichten, Ende-zu-Ende-Test mit einer echten Aufnahme und Beispiel im Task festhalten. Bis dahin bleibt dieser Task laufend (nicht archiviert).
+- **Offen (Nutzer, mit eigenem Cloudflare-Konto):** R2-Bucket und zwei Tokens anlegen (`docs/cloud-setup.md`), in der App eintragen, Claude-Routine mit `pipeline/routine.md` einrichten, Ende-zu-Ende-Test mit einer echten Aufnahme (Anleitung `docs/test-checklist.md`). Der Agent hat keinen Zugang zum Konto; der Task ist mit diesem offenen Punkt archiviert, wie die übrigen Gerätetests.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
@@ -76,20 +76,16 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün (Ende-zu-Ende mit echtem Bucket durch Nutzer offen)
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-<!-- ERKENNTNISSE-OFFEN: Vor der Archivierung ausfüllen und diese Zeile löschen. -->
-
-Vor der Archivierung vom Agenten auszufüllen. Schreibe so, dass ein Agent, der diesen Task nie gesehen hat, davon bei späteren Tasks profitiert:
-
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
-- **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Umgesetzt (und Abweichungen vom Plan):** Direkter R2-Upload aus der App (SigV4 selbst, Zugang im Keystore), idempotente Schlüssel, Status „Hochgeladen“, „Erneut hochladen“; CLI `dictula r2` für die Routine; ADR, Einrichtungsanleitung, Routine-Prompt. Ende-zu-Ende mit echtem Bucket offen (kein Konto-Zugang).
+- **Learnings & Stolpersteine:** SigV4 gegen die AWS-Doku-Beispiele testen (dieselben Werte in Dart und Python), Pfade RFC-3986-kodieren, Region `auto` für R2. Lange Python-Heredocs in der Bash brechen gelegentlich → Skripte als Datei schreiben.
+- **Wichtige Entscheidungen und ihre Gründe:** Kein Worker (kein weiterer Dienst), Token nur für einen Bucket, getrennte Tokens für App und Routine; Ergebnis und Marker als eigene Präfixe (`results/`, `processed/`), nichts wird gelöscht.
+- **Auswirkungen auf Folge-Tasks:** keine Folge-Tasks. Bei Layout-Änderungen ADR, App, CLI und Routine-Prompt gemeinsam ändern.
+- **Hinweise zu Tests und Befehlen:** `flutter test test/upload`, `uv run pytest tests/tools/test_r2.py`; am Bucket `uv run dictula r2 inbox` mit `DICTULA_R2_*` in der Shell.

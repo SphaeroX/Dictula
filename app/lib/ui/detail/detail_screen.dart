@@ -1,5 +1,5 @@
 /// Aufnahme-Detail (abgenommene Screens 4–5, docs/design.md): kleine App-Bar mit Teilen,
-/// PlayerBar, Status, Transkript (Platzhalter bis Task_17), Details, Löschen mit Bestätigung.
+/// PlayerBar, Status, Transkript (Task_17), Hochgeladen/Erneut hochladen (Task_18), Details, Löschen mit Bestätigung.
 library;
 
 import 'package:flutter/material.dart';

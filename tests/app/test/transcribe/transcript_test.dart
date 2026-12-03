@@ -65,6 +65,20 @@ void main() {
     expect(parsed.model, 'm"x');
   });
 
+  test('Rechenzeit der Erkennung im Frontmatter (Echtzeitfaktor am Handy ablesbar)', () {
+    final md = buildTranscriptMarkdown(
+      rec(),
+      text: 'x',
+      model: 'm',
+      start: DateTime.utc(2026),
+      estimated: false,
+      transcribedAt: DateTime.utc(2026),
+      asrSeconds: 12.34,
+    );
+    expect(md, contains('asr_seconds: 12.3\n'));
+    expect(md, contains('realtime_factor: 0.09\n')); // 12,34 s / 134 s
+  });
+
   test('lesen: Text und Modell aus der Datei', () {
     final md = buildTranscriptMarkdown(
       rec(),

@@ -64,6 +64,8 @@ void main() {
     expect(s.recordings.map((r) => r.recId), [1, 2]);
     expect(s.state, SyncState.idle);
     expect(g.calls, ['start', 'stop']);
+    expect(s.lastSyncSummary, startsWith('2 Aufnahmen · '));
+    expect(s.lastSyncSummary, contains('KB/s'));
     expect(c.devices['AA:BB']!.recordings.every((r) => r.synced), isTrue);
     conn.dispose();
     s.dispose();

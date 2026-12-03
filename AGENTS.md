@@ -53,6 +53,7 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/design.md](docs/design.md) – Lies das, bevor du an der Oberfläche der App arbeitest (abgenommene Tokens, Komponenten, Screens).
 - [docs/flash-format.md](docs/flash-format.md) – Lies das, bevor du den Aufnahmespeicher (`dlog`) oder das Auslesen anfasst.
 - [docs/protocol.md](docs/protocol.md) – Lies das, bevor du Protokoll, Zeitbasis, einen Transport (USB/BLE) oder die Gegenseite in CLI/App anfasst.
+- [docs/test-checklist.md](docs/test-checklist.md) – Lies das, wenn Hardware- oder Handy-Prüfungen anstehen (offene Tests des Nutzers).
 - [docs/cloud-setup.md](docs/cloud-setup.md) – Lies das, bevor du Upload, Bucket-Layout oder die Claude-Routine (`pipeline/routine.md`) anfasst.
 - `docs/adr/` – Architekturentscheidungen (z. B. 0001 R2-Upload).
 - `docs/research/` – Theorie-Aufarbeitungen der Research-Tasks; lesen, bevor du das jeweilige Modul änderst.

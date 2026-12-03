@@ -1,0 +1,60 @@
+# Prüfliste für die Tests am echten Gerät und Handy
+
+> Wann lesen: wenn du (Nutzer) Gerät und App selbst ausprobierst, oder wenn ein Agent wissen will, welche Hardware-Prüfungen noch offen sind. Alles, was ohne Hände, Ohren oder Handy ging, ist automatisch getestet (ctest, pytest, flutter test) und am Gerät über USB geprüft (Notizen in `Roadmap/Archiv/`).
+
+Ergebnisse bitte kurz notieren (z. B. in einer Nachricht an den Agenten); er trägt sie in die Tasks ein. Befehle im Repo-Ordner in PowerShell; das Gerät hängt an COM5.
+
+## 0. Vorbereitung
+
+1. **Windows-Bluetooth zurücksetzen:** Bluetooth am PC aus- und wieder einschalten (oder PC neu starten). Der PC koppelte nach dem Test „Kopplung löschen“ nicht mehr neu – ein Windows-Problem, die Firmware ist nicht betroffen (Task_16).
+2. **App aufs Handy:** USB-Debugging am Handy an, Handy per USB anschließen, dann:
+   ```powershell
+   cd app; flutter build apk --release --split-per-abi --target-platform android-arm64; adb install -r build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
+   ```
+3. Gerät aufladen (USB). Firmware-Stand prüfen: `uv run dictula status --port COM5` → „Firmware-Build 12“.
+
+## 1. Gerät allein (Tasks 03–11)
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 1.1 | LEDs | Kurz drücken | grün kurz-lang-kurz (80/120/80 ms) |
+| 1.2 | Aufnahme | 1 s halten, sprechen, loslassen | während Halten grün flackernd, dann rot 1×/s; nach Loslassen grün 300 ms |
+| 1.3 | Zu kurz | Haltezeit kürzer als 1 s stellen (`uv run dictula config --port COM5 set hold_ms=500`), 0,7 s drücken | rot kurz-lang-kurz (verworfen); danach `set hold_ms=1000` |
+| 1.4 | Hörprobe | `uv run dictula dump-pcm --port COM5 --seconds 10 --out probe.wav`, dabei sprechen, `probe.wav` anhören | Sprache verständlich, kein Brummen/Knacken |
+| 1.5 | Links/Rechts | `uv run dictula dump-pcm --port COM5 --seconds 10 --stereo --out lr.wav`, nacheinander linkes und rechtes Mikro antippen | Antippen links im linken Kanal, rechts im rechten |
+| 1.6 | Erstes Wort | Aufnahme mit sofortigem Sprechen beim Drücken, `uv run dictula pull --port COM5 --out recordings`, `.opus` abspielen | erstes Wort vollständig (Pre-Roll) |
+| 1.7 | Wecken aus Light Sleep | Gerät vom PC trennen, 50× einzeln kurz drücken (je ein paar Sekunden Pause) | jedes Mal Status-Muster; danach an USB `uv run dictula console --port COM5 BATT --until BATT` → `sleeps` > 0 |
+| 1.8 | 24-h-Standby | voll laden, 24 h ohne USB liegen lassen, dann eine Aufnahme | Gerät reagiert normal; Akkustand in der App ca. 97 % (geschätzt) |
+| 1.9 | Tiefschlaf + Bewegung | `uv run dictula config --port COM5 set sleep_mode=DEEP_IMU`, abstecken, 60 s ruhig liegen lassen, hochnehmen, gleich drücken und halten | Aufnahme startet (~0,4 s Verzögerung nach dem Hochnehmen) |
+| 1.10 | Fehl-Wakes | im Tiefschlaf-Modus einen Tag in Tasche/auf dem Tisch | wenig unnötiges Aufwachen; sonst Empfindlichkeit in der App auf „Niedrig“ |
+| 1.11 | Dreifachklick | 3× kurz innerhalb 1,5 s drücken | grün blinkt alle 2 s für 2 min (Pairing-Fenster) |
+
+Danach wieder `uv run dictula config --port COM5 set sleep_mode=LIGHT_BUTTON`, falls gewünscht.
+
+## 2. App (Tasks 12–19)
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 2.1 | Koppeln | App öffnen → „Gerät suchen“, am Gerät Dreifachklick, Dictula antippen, Android-Dialog bestätigen | „Gekoppelt … Uhrzeit wurde übertragen“; an USB zeigt `uv run dictula status --port COM5` „Uhr synchronisiert“ |
+| 2.2 | Wiederverbinden | App schließen und neu öffnen, am Gerät kurz drücken | Pille „Dictula-xxxx · verbunden“ innerhalb von ~15 s |
+| 2.3 | Sync | ein paar Aufnahmen machen (zusammen ruhig 10–30 min), App öffnen, kurz drücken | Aufnahmen erscheinen, Snackbar „N Aufnahmen synchronisiert“; Zahnrad → „Letzter Sync“ zeigt **KB/s** (bitte notieren; PC: ~50 KB/s) |
+| 2.4 | Abbruch | während eines Syncs Bluetooth am Handy aus, wieder an, kurz drücken | Sync setzt fort, keine doppelten oder kaputten Aufnahmen |
+| 2.5 | Hintergrund | Sync starten, Bildschirm sperren | Benachrichtigung „Aufnahmen werden synchronisiert …“, Sync läuft zu Ende |
+| 2.6 | Wiedergabe | Aufnahme antippen, abspielen, Schieber, ±10 s | Ton korrekt, Springen funktioniert |
+| 2.7 | Teilen / Löschen | Teilen-Symbol; „Löschen“ bestätigen (einmal verbunden, einmal mit Gerät außer Reichweite) | Teilen-Menü; Aufnahme verschwindet und kommt beim nächsten Sync nicht wieder |
+| 2.8 | Spracherkennung | Zahnrad → „Spracherkennung“ → Modell laden (670 MB, WLAN), danach 5 echte Diktate | Chip „Transkribiert“, Text im Detail; **Echtzeitfaktor** steht im Transkript (`realtime_factor` in der `.md`, z. B. über „Teilen“ ansehen) – bitte notieren, auch ob das Handy warm wird |
+| 2.9 | Gerät & Energie | Zahnrad → „Gerät & Energie“: Haltezeit, Schlafmodus, Empfindlichkeit, Wachfenster ändern; Gerät neu starten (USB ab/an) | Werte bleiben erhalten |
+| 2.10 | Akku ist voll | nach vollem Laden „Akku ist voll“ | Akku 100 % |
+| 2.11 | Firmware-Update | Testbild `firmware\build_fw10\dictula.bin` (Build 13) und `firmware\build\dictula.bin` (Build 12) aufs Handy kopieren; Zahnrad → „Gerät & Energie“ → „Firmware-Update“ → „Datei wählen“ → Build 13, danach zurück auf Build 12 | Fortschritt mit KB/s, „Aktualisiert: Build 12 → 13“, danach „13 → 12“ (Fehlen die Dateien: `cd firmware; ..\tools\scripts\idf.ps1 -B build_fw10 -DDICTULA_FW_BUILD=13 build`) |
+| 2.12 | Kopplung löschen | „Kopplung löschen“ bestätigen, danach wie 2.1 neu koppeln | Einrichtung startet, neu koppeln klappt |
+
+## 3. Cloud und Claude-Routine (Task_18)
+
+1. Bucket und zwei Tokens anlegen: `docs/cloud-setup.md`, Schritt 1.
+2. In der App: Zahnrad → „Cloud-Ablage“ → Werte eintragen → Speichern.
+3. Eine Aufnahme machen, syncen, transkribieren lassen → Chip „Hochgeladen“.
+4. Am PC (Werte nur in der Shell setzen, siehe `docs/cloud-setup.md`, Schritt 3): `uv run dictula r2 inbox` → zeigt `inbox/…/…_r0000xx.md`.
+5. Claude-Routine mit `pipeline/routine.md` einrichten (Geheimnisse `DICTULA_R2_*`), einmal laufen lassen → `results/…md` erscheint, `uv run dictula r2 inbox` ist danach leer.
+
+---
+Pflege: Erledigte Prüfungen in den Task-Notizen festhalten und hier abhaken oder entfernen; neue Hardware-Prüfungen hier ergänzen.

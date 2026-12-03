@@ -330,6 +330,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   widget.onDevice!();
                 },
               ),
+            if (widget.sync?.lastSyncSummary != null)
+              ListTile(
+                leading: const Icon(Icons.speed_rounded),
+                title: const Text('Letzter Sync'),
+                subtitle: Text(widget.sync!.lastSyncSummary!),
+              ),
             if (widget.onCloud != null)
               ListTile(
                 leading: const Icon(Icons.cloud_outlined),

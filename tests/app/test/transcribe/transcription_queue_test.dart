@@ -54,7 +54,7 @@ void main() {
     expect(e.seen, [1, 2, 3]);
     final t = await q.transcriptOf(rec(2));
     expect(t!.text, 'Text 2');
-    expect(File('${dir.path}/dictula_r000002.md').existsSync(), isTrue);
+    expect(File('${dir.path}/dictula_r000002.md').readAsStringSync(), contains('asr_seconds: '));
   });
 
   test('Fehler einer Datei blockiert nicht, Wiederholung höchstens 3-mal', () async {

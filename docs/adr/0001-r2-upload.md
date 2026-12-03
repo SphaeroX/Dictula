@@ -1,6 +1,6 @@
 # ADR 0001: Upload nach Cloudflare R2 direkt mit Bucket-Token
 
-- **Status:** angenommen (Task_18, 2026-12-03); vom Agenten entschieden, weil der Nutzer abwesend war. Der Nutzer kann auf den Worker-Weg umstellen, ohne dass sich das Bucket-Layout ändert.
+- **Status:** angenommen (Task_18, 2026-12-03); vom Agenten vorgeschlagen, vom Nutzer bestätigt: „Ja, passt alles, du darfst selbstständig entscheiden.“ (2026-12-03) Ein späterer Wechsel auf den Worker-Weg ändert das Bucket-Layout nicht.
 - **Kontext:** Die App muss Transkript (`.md`) und Audio jeder Aufnahme in die Cloud bringen, damit eine Claude-Routine sie verarbeitet. Möglich sind (a) direkter Upload über die S3-API von R2 mit einem auf einen Bucket begrenzten API-Token oder (b) ein Cloudflare Worker, der kurzlebige, signierte Upload-URLs ausstellt.
 
 ## Entscheidung

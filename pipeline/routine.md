@@ -1,7 +1,7 @@
 # Claude-Routine: Dictula-Diktate verarbeiten
 
 > Prompt für eine geplante Claude-Routine (z. B. stündlich oder morgens). Einrichtung: `docs/cloud-setup.md`, Abschnitt 4.
-> **Offen (Nutzer):** Was genau mit den Diktaten passieren soll, ist noch nicht festgelegt. Unten steht ein Standard (Zusammenfassung + Aufgaben); Abschnitt „Verarbeitung“ nach Wunsch ändern.
+> **Festgelegt:** Standard-Verarbeitung (Zusammenfassung, Aufgaben, Termine, bereinigtes Transkript nach `results/`), vom Nutzer bestätigt: „Ja, passt alles, du darfst selbstständig entscheiden.“ (2026-12-03) Abschnitt „Verarbeitung“ kann jederzeit angepasst werden.
 
 ## Umgebung
 

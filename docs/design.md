@@ -122,7 +122,7 @@ Touch-Ziele ≥ 48 dp. Icons: Material Symbols Rounded, Outline, 24 dp (Chips 16
 |---|---|---|
 | Aufnahmeliste + Sync | normal mit Sync-Fortschritt; leer; Gerät nicht erreichbar (Banner + FAB „Synchronisieren“) | AppBar groß + Geräte-Pille, Speicherzeile, SyncProgress, RecordingTile mit StatusChip, Banner, Extended FAB |
 | Aufnahme-Detail | mit Transkript; wird transkribiert (Busy-Chip + Fortschritt); Lösch-Dialog | AppBar klein (Zurück, Teilen, Mehr), PlayerBar, StatusChip, Transkript (`body-large`), Metadaten-Liste, Tonal „Erneut hochladen“, Danger „Löschen“, Dialog |
-| Einrichtung / Pairing | 1 Geste erklären (Dreifachklick); 2 Suche/Kopplung; 3 Erfolg + R2-Felder (Platzhalter bis Task_18); Fehler (Fenster geschlossen) | Schritt-Punkte, Geräte-Illustration aus Flächen, Gefunden-Karte mit Spinner, SyncProgress, TextField, Banner, Filled/Text-Buttons |
+| Einrichtung / Pairing | 1 Geste erklären (Dreifachklick); 2 Suche/Kopplung; 3 Erfolg + Hinweis auf die Cloud-Ablage (Felder als Vorschau; eingerichtet wird über Einstellungen → „Cloud-Ablage“, Task_18); Fehler (Fenster geschlossen) | Schritt-Punkte, Geräte-Illustration aus Flächen, Gefunden-Karte mit Spinner, SyncProgress, TextField, Banner, Filled/Text-Buttons |
 
 ### Gerät & Energie (Task_15, abgenommen 2026-12-03, https://claude.ai/artifact/P8k2qmni4vnLCLwNYpq7a5)
 

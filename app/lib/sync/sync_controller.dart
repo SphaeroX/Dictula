@@ -164,6 +164,15 @@ class SyncController extends ChangeNotifier {
     }
   }
 
+  /// Für die Einstellungen: „2 Aufnahmen · 1,2 MB · 48,3 KB/s“ (Durchsatz am Handy ablesbar).
+  String? get lastSyncSummary {
+    final r = lastResult;
+    if (r == null) return null;
+    final mb = (r.bytesRead / 1024 / 1024).toStringAsFixed(1).replaceAll('.', ',');
+    final kbs = r.kbPerSecond.toStringAsFixed(1).replaceAll('.', ',');
+    return '${r.pulled} ${r.pulled == 1 ? 'Aufnahme' : 'Aufnahmen'} · $mb MB · $kbs KB/s';
+  }
+
   Future<void> reload() async {
     recordings = await store.list();
     _notify();

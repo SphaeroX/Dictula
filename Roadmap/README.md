@@ -23,7 +23,7 @@ Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten st
 
 ## Aktueller Status
 
-Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erledigt. Auf Anweisung des Nutzers („alle Tasks nacheinander abarbeiten, ich bin eine Weile weg“) laufen die Firmware-Tasks weiter, während die Design-Tasks 01/02 auf die Abnahme warten.
+Stand: 2026-12-03 – alle 19 Tasks erledigt. Offen sind nur Prüfungen, die Hände, Ohren, Handy oder das Cloudflare-Konto des Nutzers brauchen: gesammelt in `docs/test-checklist.md`.
 
 | Task | Titel | Status |
 |---|---|---|
@@ -44,7 +44,7 @@ Stand: 2026-12-02 – Task_01 als Entwurf vorgelegt (Abnahme offen), Task_03 erl
 | 15 | Screen „Gerät & Energie“ entwerfen (Abnahme) | erledigt |
 | 16 | App: Gerät & Energie | erledigt (Bedienung am Handy durch Nutzer offen) |
 | 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
-| 18 | R2-Upload und Claude-Routine | Code fertig; wartet auf Nutzer (R2-Zugang, Routine-Inhalt, Ende-zu-Ende-Test) |
+| 18 | R2-Upload und Claude-Routine | erledigt (Ende-zu-Ende mit echtem R2-Bucket durch Nutzer offen) |
 | 19 | OTA A/B mit Rollback | erledigt (Update aus der App am Handy durch Nutzer offen) |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
@@ -89,7 +89,7 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_12]** App unter `app/`, Tests unter `tests/app/` (66). BLE über `universal_ble` hinter `DictulaCentral`/`ByteLink`; Fake-Gerät für Tests in `tests/app/test/support/`. Theme nur aus `docs/design/tokens.json` (Generator `tools/scripts/gen_design_tokens.py`). Kein Android-Handy am Entwicklungs-PC: Gerätetests der App macht der Nutzer.
 - **[Task_13]** App-Sync wie `dictula pull` (Dateien + JSON im App-Ordner `recordings/`, keine DB). **Durchsatz am Zielhandy: noch nicht gemessen** (kein Handy am PC) – Nutzer misst beim ersten Sync (Erwartung ~50 KB/s wie am PC). Ogg-Ausgabe von CLI und App ist byte-gleich (gemeinsamer Vektor).
 - **[Task_17]** Spracherkennung offline mit sherpa-onnx + Parakeet-TDT v3 (Modell 670 MB, Download in der App). Ergebnis `<name>.md` mit Frontmatter neben der Audiodatei. PC-Referenz: wortgleich, Echtzeitfaktor 0,24. Release-APK arm64 45,5 MB.
-- **[Task_18]** Upload direkt nach R2 mit bucket-begrenztem Token (ADR 0001), Zugang im Keystore. Routine-Prompt `pipeline/routine.md` mit Standard-Verarbeitung; Inhalt und Ende-zu-Ende-Test brauchen den Nutzer.
+- **[Task_18]** Upload direkt nach R2 mit bucket-begrenztem Token (ADR 0001), Zugang im Keystore. Routine-Prompt `pipeline/routine.md` mit Standard-Verarbeitung (vom Nutzer bestätigt); Ende-zu-Ende-Test braucht das Cloudflare-Konto des Nutzers.
 - **[Task_19]** Firmware-Update über das Protokoll mit Rollback: `dictula ota` (USB 101 KB/s, BLE 16 KB/s), Fortsetzen nach Abbruch, defektes Image → Rollback (am Gerät belegt). USB-Empfangspuffer 4,5 KB. `FW_BUILD` = 9.
 - **[Task_16]** Screen „Gerät & Energie“ fertig; neue Befehle BATTERY_FULL/UNPAIR. **Windows-PC koppelt derzeit nicht neu** (Fehler im Windows-Bluetooth-Stack, mit Task_11-Firmware gegengeprüft) → Bluetooth am PC aus/an oder Neustart; die Firmware ist nicht betroffen.
 
@@ -97,7 +97,7 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 
 Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkungen, kleinere Details. Wird laufend ergänzt.
 
-- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Task_15 wurde nach Task_17–19 (Code) abgenommen; Task_16 und der App-Teil von Task_19 folgten danach. Sichtprüfung LEDs/Button aus Task_03 und manueller Bedientest aus Task_04 und Hörprobe/L-R-Test aus Task_05 Aufnahme per echtem Button aus Task_07 sowie 50/50-Button-Wake und 24-h-Standby ohne USB aus Task_09 der DEEP_IMU-Praxistest (Bewegung, Schwelle) aus Task_10 der Dreifachklick (Pairing) aus Task_11 sowie aus Task_12 die Pairing-LED (grünes Blinken im Fenster) und die Kopplung mit dem Handy und aus Task_13/14 Sync/Durchsatz/Wiedergabe sowie aus Task_17 Modell-Download und Echtzeitfaktor am Handy stehen noch aus (Nutzer abwesend).
+- **[Task_01/Task_03]** Abweichung von der strikten Reihenfolge auf Anweisung des Nutzers: Design-Tasks warten auf Abnahme, Firmware-Tasks laufen weiter. Task_15 wurde nach Task_17–19 (Code) abgenommen; Task_16 und der App-Teil von Task_19 folgten danach. Alle noch offenen Hardware-, Handy- und Cloud-Prüfungen stehen in `docs/test-checklist.md`.
 - Kein Akkuspannungs-Messpfad und kein Lade-Status-Pin: Akkustand ist nur eine Software-Schätzung (±20–30 %).
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.

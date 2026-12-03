@@ -78,7 +78,9 @@ class TranscriptionQueue {
       current = r.recId;
       onChange?.call();
       try {
+        final sw = Stopwatch()..start();
         final text = await engine.transcribe(r, store.mediaFile(r).path);
+        final asrSeconds = sw.elapsedMilliseconds / 1000;
         final times = estimateStartTimes(await store.list(), nowS: _now().millisecondsSinceEpoch ~/ 1000);
         final t = times[r.recId]!;
         final md = buildTranscriptMarkdown(
@@ -88,6 +90,7 @@ class TranscriptionQueue {
           start: DateTime.fromMillisecondsSinceEpoch(t.s * 1000, isUtc: true),
           estimated: t.estimated,
           transcribedAt: _now(),
+          asrSeconds: asrSeconds,
         );
         final tmp = File('${_md(r).path}.tmp');
         await tmp.writeAsString(md, flush: true);
