@@ -56,7 +56,6 @@ Verbindlich für alle Oberflächen-Tasks (Regeln: [AGENTS.md](AGENTS.md), Abschn
 - **Design-System:** abgenommen 2026-12-03: https://claude.ai/artifact/FZRB2zEAxE3FTC3CgxK2z6 (Werte: `docs/design.md`, `docs/design/tokens.json`)
 - **Gerät & Energie (Task_15):** Entwurf (nicht abgenommen): https://claude.ai/artifact/P8k2qmni4vnLCLwNYpq7a5
 - **Kern-Screens (Aufnahmeliste + Sync, Aufnahme-Detail, Pairing/Einrichtung):** abgenommen 2026-12-03: https://claude.ai/artifact/1jfWL8Mv6CoXr4M2FHHEpf
-- **Screen „Gerät & Energie“:** noch nicht abgenommen – entsteht in Task_15.
 
 ## Taskübergreifende Entwicklungsinfos
 
