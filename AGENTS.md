@@ -55,6 +55,7 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/protocol.md](docs/protocol.md) – Lies das, bevor du Protokoll, Zeitbasis, einen Transport (USB/BLE) oder die Gegenseite in CLI/App anfasst.
 - [docs/test-checklist.md](docs/test-checklist.md) – Lies das, wenn Hardware- oder Handy-Prüfungen anstehen (offene Tests des Nutzers).
 - [docs/cloud-setup.md](docs/cloud-setup.md) – Lies das, bevor du Upload, Bucket-Layout oder die Claude-Routine (`pipeline/routine.md`) anfasst.
+- [docs/release.md](docs/release.md) – Lies das, bevor du ein App-Release baust oder Workflow bzw. Android-Signatur änderst (Secrets, Tags, Schlüssel).
 - `docs/adr/` – Architekturentscheidungen (z. B. 0001 R2-Upload).
 - `docs/research/` – Theorie-Aufarbeitungen der Research-Tasks; lesen, bevor du das jeweilige Modul änderst.
 - [Roadmap/AGENTS.md](Roadmap/AGENTS.md) – Lies das, bevor du einen Task anlegst oder abarbeitest.

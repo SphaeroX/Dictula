@@ -1,0 +1,118 @@
+# Baut die Android-App, signiert sie mit dem Release-Schlüssel und legt bei
+# einem Tag v* ein GitHub-Release an. Einrichtung und Secrets: docs/release.md
+name: App-Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.47.9"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Analyse
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+      - name: App-Tests
+        working-directory: tests/app
+        run: |
+          flutter pub get
+          flutter test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Version bestimmen
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="$(grep -E '^version:' app/pubspec.yaml | sed -E 's/version: *([^+]+).*/\1/')-dev"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "number=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Keystore bereitstellen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!v}" ]]; then echo "::error::Secret für $v fehlt (docs/release.md)"; exit 1; fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "DICTULA_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "DICTULA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "DICTULA_KEY_ALIAS=$KEY_ALIAS"
+            echo "DICTULA_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: APKs bauen (signiert)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi \
+            --build-name "${{ steps.version.outputs.name }}" \
+            --build-number "${{ steps.version.outputs.number }}"
+
+      - name: Signatur prüfen und umbenennen
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          mkdir -p dist
+          for f in app/build/app/outputs/flutter-apk/app-*-release.apk; do
+            "$apksigner" verify --print-certs "$f" | grep -q "CN=Android Debug" \
+              && { echo "::error::$f ist mit dem Debug-Schlüssel signiert"; exit 1; }
+            abi="$(basename "$f" | sed -E 's/app-(.*)-release.apk/\1/')"
+            cp "$f" "dist/dictula-${{ steps.version.outputs.name }}-$abi.apk"
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Keystore entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictula-apk-${{ steps.version.outputs.name }}
+          path: dist/
+
+      - name: GitHub-Release anlegen
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Dictula $GITHUB_REF_NAME" \
+            --generate-notes

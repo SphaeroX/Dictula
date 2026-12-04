@@ -143,6 +143,7 @@ Flutter, nur Android, Struktur `app/lib/{ble,protocol,sync,storage,player,transc
 - **Upload (Task_18):** `upload/` – direkter Upload nach Cloudflare R2 über die S3-API mit bucket-begrenztem Token (ADR `docs/adr/0001-r2-upload.md`), SigV4 selbst implementiert. Zugang nur im Android Keystore (`flutter_secure_storage`, BSD). Je Aufnahme `.md` + Audio unter `inbox/JJJJ/MM/`, Schlüssel einmal festgelegt und in `<name>.upload.json` gemerkt (idempotent). Läuft nach jeder fertigen Transkription und beim Start. Einrichtung: `docs/cloud-setup.md`; Gegenstück für die Claude-Routine: `uv run dictula r2 …` (`tools/dictula_cli/r2.py`, Prompt `pipeline/routine.md`).
 - **Gerät & Energie (Task_16):** `settings/device_settings.dart` liest/setzt CONFIG 1–5 mit denselben Grenzen wie die Firmware (`clampConfig`), zeigt Firmware/Speicher/Akku, merkt sich den zuletzt gelesenen Stand (SharedPreferences) für die Anzeige ohne Verbindung, `BATTERY_FULL` und `UNPAIR` (Protokoll 0x0A/0x0B). Screen `ui/settings/device_settings_screen.dart` (Einstellungen → „Gerät & Energie“).
 - **Firmware-Update in der App (Task_19):** `settings/firmware_update.dart` + `ui/settings/firmware_update_tile.dart` im Screen „Gerät & Energie“: Datei wählen (`file_picker`, MIT), `DeviceClient.ota`, Neustart abwarten, Build-Nummer vergleichen (gleiche Nummer = Rollback).
+- **Release:** GitHub Actions `.github/workflows/app-release.yml` baut bei Tag `v*` signierte APKs (split per ABI) und legt ein GitHub-Release an; Signatur über Umgebungsvariablen bzw. `android/key.properties`, sonst Debug-Schlüssel. Details: `docs/release.md`.
 - **Theme:** `ui/theme/tokens.g.dart` wird von `tools/scripts/gen_design_tokens.py` aus `docs/design/tokens.json` erzeugt (nie von Hand ändern), `ui/theme/theme.dart` baut daraus ColorScheme, TextTheme (Roboto), Komponenten-Themes und `DictulaColors` (Statusfarben).
 
 ## Bedienung und LED-Muster
@@ -196,6 +197,7 @@ Schleifenmuster bleiben unter 10 % Einschaltdauer (Test `test_every_pattern_has_
 ```
 firmware/          ESP-IDF: main/, components/{dictula_core,dictula_hal,audio,transport_ble,transport_usb,transport_wifi,ota}, test_host/, test_hil/
 app/               Flutter (Android)
+.github/workflows/ app-release.yml (signierte APKs, GitHub-Release)
 tools/dictula_cli/ Python: pull, dump-pcm, flash-inspect, ota, bench (Referenz-Client bis die App steht)
 docs/hardware/     schematic.png, mechanics/ (STLs, ScanRuler), Bring-up-Checkliste, Strommessungen
 docs/              architecture.md, protocol.md, flash-format.md, adr/
