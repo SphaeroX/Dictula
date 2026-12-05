@@ -23,6 +23,9 @@ class FakeCentral implements DictulaCentral {
   int connectCalls = 0;
   Duration scanDelay = Duration.zero;
 
+  /// Wird gesetzt, hängt connect, bis der Completer erfüllt wird (Gerät schläft, Android-Timeout).
+  Completer<void>? connectGate;
+
   @override
   Future<void> ensureReady() async {
     if (problem != null) throw BleUnavailable(problem!);
@@ -40,6 +43,7 @@ class FakeCentral implements DictulaCentral {
   @override
   Future<ByteLink> connect(String id, {bool pair = false}) async {
     connectCalls++;
+    if (connectGate != null) await connectGate!.future;
     final d = devices[id];
     if (d == null || !advertising) throw const DeviceUnreachable();
     if (pair && !pairingWindowOpen) throw const PairingRejected();

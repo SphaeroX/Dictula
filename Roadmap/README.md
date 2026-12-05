@@ -23,7 +23,7 @@ Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten st
 
 ## Aktueller Status
 
-Stand: 2026-12-03 – alle 19 Tasks erledigt. Offen sind nur Prüfungen, die Hände, Ohren, Handy oder das Cloudflare-Konto des Nutzers brauchen: gesammelt in `docs/test-checklist.md`.
+Stand: 2026-12-05 – Tasks 01–19 erledigt. Neue Wünsche des Nutzers (2026-12-05) als Task_20–23 angelegt: Design-Abnahme für Notizverwaltung/Modellwahl/KI-Titel, Mehrfachauswahl + Ordner, wählbare Spracherkennung, KI-Assistent (Gemma) für Titel und Ordner. Vorrecherche: `docs/research/Task_22-23-vorrecherche-modelle.md`. Ohne Task behoben: App-Start ohne Wartezeit auf das Gerät, fehlende `INTERNET`-Berechtigung im Release-Manifest (Ursache für „Laden fehlgeschlagen“). Offene Handy-/Hardware-Prüfungen: `docs/test-checklist.md`.
 
 | Task | Titel | Status |
 |---|---|---|
@@ -46,6 +46,10 @@ Stand: 2026-12-03 – alle 19 Tasks erledigt. Offen sind nur Prüfungen, die Hä
 | 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
 | 18 | R2-Upload und Claude-Routine | erledigt (Ende-zu-Ende mit echtem R2-Bucket durch Nutzer offen) |
 | 19 | OTA A/B mit Rollback | erledigt (Update aus der App am Handy durch Nutzer offen) |
+| 20 | Notizen verwalten, Modellwahl und KI-Titel entwerfen (Abnahme) | offen |
+| 21 | App: Mehrfachauswahl, Teilen, Löschen und Ordner | offen |
+| 22 | Spracherkennung: Modell wählbar (Research) | offen |
+| 23 | KI-Assistent: automatischer Titel und Ordner-Sortierung (Research) | offen |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
 
@@ -92,6 +96,8 @@ Globale Informationen, Architekturentscheidungen und Wissen, das für das gesamt
 - **[Task_18]** Upload direkt nach R2 mit bucket-begrenztem Token (ADR 0001), Zugang im Keystore. Routine-Prompt `pipeline/routine.md` mit Standard-Verarbeitung (vom Nutzer bestätigt); Ende-zu-Ende-Test braucht das Cloudflare-Konto des Nutzers.
 - **[Task_19]** Firmware-Update über das Protokoll mit Rollback: `dictula ota` (USB 101 KB/s, BLE 16 KB/s), Fortsetzen nach Abbruch, defektes Image → Rollback (am Gerät belegt). USB-Empfangspuffer 4,5 KB. `FW_BUILD` = 9.
 - **[Task_16]** Screen „Gerät & Energie“ fertig; neue Befehle BATTERY_FULL/UNPAIR. **Windows-PC koppelt derzeit nicht neu** (Fehler im Windows-Bluetooth-Stack, mit Task_11-Firmware gegengeprüft) → Bluetooth am PC aus/an oder Neustart; die Firmware ist nicht betroffen.
+
+- **[2026-12-05]** Release-Manifest braucht Berechtigungen, die Debug implizit hat (`INTERNET`); Test `tests/app/test/android/manifest_test.dart`. Der App-Start wartet nicht mehr auf den Bluetooth-Connect (`DeviceConnection.loadPaired`).
 
 ## Auffälligkeiten & Details
 

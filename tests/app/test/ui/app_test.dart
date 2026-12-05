@@ -1,4 +1,6 @@
 // App-Gerüst: ohne gekoppeltes Gerät Einrichtung, sonst Startscreen mit Geräte-Pille.
+import 'dart:async';
+
 import 'package:dictula/app.dart';
 import 'package:dictula/ble/device_connection.dart';
 import 'package:dictula/ble/device_registry.dart';
@@ -71,6 +73,21 @@ void main() {
     await settle(t);
     expect(find.text('GERÄT'), findsOneWidget);
     expect(find.text('Build 8'), findsOneWidget);
+    k.dispose();
+  });
+
+  testWidgets('Gerät nicht erreichbar → Startscreen sofort, Verbindung läuft im Hintergrund', (t) async {
+    final c = FakeCentral()..bonded.add('AA:BB');
+    c.connectGate = Completer<void>();
+    await DeviceRegistry().save('AA:BB', 'Dictula-4892');
+    final k = conn(c);
+    await t.pumpWidget(DictulaApp(central: c, connection: k));
+    await settle(t);
+    expect(find.text('Aufnahmen'), findsWidgets);
+    expect(find.text('Dictula koppeln'), findsNothing);
+    c.connectGate!.complete();
+    await settle(t);
+    expect(find.text('Dictula-4892 · verbunden'), findsOneWidget);
     k.dispose();
   });
 }

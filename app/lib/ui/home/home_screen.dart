@@ -2,12 +2,15 @@
 /// Speicherzeile, Sync-Fortschritt, Aufnahmen nach Tagen, Leer- und Fehlerzustand.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../ble/device_connection.dart';
 import '../../protocol/messages.dart';
 import '../../storage/recording.dart';
 import '../../sync/sync_controller.dart';
+import '../../transcribe/model_manager.dart';
 import '../../transcribe/transcription_controller.dart';
 import '../../upload/upload_controller.dart';
 import '../format.dart';
@@ -313,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           : p != null
                           ? 'Modell wird geladen … ${(p * 100).round()} %'
                           : tr.downloadError != null
-                          ? 'Laden fehlgeschlagen – tippen zum Fortsetzen'
+                          ? 'Laden fehlgeschlagen (${downloadErrorText(tr.downloadError!)}) – tippen zum Fortsetzen'
                           : 'Modell laden (ca. 670 MB, WLAN empfohlen)',
                     ),
                     onTap: tr.modelReady || p != null ? null : widget.onDownloadModel,
@@ -416,3 +419,12 @@ class _Empty extends StatelessWidget {
     );
   }
 }
+
+/// Kurzer, verständlicher Grund für einen fehlgeschlagenen Modell-Download.
+String downloadErrorText(Object e) => switch (e) {
+  SocketException() => 'Keine Internetverbindung',
+  ModelChecksumException() => 'Datei beschädigt, wird neu geladen',
+  FileSystemException() => 'Speicher voll oder nicht beschreibbar',
+  HttpException(:final message) => message,
+  _ => e.toString(),
+};

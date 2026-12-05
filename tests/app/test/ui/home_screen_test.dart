@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:dictula/ble/device_connection.dart';
 import 'package:dictula/ble/device_registry.dart';
 import 'package:dictula/storage/recording_store.dart';
+import 'package:dictula/transcribe/transcription_controller.dart';
+import 'package:dictula/transcribe/transcription_queue.dart';
 import 'package:dictula/sync/sync_controller.dart';
 import 'package:dictula/ui/format.dart';
 import 'package:dictula/ui/home/home_screen.dart';
@@ -13,6 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_central.dart';
+
+class _NoEngine implements SpeechEngine {
+  @override
+  String get modelName => 'fake';
+  @override
+  Future<String> transcribe(Recording r, String path) async => '';
+}
 
 List<List<int>> packets(int n) => [
   for (var i = 0; i < n; i++) [0x78, for (var k = 0; k < 40; k++) (i + k) & 0xFF],
@@ -125,5 +134,21 @@ void main() {
     expect(dayLabel(DateTime(2026, 12, 3, 1), now), 'HEUTE');
     expect(dayLabel(DateTime(2026, 12, 2, 23), now), 'GESTERN');
     expect(dayLabel(DateTime(2026, 11, 30, 21), now), 'MO., 30.11.');
+  });
+
+  testWidgets('Modell-Download fehlgeschlagen → Einstellungen nennen den Grund', (t) async {
+    final conn = DeviceConnection(FakeCentral(), DeviceRegistry());
+    final tr = TranscriptionController(RecordingStore(dir), _NoEngine(), modelReadyCheck: () async => false);
+    await t.runAsync(() => tr.downloadModel((_) async => throw const SocketException('Failed host lookup')));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: DictulaTheme.light(),
+        home: HomeScreen(connection: conn, transcription: tr, onPair: () {}, onDownloadModel: () {}),
+      ),
+    );
+    await t.tap(find.byTooltip('Einstellungen'));
+    await settle(t, 3);
+    expect(find.textContaining('Laden fehlgeschlagen'), findsOneWidget);
+    expect(find.textContaining('Keine Internetverbindung'), findsOneWidget);
   });
 }

@@ -90,10 +90,16 @@ class _DictulaAppState extends State<DictulaApp> {
     final up = widget.upload;
     if (tr != null) tr.addListener(_afterTranscription);
     _startPipeline(tr, up);
-    (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.start()).whenComplete(() {
+    // Startscreen erscheint, sobald Liste und gekoppeltes Gerät geladen sind; der
+    // Verbindungsversuch läuft im Hintergrund (Gerät schläft meist, Timeout dauert).
+    (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.loadPaired()).whenComplete(() {
       if (!mounted) return;
       setState(() => _started = true);
-      if (widget.connection.state == LinkState.none) _openPairing();
+      if (widget.connection.state == LinkState.none) {
+        _openPairing();
+      } else {
+        widget.connection.connect();
+      }
     });
   }
 

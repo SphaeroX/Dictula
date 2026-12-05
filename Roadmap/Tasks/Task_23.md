@@ -1,0 +1,81 @@
+# Task_23: KI-Assistent: automatischer Titel und Ordner-Sortierung (Research)
+
+> ## ⚠️ PFLICHT – BEVOR DU IRGENDETWAS ANDERES TUST
+>
+> 1. **Lies als Allererstes die Datei `AGENTS.md` im übergeordneten Ordner `Roadmap/`** (von hier: `../AGENTS.md`) und befolge sie strikt.
+> 2. **Deine allererste Aktion** ist, diese Datei in `RUN_Task_23.md` umzubenennen, um den Task als laufend zu markieren. Das passiert **noch bevor irgendein Code geschrieben** wird.
+
+## Ziel
+
+Nach der Transkription bekommt jede Aufnahme lokal auf dem Handy einen kurzen Titel und – falls Auto-Sortieren aktiv ist – einen Ordner aus den vorhandenen Ordnern des Nutzers.
+
+## Kontext & Abhängigkeiten
+
+- **Voraussetzung:** Task_21 und Task_22 archiviert.
+- **Relevantes Vorwissen:** Vorrecherche `docs/research/Task_22-23-vorrecherche-modelle.md` (Favorit: `flutter_edge_ai` + Gemma 4 E2B `.litertlm`, JSON-Schema mit Ordner-Enum). Neue Abhängigkeit → Begründung in `docs/architecture.md`.
+
+## Umfang
+
+**Gehört dazu:**
+
+- `TextAssistant`-Interface (Fake für Tests) mit `suggest(transcript, folders) → {title, folder}`.
+- Einbindung der gewählten Laufzeit, Modell-Download in den Einstellungen (wie ASR).
+- Schritt in der Pipeline nach der Transkription, vor dem Upload; Titel und Ordner im Frontmatter.
+- Einstellungen: Auto-Titel, Auto-Sortieren; manuelle Änderung wird nie überschrieben.
+
+**Gehört nicht dazu:**
+
+- Zusammenfassungen (macht die Claude-Routine).
+
+## Research vorab
+
+Ausgangspunkt ist die Vorrecherche `docs/research/Task_22-23-vorrecherche-modelle.md`. Vor dem ersten Code (aber nach der `RUN_`-Umbenennung) die dort als „unverifiziert“ markierten Werte mit Primärquellen prüfen.
+
+- **Zu klärende Fragen:** Welche Laufzeit (`flutter_edge_ai` mit LiteRT-LM vs. llama.cpp) und welches Gemma-Modell (Gemma 4 E2B, Gemma 3 1B) liefern auf dem Handy des Nutzers brauchbare deutsche Titel und eine zuverlässige Ordnerwahl? minSdk 30 und arm64-only akzeptabel? Gated Download/Token nötig? RAM und Zeit pro Notiz? Prompt und JSON-Schema; Testorakel (feste Beispieltranskripte mit erwarteten Ordnern).
+- **Freigabe durch den Nutzer vor der Umsetzung:** ja – Modellliste, Größen und Lizenzen vorlegen
+
+Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/research/Task_23-<thema>.md`, Testorakel ableiten, Link hier eintragen: **Aufarbeitung:** (offen)
+
+## Umsetzungsschritte
+
+1. Research vorab, Freigabe.
+2. Tests mit Fake-Assistent für Pipeline, Persistenz, „manuell schlägt automatisch“; dann umsetzen.
+3. Laufzeit einbinden, Parser für die JSON-Antwort mit Fallback (ungültiger Ordner → Unsortiert).
+4. Am Handy prüfen (Nutzer), Zeit pro Notiz notieren.
+5. Doku.
+
+## Tests
+
+- Parser: gültige/ungültige JSON-Antwort, unbekannter Ordner, zu langer Titel.
+- Pipeline-Reihenfolge Transkription → Assistent → Upload, Fehler blockiert den Upload nicht.
+
+## Akzeptanzkriterien
+
+- Titel und Ordner erscheinen automatisch nach der Transkription (Fake-Tests), am Handy durch Nutzer bestätigt.
+- Alle Tests grün.
+
+## Offene Fragen / Annahmen
+
+- Gemma 4 E2B braucht ca. 2,6 GB Download; ist das für den Nutzer in Ordnung, oder lieber ein kleineres Modell?
+
+## Notizen zu diesem Task
+
+Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
+
+## Abschluss-Checkliste
+
+Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
+
+- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
+- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+
+## Erkenntnisse für Folge-Agenten
+
+- **Umgesetzt (und Abweichungen vom Plan):**
+- **Learnings & Stolpersteine:**
+- **Wichtige Entscheidungen und ihre Gründe:**
+- **Auswirkungen auf Folge-Tasks:**
+- **Hinweise zu Tests und Befehlen:**
