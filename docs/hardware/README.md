@@ -17,6 +17,8 @@ Die Platine ist gefertigt und final (Diktiergerät V3, EasyEDA-Projekt). Nichts 
 | `mechanics/Gehaeuse_V2_Schnitte.png` | Schnitte des Gehäuses V2 über dem Scan (Passkontrolle) |
 | `mechanics/Gehaeuse_Schale.stl`, `Gehaeuse_Boden.stl` | altes Gehäuse (~45 × 28 × 13 mm), ersetzt: ließ sich nicht montieren (USB-Fenster und Tasteröffnung in den Stirnwänden einer einteiligen Schale) |
 
+Renderbilder und Video für die README liegen in `docs/media/hardware/` und entstehen mit `tools/scripts/render_media.py` aus den Gehäuse-STLs und dem ausgerichteten Platinen-Scan (Aufruf und Wegwerf-venv im Kopf des Skripts; pyrender ist bewusst keine Projektabhängigkeit).
+
 Weitere Dateien entstehen hier während der Umsetzung, z. B. `bring-up.md` (Task_03) und Strommessungen (Task_09/10).
 
 ## Gehäuse V2

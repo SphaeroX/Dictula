@@ -119,7 +119,7 @@ packages:
       path: "../../app"
       relative: true
     source: path
-    version: "0.1.0+1"
+    version: "0.2.0+2"
   dinja:
     dependency: transitive
     description:

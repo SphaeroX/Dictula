@@ -76,6 +76,7 @@ uv run clang-format --dry-run --Werror firmware/main/*.c firmware/components/*/s
 cd tests/app && flutter test                     # alle
 cd tests/app && flutter test test/<datei>_test.dart   # eine Datei
 cd tests/app && DICTULA_SCREENSHOTS=build/screenshots flutter test test/ui/screenshots_test.dart   # PNGs 390x844 hell/dunkel mit Roboto für den Design-Abgleich
+cd tests/app && DICTULA_README_SHOTS=../../docs/media/app flutter test test/ui/readme_screenshots_test.dart   # App-Bilder der README (docs/media/app/) neu rendern
 uv run python tools/scripts/gen_design_tokens.py   # app/lib/ui/theme/tokens.g.dart aus docs/design/tokens.json neu erzeugen
 uv run python tools/scripts/gen_ogg_vectors.py     # Ogg-Opus-Referenz (CLI) für CLI- und App-Test neu erzeugen
 cd tests/app && DICTULA_ASR_MODEL=<Ordner mit encoder/decoder/joiner.int8.onnx, tokens.txt> flutter test test/transcribe/sherpa_integration_test.dart   # echte Erkennung (Windows-DLL aus sherpa_onnx_windows), sonst übersprungen
