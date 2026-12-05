@@ -60,5 +60,20 @@ Danach wieder `uv run dictula config --port COM5 set sleep_mode=LIGHT_BUTTON`, f
 4. Am PC (Werte nur in der Shell setzen, siehe `docs/cloud-setup.md`, Schritt 3): `uv run dictula r2 inbox` → zeigt `inbox/…/…_r0000xx.md`.
 5. Claude-Routine mit `pipeline/routine.md` einrichten (Geheimnisse `DICTULA_R2_*`), einmal laufen lassen → `results/…md` erscheint, `uv run dictula r2 inbox` ist danach leer.
 
+## 4. Gehäuse V2 (Druck und Passprobe)
+
+Dateien und Montagefolge: `docs/hardware/README.md`, Abschnitt „Gehäuse V2“. Druck mit 0,6-mm-Düse, ohne Stützen.
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 4.1 | Platine einlegen | Akku und Platine von oben ins Unterteil legen | liegt plan auf Leiste und Eckpfeiler, USB-Buchse im Ausschnitt, kaum seitliches Spiel, Kabel nicht gequetscht |
+| 4.2 | Deckel | Deckel lose aufsetzen und andrücken | schließt bündig ohne Spalt; Platine klappert nicht (sonst Maß notieren: Spalt oder Spiel) |
+| 4.3 | Taster | Kappe und Taster einsetzen, Deckel auf, 20× drücken | klarer Klick, Kappe kommt jedes Mal zurück, klemmt nicht; Gerät startet normal (Taster nicht dauerhaft gedrückt) |
+| 4.4 | USB | USB-C-Kabel einstecken | rastet vollständig ein, Laden und `uv run dictula status --port COM5` funktionieren |
+| 4.5 | Mikrofone | Hörprobe wie 1.4 und Links/Rechts wie 1.5 im geschlossenen Gehäuse | Sprache verständlich, beide Kanäle ähnlich laut, kein Dröhnen |
+| 4.6 | LEDs | kurz drücken | Statusmuster durch den Deckel erkennbar (sonst helleres Filament oder Fenster nachrüsten) |
+
+Erst nach 4.1–4.4 den Deckel verkleben.
+
 ---
 Pflege: Erledigte Prüfungen in den Task-Notizen festhalten und hier abhaken oder entfernen; neue Hardware-Prüfungen hier ergänzen.
