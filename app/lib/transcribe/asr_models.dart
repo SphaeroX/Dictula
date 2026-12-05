@@ -1,4 +1,4 @@
-/// Wählbare Spracherkennung (Task_22): Katalog, aktives Modell (SharedPreferences), Laden und
+/// Wählbare Modelle (Spracherkennung Task_22, KI-Assistent Task_23): Katalog, aktives Modell (SharedPreferences), Laden und
 /// Löschen je Modell mit Fortschritt und Fehlergrund für den Screen „Spracherkennung“.
 library;
 
@@ -13,6 +13,7 @@ class AsrModels extends ChangeNotifier {
     this.catalog = asrCatalog,
     Future<void> Function(AsrModelSpec, void Function(double))? download,
     this.onBusy,
+    this.prefsKey = 'asr_model',
   }) : _download = download ?? ((s, p) => manager.ensure(s, onProgress: p, retries: 5));
 
   final ModelManager manager;
@@ -22,7 +23,8 @@ class AsrModels extends ChangeNotifier {
   /// Während eines Downloads (Foreground Service an/aus, damit Android ihn nicht abbricht).
   final Future<void> Function(bool busy)? onBusy;
 
-  static const _key = 'asr_model';
+  /// SharedPreferences-Schlüssel des aktiven Modells (eigener je Katalog).
+  final String prefsKey;
 
   late AsrModelSpec _active = catalog.first;
   final Set<String> _ready = {};
@@ -37,7 +39,7 @@ class AsrModels extends ChangeNotifier {
   Object? errorOf(AsrModelSpec s) => _errors[s.name];
 
   Future<void> init() async {
-    final name = (await SharedPreferences.getInstance()).getString(_key);
+    final name = (await SharedPreferences.getInstance()).getString(prefsKey);
     _active = catalog.firstWhere((s) => s.name == name, orElse: () => catalog.first);
     await _refresh();
   }
@@ -54,7 +56,7 @@ class AsrModels extends ChangeNotifier {
 
   Future<void> select(AsrModelSpec s) async {
     _active = s;
-    await (await SharedPreferences.getInstance()).setString(_key, s.name);
+    await (await SharedPreferences.getInstance()).setString(prefsKey, s.name);
     _notify();
   }
 

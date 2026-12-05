@@ -145,4 +145,17 @@ void main() {
     expect(b.objects.keys.where((k) => k.endsWith('_3.md')), hasLength(1));
     expect(await q.isUploaded(rec(7)), isTrue);
   });
+
+  test('zurückgehaltene Aufnahmen (KI-Assistent noch offen) werden erst später hochgeladen', () async {
+    await addWithTranscript(rec(1));
+    await addWithTranscript(rec(2));
+    var hold = {1};
+    final b = FakeBucket();
+    final q = UploadQueue(store, b, holdBack: (r) => hold.contains(r.recId));
+    expect(await q.runOnce(), 1);
+    expect(b.objects.keys.where((k) => k.contains('r000001')), isEmpty);
+    hold = {};
+    expect(await q.runOnce(), 1);
+    expect(b.objects.keys.where((k) => k.contains('r000001')), isNotEmpty);
+  });
 }

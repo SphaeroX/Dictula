@@ -87,6 +87,21 @@ void main() {
       expect(m2.active, same(b));
     });
 
+    test('eigener Schlüssel: zwei Kataloge stören sich nicht (Spracherkennung, KI-Assistent)', () async {
+      final a = fake('a'), b = fake('b');
+      final asr = AsrModels(ModelManager(dir), catalog: [a, b]);
+      final llm = AsrModels(ModelManager(dir), catalog: [a, b], prefsKey: 'llm_model');
+      await asr.init();
+      await llm.init();
+      await llm.select(b);
+      final asr2 = AsrModels(ModelManager(dir), catalog: [a, b]);
+      await asr2.init();
+      expect(asr2.active, same(a));
+      final llm2 = AsrModels(ModelManager(dir), catalog: [a, b], prefsKey: 'llm_model');
+      await llm2.init();
+      expect(llm2.active, same(b));
+    });
+
     test('unbekanntes gespeichertes Modell → Standard', () async {
       SharedPreferences.setMockInitialValues({'asr_model': 'gibt-es-nicht'});
       final a = fake('a');

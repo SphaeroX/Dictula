@@ -11,8 +11,19 @@ import '../theme/theme.dart';
 import '../widgets/section_label.dart';
 
 class SpeechSettingsScreen extends StatelessWidget {
-  const SpeechSettingsScreen({super.key, required this.models, this.onChanged, this.footer});
+  const SpeechSettingsScreen({
+    super.key,
+    required this.models,
+    this.onChanged,
+    this.footer,
+    this.title = 'Spracherkennung',
+    this.section = 'MODELL FÜR TRANSKRIPTE',
+    this.hint = 'Alle Modelle laufen offline auf dem Handy. Ein Wechsel gilt für neue Aufnahmen.',
+  });
   final AsrModels models;
+  final String title;
+  final String section;
+  final String hint;
 
   /// Nach Laden oder Wechsel des aktiven Modells (Warteschlange neu starten).
   final VoidCallback? onChanged;
@@ -23,16 +34,16 @@ class SpeechSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Spracherkennung')),
+      appBar: AppBar(title: Text(title)),
       body: ListenableBuilder(
         listenable: models,
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, 0, DictulaSpace.s4, DictulaSpace.s8),
           children: [
-            const SectionLabel('MODELL FÜR TRANSKRIPTE'),
+            SectionLabel(section),
             for (final s in models.catalog) ...[_card(context, s), const SizedBox(height: DictulaSpace.s3)],
             Text(
-              'Alle Modelle laufen offline auf dem Handy. Ein Wechsel gilt für neue Aufnahmen.',
+              hint,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),

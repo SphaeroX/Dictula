@@ -26,13 +26,17 @@ String objectBaseKey(Recording r, DateTime startUtc, {required bool estimated}) 
 }
 
 class UploadQueue {
-  UploadQueue(this.store, this.bucket, {DateTime Function()? now, this.extraFields}) : _now = now ?? DateTime.now;
+  UploadQueue(this.store, this.bucket, {DateTime Function()? now, this.extraFields, this.holdBack})
+    : _now = now ?? DateTime.now;
 
   final RecordingStore store;
   final ObjectStore bucket;
 
   /// Zusätzliche Frontmatter-Felder je Aufnahme (Titel, Ordner, KI-Anweisung; Task_21).
   final Map<String, String> Function(Recording)? extraFields;
+
+  /// Noch nicht hochladen (KI-Assistent hat Titel/Ordner noch nicht vorgeschlagen; Task_23).
+  final bool Function(Recording)? holdBack;
   final DateTime Function() _now;
   int? current;
 
@@ -57,7 +61,7 @@ class UploadQueue {
 
   Future<List<Recording>> pending() async => [
     for (final r in await store.list())
-      if (_md(r).existsSync() && !await isUploaded(r)) r,
+      if (_md(r).existsSync() && !(holdBack?.call(r) ?? false) && !await isUploaded(r)) r,
   ];
 
   Future<String> _keyFor(Recording r) async {

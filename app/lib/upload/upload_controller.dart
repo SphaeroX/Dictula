@@ -8,11 +8,19 @@ import 'cloud_config.dart';
 import 'upload_queue.dart';
 
 class UploadController extends ChangeNotifier {
-  UploadController(this.store, this.configStore, {ObjectStore Function(R2Config)? bucketFor, this.extraFields})
-    : bucketFor = bucketFor ?? R2ObjectStore.new;
+  UploadController(
+    this.store,
+    this.configStore, {
+    ObjectStore Function(R2Config)? bucketFor,
+    this.extraFields,
+    this.holdBack,
+  }) : bucketFor = bucketFor ?? R2ObjectStore.new;
 
   /// Titel, Ordner und KI-Anweisung je Aufnahme fürs Frontmatter (Task_21).
   final Map<String, String> Function(Recording)? extraFields;
+
+  /// Aufnahmen, die noch auf den KI-Assistenten warten (Task_23).
+  final bool Function(Recording)? holdBack;
 
   final RecordingStore store;
   final CloudConfigStore configStore;
@@ -29,7 +37,8 @@ class UploadController extends ChangeNotifier {
   R2Config? get config => _config;
   bool isUploaded(int recId) => _done.contains(recId);
 
-  UploadQueue? _queue() => _config == null ? null : UploadQueue(store, bucketFor(_config!), extraFields: extraFields);
+  UploadQueue? _queue() =>
+      _config == null ? null : UploadQueue(store, bucketFor(_config!), extraFields: extraFields, holdBack: holdBack);
 
   Future<void> init() async {
     _config = await configStore.load();

@@ -1,0 +1,16 @@
+{
+  "_comment": "Testorakel für Task_23: erfundene Beispieldiktate (keine echten Aufnahmen) mit dem Ordner, den ein Mensch wählen würde.",
+  "folders": [
+    {"name": "Einkauf", "description": "Einkaufslisten, Besorgungen, Lebensmittel"},
+    {"name": "Arbeit", "description": "Beruf, Kollegen, Projekte, Meetings"},
+    {"name": "Ideen", "description": "App-Ideen, Projekte für die Freizeit, Basteln"},
+    {"name": "Gesundheit", "description": "Arzttermine, Sport, Medikamente"}
+  ],
+  "cases": [
+    {"text": "Einkaufsliste für Samstag, Milch, Haferflocken und zwei Paprika, außerdem Brot vom Bäcker.", "folder": "Einkauf"},
+    {"text": "Morgen im Meeting mit Anna das Budget für das Projekt Phoenix ansprechen und die Folien bis Donnerstag fertig machen.", "folder": "Arbeit"},
+    {"text": "Idee für eine App: ein kleines Diktiergerät, das die Notizen automatisch in Ordner sortiert. Vielleicht mit einem ESP32 bauen.", "folder": "Ideen"},
+    {"text": "Den Termin beim Zahnarzt auf Dienstag verschieben und danach eine Runde laufen gehen.", "folder": "Gesundheit"}
+  ],
+  "min_correct": 3
+}

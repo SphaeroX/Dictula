@@ -34,7 +34,7 @@ Ausgangspunkt ist die Vorrecherche `docs/research/Task_22-23-vorrecherche-modell
 - **Zu klärende Fragen:** Welche Laufzeit (`flutter_edge_ai` mit LiteRT-LM vs. llama.cpp) und welches Gemma-Modell (Gemma 4 E2B, Gemma 3 1B) liefern auf dem Handy des Nutzers brauchbare deutsche Titel und eine zuverlässige Ordnerwahl? minSdk 30 und arm64-only akzeptabel? Gated Download/Token nötig? RAM und Zeit pro Notiz? Prompt und JSON-Schema; Testorakel (feste Beispieltranskripte mit erwarteten Ordnern).
 - **Freigabe durch den Nutzer vor der Umsetzung:** ja – Modellliste, Größen und Lizenzen vorlegen
 
-Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/research/Task_23-<thema>.md`, Testorakel ableiten, Link hier eintragen: **Aufarbeitung:** (offen)
+Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/research/Task_23-<thema>.md`, Testorakel ableiten, Link hier eintragen: **Aufarbeitung:** `docs/research/Task_23-ki-assistent.md`
 
 ## Umsetzungsschritte
 
@@ -56,9 +56,13 @@ Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/
 
 ## Offene Fragen / Annahmen
 
-- Gemma 4 E2B braucht ca. 2,6 GB Download; ist das für den Nutzer in Ordnung, oder lieber ein kleineres Modell?
+- Erledigt: Der Nutzer hat am 2026-12-05 geschrieben: „Also muss jetzt kein Gemma-Model von Google sein, sondern halt Models, die sich dazu eignen …“. Gewählt wurde Qwen3.5 (1,3 bzw. 0,5 GB).
 
 ## Notizen zu diesem Task
+
+- **Freigabe:** Der Nutzer hat geschrieben „Machen wir soweit alles fertig …“ (2026-12-05). Hinweis des Nutzers: Pixel 11 mit TPU. Ein NPU-Modell (Gemma 4 E2B Tensor G6) ist als Folgearbeit vorgesehen.
+- **Neue Abhängigkeit:** `llamadart` ^0.25.1 (MIT). Begründung in `docs/architecture.md` und in der Aufarbeitung.
+- **Tests:** 11 Assistent-Tests, 1 Upload-Zurückhalten, 1 Einstellungs-Screen, 1 Katalog-Schlüssel, dazu die Integration mit beiden echten Modellen (je 3 von 4). Insgesamt 238 grün.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
@@ -66,16 +70,16 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-- **Umgesetzt (und Abweichungen vom Plan):**
-- **Learnings & Stolpersteine:**
+- **Umgesetzt (und Abweichungen vom Plan):** llamadart statt flutter_edge_ai und Qwen3.5 statt Gemma (Begründung in der Aufarbeitung). Titel im Detail-Screen noch nicht editierbar, ein manueller Titel ist vorbereitet (`LibraryController.setTitle`). Der Ordner-Status „Wird sortiert …“ hat keinen eigenen Chip.
+- **Learnings & Stolpersteine:** llamadart lädt die Native-Laufzeit auch für `flutter test` unter Linux, Integrationstests mit echtem Modell gehen also auf dem Host. In Widget-Tests liegt Inhalt unterhalb des 600-px-Fensters: vor `tap` `ensureVisible` aufrufen.
 - **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
+- **Auswirkungen auf Folge-Tasks:** Task_24 (Sync per Knopf bei geschlossener App) stößt dieselbe Kette an: Sync, Transkription, Assistent, Upload.
 - **Hinweise zu Tests und Befehlen:**

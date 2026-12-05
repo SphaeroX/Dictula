@@ -38,6 +38,7 @@ class HomeScreen extends StatefulWidget {
     this.onFolders,
     this.onMoved,
     this.onSpeech,
+    this.onAssistant,
     this.now = DateTime.now,
   });
 
@@ -49,6 +50,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Öffnet den Screen „Spracherkennung“ (Task_22); ohne: Modell direkt laden.
   final VoidCallback? onSpeech;
+
+  /// Öffnet die Einstellungen „KI-Assistent“ (Task_23).
+  final VoidCallback? onAssistant;
 
   /// Öffnet die Ordnerverwaltung.
   final VoidCallback? onFolders;
@@ -522,6 +526,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? null
                         : widget.onDownloadModel,
                   );
+                },
+              ),
+            if (widget.onAssistant != null)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('KI-Assistent'),
+                subtitle: const Text('Titel und Sortierung auf dem Handy'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onAssistant!();
                 },
               ),
             if (widget.onFolders != null)

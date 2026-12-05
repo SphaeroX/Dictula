@@ -144,6 +144,7 @@ Touch-Ziele ≥ 48 dp. Icons: Material Symbols Rounded, Outline, 24 dp (Chips 16
 | Verschieben | Bottom-Sheet mit „Unsortiert“, den Ordnern (Ordner mit KI-Anweisung tragen ein Funken-Icon und „Wird an Claude weitergegeben“) und „Neuer Ordner …“. |
 | Ordner-Screen | Kleine App-Bar „Ordner“ mit dem Knopf „Ordner anlegen“. In der Liste stehen Name, Zweck und „An Claude: …“, rechts ein Lösch-Knopf. Der Dialog hat die Felder Name, „Wofür?“ und „Anweisung an Claude (optional)“. |
 | Spracherkennung (Task_22) | Kleine App-Bar „Spracherkennung“, Abschnitt „MODELL FÜR TRANSKRIPTE“. Je Modell eine Karte mit Name, „Zweck · Größe“, Status (Aktiv in `primary`), 4-dp-Fortschritt, Fehlergrund in `error` und den Knöpfen Filled „Laden“, Outlined „Verwenden“ und Text „Als aktiv wählen“. Löschen per IconButton mit Dialog. |
+| KI-Assistent (Task_23) | Gleicher Aufbau wie „Spracherkennung“ (Abschnitt „SPRACHMODELL“), darunter „AUTOMATISCH“ als Karte mit zwei `SwitchListTile`s und Outlined „Jetzt bearbeiten“ mit Funken-Icon. Zahnrad-Menü: Eintrag „KI-Assistent“. |
 | Löschen (mehrere) | Dialog „N Aufnahmen löschen?“, Abbrechen / Löschen. |
 
 ---

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'assistant/note_assistant.dart';
 import 'ble/central.dart';
 import 'ble/device_connection.dart';
 
@@ -22,6 +23,7 @@ import 'transcribe/transcription_controller.dart';
 import 'settings/device_settings.dart';
 import 'settings/firmware_update.dart';
 import 'ui/settings/firmware_update_tile.dart';
+import 'ui/settings/assistant_settings_screen.dart';
 import 'ui/settings/speech_settings_screen.dart';
 import 'ui/cloud/cloud_settings_screen.dart';
 import 'ui/settings/device_settings_screen.dart';
@@ -47,7 +49,15 @@ class DictulaApp extends StatefulWidget {
     this.library,
     this.shareFiles,
     this.asr,
+    this.assistant,
+    this.llm,
+    this.assistantSettings,
   });
+
+  /// KI-Assistent: Titel und Ordner nach der Transkription, vor dem Upload (Task_23).
+  final AssistantRunner? assistant;
+  final AsrModels? llm;
+  final AssistantSettings? assistantSettings;
 
   /// Wählbare Spracherkennung (Task_22).
   final AsrModels? asr;
@@ -141,16 +151,40 @@ class _DictulaAppState extends State<DictulaApp> {
       await tr.init();
       await tr.run();
     }
+    await widget.assistant?.run();
     await up?.run();
   }
 
   int? _lastTranscribing;
 
-  /// Nach jeder fertigen Erkennung hochladen.
+  /// Nach jeder fertigen Erkennung hochladen; mit KI-Assistent erst, wenn die Warteschlange leer
+  /// ist (Spracherkennung und Sprachmodell nicht gleichzeitig im Speicher), dann Assistent → Upload.
   void _afterTranscription() {
     final now = widget.transcription!.current;
-    if (_lastTranscribing != null && now != _lastTranscribing) widget.upload?.run();
+    if (_lastTranscribing != null && now != _lastTranscribing) {
+      if (widget.assistant == null) {
+        widget.upload?.run();
+      } else if (now == null) {
+        _assistThenUpload();
+      }
+    }
     _lastTranscribing = now;
+  }
+
+  Future<void> _assistThenUpload() async {
+    await widget.assistant?.run();
+    await widget.upload?.run();
+  }
+
+  void _openAssistant() {
+    final llm = widget.llm;
+    final settings = widget.assistantSettings;
+    if (llm == null || settings == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => AssistantSettingsScreen(models: llm, settings: settings, onRunNow: _assistThenUpload),
+      ),
+    );
   }
 
   void _openDevice() {
@@ -306,6 +340,7 @@ class _DictulaAppState extends State<DictulaApp> {
               onFolders: widget.library != null ? _openFolders : null,
               onMoved: _afterMove,
               onSpeech: widget.asr != null ? _openSpeech : null,
+              onAssistant: widget.llm != null && widget.assistantSettings != null ? _openAssistant : null,
               onDownloadModel: widget.transcription != null && widget.downloadModel != null
                   ? () => widget.transcription!.downloadModel(widget.downloadModel!)
                   : null,
