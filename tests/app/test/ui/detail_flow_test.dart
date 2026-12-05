@@ -32,6 +32,15 @@ void main() {
     }
   }
 
+  // Sync und Datei-I/O sind auf langsamen Runnern (CI) nicht nach festen Runden fertig: erst die festen
+  // Runden (Animationen), dann bis zum Zielzustand weiter warten.
+  Future<void> settleUntil(WidgetTester t, int n, bool Function() done, {int max = 300}) async {
+    await settle(t, n);
+    for (var i = 0; i < max && !done(); i++) {
+      await settle(t, 1);
+    }
+  }
+
   testWidgets('Eintrag antippen → Detail spielt Datei, Teilen, Löschen → zurück', (t) async {
     final c = FakeCentral()..bonded.add('AA:BB');
     await t.runAsync(() => DeviceRegistry().save('AA:BB', 'Dictula-4892'));
@@ -56,10 +65,10 @@ void main() {
         share: (path) async => shared.add(path),
       ),
     );
-    await settle(t, 30);
+    await settleUntil(t, 30, () => find.text('Synchronisiert').evaluate().isNotEmpty);
     expect(find.text('Synchronisiert'), findsOneWidget);
     await t.tap(find.text('Synchronisiert'));
-    await settle(t, 5);
+    await settleUntil(t, 5, () => find.text('TRANSKRIPT').evaluate().isNotEmpty && audio.loaded != null);
     expect(find.text('TRANSKRIPT'), findsOneWidget);
     expect(audio.loaded, endsWith('dictula_r000001.opus'));
     await t.tap(find.byTooltip('Teilen'));
@@ -68,7 +77,7 @@ void main() {
     await t.tap(find.text('Löschen'));
     await settle(t, 3);
     await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Löschen')));
-    await settle(t, 50);
+    await settleUntil(t, 50, () => find.text('Noch keine Aufnahmen').evaluate().isNotEmpty);
     expect(find.text('TRANSKRIPT'), findsNothing);
     expect(find.text('Noch keine Aufnahmen'), findsOneWidget);
     expect(audio.disposed, isTrue);
