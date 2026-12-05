@@ -50,6 +50,13 @@ void main() {
     }
   }
 
+  // Datei-I/O ist auf langsamen Runnern (CI) nicht nach festen Runden fertig: bis zum Zielzustand warten.
+  Future<void> settleUntil(WidgetTester t, bool Function() done, {int max = 200}) async {
+    for (var i = 0; i < max && !done(); i++) {
+      await settle(t, 1);
+    }
+  }
+
   final now = DateTime(2026, 12, 3, 12);
 
   Future<(SyncController, LibraryController, List<List<Recording>>)> pump(WidgetTester t) async {
@@ -184,7 +191,7 @@ void main() {
     );
     await t.enterText(find.widgetWithText(TextField, 'Anweisung an Claude (optional)'), 'Als Blogpost ausformulieren');
     await t.tap(find.text('Speichern'));
-    await settle(t, 20);
+    await settleUntil(t, () => find.byType(AlertDialog).evaluate().isEmpty && find.text('Blog').evaluate().isNotEmpty);
     expect(lib.folders.single.name, 'Blog');
     expect(lib.folders.single.instruction, 'Als Blogpost ausformulieren');
     expect(find.text('Blog'), findsOneWidget);
