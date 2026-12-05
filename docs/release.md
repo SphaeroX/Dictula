@@ -16,6 +16,7 @@ Auslöser:
   ```powershell
   git tag v0.2.0; git push origin v0.2.0
   ```
+- **Release in GitHub anlegen** (Releases → Draft a new release, neuer Tag `v…` auf `main`, veröffentlichen, oder per API) → erzeugt den Tag, der Workflow läuft wie oben und hängt die APKs an das vorhandene Release an. Weg für Umgebungen, die keine Tags pushen dürfen (z. B. Cloud-Sessions).
 - **Manuell** (Actions → App-Release → Run workflow) → nur Artefakt, kein Release; Versionsname `<pubspec-Version>-dev`.
 
 Fürs Handy reicht meist `dictula-<version>-arm64-v8a.apk`.

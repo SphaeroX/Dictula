@@ -113,6 +113,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Dictula $GITHUB_REF_NAME" \
-            --generate-notes
+          # Release kann schon existieren (z. B. über die GitHub-Oberfläche oder API angelegt, was
+          # auch den Tag erzeugt): dann nur die APKs anhängen.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Dictula $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
