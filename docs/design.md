@@ -134,5 +134,16 @@ Touch-Ziele ≥ 48 dp. Icons: Material Symbols Rounded, Outline, 24 dp (Chips 16
 | Fehler | Banner „<Einstellung> nicht übertragen“ (alter Wert gilt), Snackbar „Nicht übertragen“ mit Aktion „Erneut versuchen“. |
 | Kopplung löschen | Dialog „Kopplung löschen?“ (Text: beide Seiten vergessen, Aufnahmen bleiben, Dreifachklick zum Neu-Koppeln), Abbrechen / Löschen in `error`. |
 
+### Notizen verwalten (Task_21, 2026-12-05, **ohne Design-Abnahme** auf Anweisung des Nutzers, aus bestehenden Komponenten gebaut)
+
+| Element | Festlegung |
+|---|---|
+| Auswahlmodus | Langes Drücken auf eine Aufnahme startet ihn. Die kleine App-Bar zeigt Schließen („Auswahl beenden“), „N ausgewählt“, Teilen, In Ordner verschieben und Löschen. Markierte Zeilen haben `secondary-container` als Fläche, im Leading-Kreis steht ein Haken auf `primary`. Antippen markiert und entmarkiert. Der FAB ist ausgeblendet. |
+| Ordnerleiste | Horizontale `ChoiceChip`s unter der Speicherzeile: „Alle“, „Unsortiert“, dann die Ordner, zuletzt ein `ActionChip` „Ordner“, der die Verwaltung öffnet. Erscheint nur, wenn es Ordner gibt. Unter „Alle“ steht der Ordnername in Zeile 2 der Aufnahme. |
+| Titel | Hat eine Aufnahme einen Titel (manuell oder vom KI-Assistenten), ist er der Zeilentitel, und Zeile 2 beginnt mit der Uhrzeit. |
+| Verschieben | Bottom-Sheet mit „Unsortiert“, den Ordnern (Ordner mit KI-Anweisung tragen ein Funken-Icon und „Wird an Claude weitergegeben“) und „Neuer Ordner …“. |
+| Ordner-Screen | Kleine App-Bar „Ordner“ mit dem Knopf „Ordner anlegen“. In der Liste stehen Name, Zweck und „An Claude: …“, rechts ein Lösch-Knopf. Der Dialog hat die Felder Name, „Wofür?“ und „Anweisung an Claude (optional)“. |
+| Löschen (mehrere) | Dialog „N Aufnahmen löschen?“, Abbrechen / Löschen. |
+
 ---
 Pflege: Neue Komponenten oder Abweichungen erst im Design-Artefakt ergänzen und vom Nutzer abnehmen lassen, dann hier und in den Tokens nachziehen.

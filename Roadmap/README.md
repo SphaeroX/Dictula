@@ -46,8 +46,8 @@ Stand: 2026-12-05 – Tasks 01–19 erledigt. Neue Wünsche des Nutzers (2026-12
 | 17 | On-device-Transkription Deutsch (Research) | erledigt (Echtzeitfaktor am Handy durch Nutzer offen) |
 | 18 | R2-Upload und Claude-Routine | erledigt (Ende-zu-Ende mit echtem R2-Bucket durch Nutzer offen) |
 | 19 | OTA A/B mit Rollback | erledigt (Update aus der App am Handy durch Nutzer offen) |
-| 20 | Notizen verwalten, Modellwahl und KI-Titel entwerfen (Abnahme) | offen |
-| 21 | App: Mehrfachauswahl, Teilen, Löschen und Ordner | offen |
+| 20 | Notizen verwalten, Modellwahl und KI-Titel entwerfen (Abnahme) | entfallen (Nutzer: „alles fertig machen“) |
+| 21 | App: Mehrfachauswahl, Teilen, Löschen und Ordner | erledigt (Bedienung am Handy durch Nutzer offen) |
 | 22 | Spracherkennung: Modell wählbar (Research) | offen |
 | 23 | KI-Assistent: automatischer Titel und Ordner-Sortierung (Research) | offen |
 

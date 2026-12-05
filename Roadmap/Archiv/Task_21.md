@@ -48,9 +48,12 @@ Mehrere Aufnahmen lassen sich markieren und gemeinsam teilen, löschen oder in e
 
 ## Offene Fragen / Annahmen
 
-- Soll „Löschen“ auch die Kopie im R2-Bucket entfernen? Annahme: nein, nur lokal (Nutzer fragen).
+- Soll „Löschen“ auch die Kopie im R2-Bucket entfernen? Annahme: nein, nur lokal (offen, Nutzer fragen).
 
 ## Notizen zu diesem Task
+
+- 2026-12-05: Nutzerwunsch ergänzt: Ein Ordner kann Notizen an ein anderes KI-Modell weitergeben. Umgesetzt als „Anweisung an Claude“ je Ordner (`ai_instruction` im Frontmatter, `pipeline/routine.md`).
+- Tests: `tests/app/test/storage/library_test.dart` (10), `tests/app/test/ui/library_ui_test.dart` (6), Upload-Frontmatter und Erneut-senden (2). Insgesamt 213 grün.
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
@@ -59,15 +62,15 @@ Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergrei
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
 - [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-- **Umgesetzt (und Abweichungen vom Plan):**
+- **Umgesetzt (und Abweichungen vom Plan):** Ordner mit Zweck und Anweisung an Claude, Mehrfachauswahl mit Teilen, Verschieben und Löschen, Filter-Chips und Titel in der Liste. Die Ablage liegt in `library.json` und nicht im JSON der Aufnahme, weil Sync und CLI dieses Format teilen. Ohne Design-Abnahme (siehe Task_20).
 - **Learnings & Stolpersteine:**
 - **Wichtige Entscheidungen und ihre Gründe:**
-- **Auswirkungen auf Folge-Tasks:**
-- **Hinweise zu Tests und Befehlen:**
+- **Auswirkungen auf Folge-Tasks:** Task_23 ruft `LibraryController.applySuggestion` auf. Die Ordnerbeschreibung (`Folder.description`) ist der Kontext für die Sortierung. Der Titel im Detail-Screen ist noch nicht editierbar und gehört zu Task_23.
+- **Hinweise zu Tests und Befehlen:** Widget-Tests mit Datei-I/O warten in einer Schleife auf den Zustand, statt feste Runden zu zählen.

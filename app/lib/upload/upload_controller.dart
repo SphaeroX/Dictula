@@ -8,8 +8,11 @@ import 'cloud_config.dart';
 import 'upload_queue.dart';
 
 class UploadController extends ChangeNotifier {
-  UploadController(this.store, this.configStore, {ObjectStore Function(R2Config)? bucketFor})
+  UploadController(this.store, this.configStore, {ObjectStore Function(R2Config)? bucketFor, this.extraFields})
     : bucketFor = bucketFor ?? R2ObjectStore.new;
+
+  /// Titel, Ordner und KI-Anweisung je Aufnahme fürs Frontmatter (Task_21).
+  final Map<String, String> Function(Recording)? extraFields;
 
   final RecordingStore store;
   final CloudConfigStore configStore;
@@ -26,7 +29,7 @@ class UploadController extends ChangeNotifier {
   R2Config? get config => _config;
   bool isUploaded(int recId) => _done.contains(recId);
 
-  UploadQueue? _queue() => _config == null ? null : UploadQueue(store, bucketFor(_config!));
+  UploadQueue? _queue() => _config == null ? null : UploadQueue(store, bucketFor(_config!), extraFields: extraFields);
 
   Future<void> init() async {
     _config = await configStore.load();
@@ -84,6 +87,23 @@ class UploadController extends ChangeNotifier {
     } catch (e) {
       lastError = e;
       rethrow;
+    } finally {
+      current = null;
+      await refresh();
+    }
+  }
+
+  /// Erneut an die Claude-Routine senden (Ordner mit KI-Anweisung, Task_21).
+  Future<void> resend(Recording r) async {
+    final q = _queue();
+    if (q == null) return;
+    current = r.recId;
+    _notify();
+    try {
+      await q.resend(r);
+      lastError = null;
+    } catch (e) {
+      lastError = e;
     } finally {
       current = null;
       await refresh();

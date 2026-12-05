@@ -108,4 +108,41 @@ void main() {
     await store.delete(rec(1));
     expect(File('${dir.path}/dictula_r000001.upload.json').existsSync(), isFalse);
   });
+
+  test('Titel, Ordner und KI-Anweisung landen im Frontmatter des hochgeladenen Transkripts', () async {
+    await addWithTranscript(rec(9));
+    final b = FakeBucket();
+    final q = UploadQueue(
+      store,
+      b,
+      extraFields: (r) => {'title': 'Neue "App"', 'folder': 'Ideen', 'ai_instruction': 'Als Blogpost'},
+    );
+    await q.runOnce();
+    final md = String.fromCharCodes(b.objects.entries.firstWhere((e) => e.key.endsWith('.md')).value);
+    expect(
+      md,
+      startsWith('---\nid: "x"\ntitle: "Neue \\"App\\""\nfolder: "Ideen"\nai_instruction: "Als Blogpost"\n---\n'),
+    );
+    expect(md, endsWith('Text'));
+    // lokale Datei bleibt unverändert
+    expect(File('${dir.path}/${rec(9).baseName}.md').readAsStringSync(), '---\nid: "x"\n---\n\nText');
+  });
+
+  test('erneut senden (Ordner mit KI-Anweisung) legt ein neues Inbox-Objekt an', () async {
+    await addWithTranscript(rec(7));
+    final b = FakeBucket();
+    final q = UploadQueue(store, b, now: () => DateTime.utc(2026, 12, 3, 9), extraFields: (_) => {'folder': 'Blog'});
+    await q.runOnce();
+    final first = b.objects.keys.where((k) => k.endsWith('.md')).single;
+    await q.resend(rec(7));
+    final mds = b.objects.keys.where((k) => k.endsWith('.md')).toList();
+    expect(mds, hasLength(2));
+    final second = mds.firstWhere((k) => k != first);
+    expect(second, startsWith(first.substring(0, first.length - 3)));
+    expect(second, endsWith('_2.md'));
+    expect(String.fromCharCodes(b.objects[second]!), contains('folder: "Blog"'));
+    await q.resend(rec(7));
+    expect(b.objects.keys.where((k) => k.endsWith('_3.md')), hasLength(1));
+    expect(await q.isUploaded(rec(7)), isTrue);
+  });
 }

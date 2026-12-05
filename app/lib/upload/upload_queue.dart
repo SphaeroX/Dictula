@@ -26,10 +26,13 @@ String objectBaseKey(Recording r, DateTime startUtc, {required bool estimated}) 
 }
 
 class UploadQueue {
-  UploadQueue(this.store, this.bucket, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  UploadQueue(this.store, this.bucket, {DateTime Function()? now, this.extraFields}) : _now = now ?? DateTime.now;
 
   final RecordingStore store;
   final ObjectStore bucket;
+
+  /// Zusätzliche Frontmatter-Felder je Aufnahme (Titel, Ordner, KI-Anweisung; Task_21).
+  final Map<String, String> Function(Recording)? extraFields;
   final DateTime Function() _now;
   int? current;
 
@@ -72,8 +75,9 @@ class UploadQueue {
     final audio = store.mediaFile(r);
     final ext = r.file.split('.').last;
     await bucket.put('$key.$ext', await audio.readAsBytes(), ext == 'wav' ? 'audio/wav' : 'audio/ogg');
-    await bucket.put('$key.md', await _md(r).readAsBytes(), 'text/markdown; charset=utf-8');
-    await _write(r, {'key': key, 'done': true, 'at': _now().toUtc().toIso8601String()});
+    final md = withFrontmatterFields(await _md(r).readAsString(), extraFields?.call(r) ?? const {});
+    await bucket.put('$key.md', Uint8List.fromList(utf8.encode(md)), 'text/markdown; charset=utf-8');
+    await _write(r, {...await _read(r), 'key': key, 'done': true, 'at': _now().toUtc().toIso8601String()});
   }
 
   /// Lädt alle offenen Aufnahmen hoch; Fehler einer Aufnahme halten die anderen nicht auf.
@@ -96,6 +100,35 @@ class UploadQueue {
 
   /// „Erneut hochladen“ aus dem Detail: gleiche Schlüssel, Objekte werden überschrieben.
   Future<void> reupload(Recording r) => _upload(r);
+
+  /// Erneut an die Claude-Routine senden (z. B. nach dem Verschieben in einen Ordner mit
+  /// KI-Anweisung): neues Objekt `<schlüssel>_<n>`, damit die Routine es als offen sieht.
+  Future<void> resend(Recording r) async {
+    final base = await _keyFor(r);
+    final m = await _read(r);
+    final n = ((m['sent'] as int?) ?? 1) + 1;
+    final key = '${base}_$n';
+    final ext = r.file.split('.').last;
+    await bucket.put('$key.$ext', await store.mediaFile(r).readAsBytes(), ext == 'wav' ? 'audio/wav' : 'audio/ogg');
+    final md = withFrontmatterFields(await _md(r).readAsString(), extraFields?.call(r) ?? const {});
+    await bucket.put('$key.md', Uint8List.fromList(utf8.encode(md)), 'text/markdown; charset=utf-8');
+    await _write(r, {...m, 'key': base, 'done': true, 'sent': n});
+  }
+}
+
+/// Fügt [fields] als JSON-Strings vor dem Ende des Frontmatters ein (vorhandene Schlüssel ersetzt).
+String withFrontmatterFields(String md, Map<String, String> fields) {
+  if (fields.isEmpty || !md.startsWith('---\n')) return md;
+  final lines = md.split('\n');
+  final end = lines.indexOf('---', 1);
+  if (end < 0) return md;
+  final head = lines.sublist(1, end).where((l) => !fields.keys.any((k) => l.startsWith('$k: '))).toList();
+  return [
+    '---',
+    ...head,
+    for (final e in fields.entries) '${e.key}: ${jsonEncode(e.value)}',
+    ...lines.sublist(end),
+  ].join('\n');
 }
 
 /// Zugang zu R2 (S3-API). Endpoint `https://<konto-id>.r2.cloudflarestorage.com`, Region `auto`.

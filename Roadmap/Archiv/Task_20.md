@@ -58,17 +58,17 @@ Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivi
 
 - [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
 - [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Abnahme
 
-(offen)
+**Entfallen auf Anweisung des Nutzers (2026-12-05):** „Machen wir soweit alles fertig und dann Push, Merge und Release neu bauen auf GitHub.“ Kein eigenes Design-Artefakt; Task_21–23 bauen ausschließlich aus abgenommenen Komponenten und Tokens (Chips, Listen, Dialoge, App-Leiste). Der Nutzer prüft die Oberfläche am Handy (`docs/test-checklist.md`); Änderungswünsche danach als neuer Task. Kein Design wurde für abgenommen erklärt.
 
 ## Erkenntnisse für Folge-Agenten
 
-- **Umgesetzt (und Abweichungen vom Plan):**
+- **Umgesetzt (und Abweichungen vom Plan):** kein Artefakt, siehe Abnahme. Ordner als Filter-Chips über der Liste (näher am bestehenden Screen, keine neue Ebene).
 - **Learnings & Stolpersteine:**
 - **Wichtige Entscheidungen und ihre Gründe:**
 - **Auswirkungen auf Folge-Tasks:**

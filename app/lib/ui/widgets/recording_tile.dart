@@ -17,6 +17,8 @@ class RecordingTile extends StatelessWidget {
     this.estimated = false,
     this.error = false,
     this.onTap,
+    this.onLongPress,
+    this.selected = false,
   });
 
   final String title;
@@ -27,58 +29,71 @@ class RecordingTile extends StatelessWidget {
   final bool error;
   final VoidCallback? onTap;
 
+  /// Startet die Mehrfachauswahl (Task_21).
+  final VoidCallback? onLongPress;
+
+  /// Markiert in der Mehrfachauswahl: Haken statt Mikrofon, getönter Hintergrund.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final s = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DictulaSpace.s4, vertical: DictulaSpace.s3),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: error ? s.errorContainer : s.primaryContainer),
-                child: Icon(
-                  error ? Icons.error_outline_rounded : Icons.mic_none_rounded,
-                  size: 20,
-                  color: error ? s.onErrorContainer : s.onPrimaryContainer,
+    return Material(
+      color: selected ? s.secondaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DictulaSpace.s4, vertical: DictulaSpace.s3),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? s.primary : (error ? s.errorContainer : s.primaryContainer),
+                  ),
+                  child: Icon(
+                    selected ? Icons.check_rounded : (error ? Icons.error_outline_rounded : Icons.mic_none_rounded),
+                    size: 20,
+                    color: selected ? s.onPrimary : (error ? s.onErrorContainer : s.onPrimaryContainer),
+                  ),
                 ),
-              ),
-              const SizedBox(width: DictulaSpace.s4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(width: DictulaSpace.s4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Wrap(
+                        spacing: DictulaSpace.s2,
+                        children: [
+                          Text(meta, style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
+                          if (estimated)
+                            Text(
+                              'Zeit geschätzt',
+                              style: t.bodySmall?.copyWith(color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: DictulaSpace.s2),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Wrap(
-                      spacing: DictulaSpace.s2,
-                      children: [
-                        Text(meta, style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
-                        if (estimated)
-                          Text(
-                            'Zeit geschätzt',
-                            style: t.bodySmall?.copyWith(color: s.onSurfaceVariant, fontStyle: FontStyle.italic),
-                          ),
-                      ],
-                    ),
+                    Text(duration, style: t.labelLarge?.copyWith(color: s.onSurfaceVariant)),
+                    const SizedBox(height: DictulaSpace.s1),
+                    chip,
                   ],
                 ),
-              ),
-              const SizedBox(width: DictulaSpace.s2),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(duration, style: t.labelLarge?.copyWith(color: s.onSurfaceVariant)),
-                  const SizedBox(height: DictulaSpace.s1),
-                  chip,
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

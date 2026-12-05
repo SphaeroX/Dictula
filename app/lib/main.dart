@@ -7,6 +7,7 @@ import 'app.dart';
 import 'ble/device_connection.dart';
 import 'ble/device_registry.dart';
 import 'ble/universal_ble_central.dart';
+import 'storage/library.dart';
 import 'storage/recording_store.dart';
 import 'sync/foreground_guard.dart';
 import 'sync/sync_controller.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   final connection = DeviceConnection(central, DeviceRegistry());
   final docs = await getApplicationDocumentsDirectory();
   final store = RecordingStore(Directory('${docs.path}/recordings'));
+  final library = LibraryController(LibraryStore(File('${docs.path}/library.json')));
   final guard = ForegroundServiceGuard();
   final sync = SyncController(connection, store, guard: guard);
   final models = ModelManager(Directory('${docs.path}/models'));
@@ -38,7 +40,12 @@ Future<void> main() async {
       sync: sync,
       transcription: transcription,
       downloadModel: (progress) => models.ensure(parakeetV3, onProgress: progress),
-      upload: UploadController(store, CloudConfigStore(const KeystoreSecretStore())),
+      library: library,
+      upload: UploadController(
+        store,
+        CloudConfigStore(const KeystoreSecretStore()),
+        extraFields: (r) => library.frontmatterOf(r.recId),
+      ),
     ),
   );
 }
