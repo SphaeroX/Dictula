@@ -57,4 +57,5 @@ CLAUDE.local.md
 .DS_Store
 Thumbs.db
 desktop.ini
+*.bak
 firmware/build_*/
