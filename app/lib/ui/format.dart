@@ -1,6 +1,10 @@
 /// Anzeigeformate (Deutsch): Dauer, Größe, Tages-Abschnitte, Uhrzeit.
 library;
 
+import 'dart:io';
+
+import '../transcribe/model_manager.dart';
+
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// `2:14`, ab einer Stunde `1:02:05`.
@@ -31,3 +35,12 @@ String dayLabel(DateTime t, DateTime now) {
 }
 
 String formatClock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
+
+/// Kurzer, verständlicher Grund für einen fehlgeschlagenen Modell-Download.
+String downloadErrorText(Object e) => switch (e) {
+  SocketException() => 'Keine Internetverbindung',
+  ModelChecksumException() => 'Datei beschädigt, wird neu geladen',
+  FileSystemException() => 'Speicher voll oder nicht beschreibbar',
+  HttpException(:final message) => message,
+  _ => e.toString(),
+};

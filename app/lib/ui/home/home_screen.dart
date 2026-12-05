@@ -2,8 +2,6 @@
 /// Speicherzeile, Sync-Fortschritt, Aufnahmen nach Tagen, Leer- und Fehlerzustand.
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../ble/device_connection.dart';
@@ -11,7 +9,6 @@ import '../../protocol/messages.dart';
 import '../../storage/library.dart';
 import '../../storage/recording.dart';
 import '../../sync/sync_controller.dart';
-import '../../transcribe/model_manager.dart';
 import '../../transcribe/transcription_controller.dart';
 import '../../upload/upload_controller.dart';
 import '../format.dart';
@@ -40,6 +37,7 @@ class HomeScreen extends StatefulWidget {
     this.onShare,
     this.onFolders,
     this.onMoved,
+    this.onSpeech,
     this.now = DateTime.now,
   });
 
@@ -48,6 +46,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Teilen mehrerer Aufnahmen (Audio + Transkript).
   final void Function(List<Recording>)? onShare;
+
+  /// Öffnet den Screen „Spracherkennung“ (Task_22); ohne: Modell direkt laden.
+  final VoidCallback? onSpeech;
 
   /// Öffnet die Ordnerverwaltung.
   final VoidCallback? onFolders;
@@ -505,14 +506,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: const Text('Spracherkennung'),
                     subtitle: Text(
                       tr.modelReady
-                          ? 'Modell geladen (Parakeet, Deutsch, offline)'
+                          ? 'Modell geladen (Deutsch, offline)${widget.onSpeech != null ? ' · Modell wählen' : ''}'
                           : p != null
                           ? 'Modell wird geladen … ${(p * 100).round()} %'
                           : tr.downloadError != null
                           ? 'Laden fehlgeschlagen (${downloadErrorText(tr.downloadError!)}) – tippen zum Fortsetzen'
                           : 'Modell laden (ca. 670 MB, WLAN empfohlen)',
                     ),
-                    onTap: tr.modelReady || p != null ? null : widget.onDownloadModel,
+                    onTap: widget.onSpeech != null
+                        ? () {
+                            Navigator.pop(ctx);
+                            widget.onSpeech!();
+                          }
+                        : tr.modelReady || p != null
+                        ? null
+                        : widget.onDownloadModel,
                   );
                 },
               ),
@@ -640,12 +648,3 @@ class _Empty extends StatelessWidget {
     );
   }
 }
-
-/// Kurzer, verständlicher Grund für einen fehlgeschlagenen Modell-Download.
-String downloadErrorText(Object e) => switch (e) {
-  SocketException() => 'Keine Internetverbindung',
-  ModelChecksumException() => 'Datei beschädigt, wird neu geladen',
-  FileSystemException() => 'Speicher voll oder nicht beschreibbar',
-  HttpException(:final message) => message,
-  _ => e.toString(),
-};

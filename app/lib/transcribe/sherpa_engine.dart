@@ -8,6 +8,74 @@ import 'dart:typed_data';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
 
 import 'audio_prep.dart';
+import 'model_manager.dart';
+
+/// sherpa-onnx-Konfiguration je Modelltyp; Dateien liegen in [dir] (Namen wie im Katalog).
+so.OfflineModelConfig modelConfigFor(AsrModelSpec spec, String dir, {int numThreads = 4}) => switch (spec.kind) {
+  AsrKind.nemoTransducer => so.OfflineModelConfig(
+    transducer: so.OfflineTransducerModelConfig(
+      encoder: '$dir/encoder.int8.onnx',
+      decoder: '$dir/decoder.int8.onnx',
+      joiner: '$dir/joiner.int8.onnx',
+    ),
+    tokens: '$dir/tokens.txt',
+    modelType: 'nemo_transducer',
+    numThreads: numThreads,
+    debug: false,
+  ),
+  // Quell- = Zielsprache Deutsch: Transkription statt Übersetzung; Satzzeichen an.
+  AsrKind.canary => so.OfflineModelConfig(
+    canary: so.OfflineCanaryModelConfig(
+      encoder: '$dir/encoder.int8.onnx',
+      decoder: '$dir/decoder.int8.onnx',
+      srcLang: 'de',
+      tgtLang: 'de',
+      usePnc: true,
+    ),
+    tokens: '$dir/tokens.txt',
+    numThreads: numThreads,
+    debug: false,
+  ),
+};
+
+/// Wie [transcribeSamplesSync], aber für ein beliebiges Katalogmodell.
+String transcribeWithSpecSync(
+  AsrModelSpec spec,
+  String dir,
+  Float32List samples, {
+  String? libraryPath,
+  int numThreads = 4,
+}) {
+  so.initBindings(libraryPath);
+  return _decodeAll(
+    so.OfflineRecognizer(so.OfflineRecognizerConfig(model: modelConfigFor(spec, dir, numThreads: numThreads))),
+    samples,
+  );
+}
+
+Future<String> transcribeWithSpec(AsrModelSpec spec, String dir, Float32List samples, {int numThreads = 4}) =>
+    Isolate.run(() => transcribeWithSpecSync(spec, dir, samples, numThreads: numThreads));
+
+String _decodeAll(so.OfflineRecognizer rec, Float32List samples) {
+  try {
+    final parts = <String>[];
+    for (final seg in splitForAsr(samples, 16000)) {
+      final s = rec.createStream();
+      s.acceptWaveform(samples: Float32List.fromList(seg), sampleRate: 16000);
+      rec.decode(s);
+      final t = rec.getResult(s).text.trim();
+      s.free();
+      if (t.isNotEmpty) parts.add(t);
+    }
+    return tidyAsrText(parts.join(' '));
+  } finally {
+    rec.free();
+  }
+}
+
+/// Glättet die Ausgabe (Canary setzt Leerzeichen vor Satzzeichen).
+String tidyAsrText(String t) =>
+    t.replaceAllMapped(RegExp(r'\s+([,.!?;:])'), (m) => m[1]!).replaceAll(RegExp(r'\s{2,}'), ' ').trim();
 
 class SherpaModelPaths {
   const SherpaModelPaths(this.encoder, this.decoder, this.joiner, this.tokens);
@@ -29,21 +97,7 @@ String transcribeSamplesSync(SherpaModelPaths m, Float32List samples, {String? l
       debug: false,
     ),
   );
-  final rec = so.OfflineRecognizer(config);
-  try {
-    final parts = <String>[];
-    for (final seg in splitForAsr(samples, 16000)) {
-      final s = rec.createStream();
-      s.acceptWaveform(samples: Float32List.fromList(seg), sampleRate: 16000);
-      rec.decode(s);
-      final t = rec.getResult(s).text.trim();
-      s.free();
-      if (t.isNotEmpty) parts.add(t);
-    }
-    return parts.join(' ');
-  } finally {
-    rec.free();
-  }
+  return _decodeAll(so.OfflineRecognizer(config), samples);
 }
 
 Future<String> transcribeSamples(SherpaModelPaths m, Float32List samples, {int numThreads = 4}) =>

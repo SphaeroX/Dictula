@@ -14,10 +14,26 @@ class ModelFile {
   final String sha256;
 }
 
+/// Modelltyp für die Engine-Konfiguration (sherpa_engine.dart).
+enum AsrKind { nemoTransducer, canary }
+
 class AsrModelSpec {
-  const AsrModelSpec({required this.name, required this.files});
+  const AsrModelSpec({
+    required this.name,
+    required this.files,
+    this.kind = AsrKind.nemoTransducer,
+    this.label = '',
+    this.summary = '',
+  });
   final String name;
   final List<ModelFile> files;
+  final AsrKind kind;
+
+  /// Anzeigename in den Einstellungen.
+  final String label;
+
+  /// Kurzbeschreibung für die Einstellungen (Qualität, Tempo).
+  final String summary;
   int get totalBytes => files.fold(0, (a, f) => a + f.size);
 }
 
@@ -25,6 +41,8 @@ class AsrModelSpec {
 /// Lizenz CC-BY-4.0 (NVIDIA); Quelle: Hugging Face csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.
 const parakeetV3 = AsrModelSpec(
   name: 'parakeet-tdt-0.6b-v3-int8',
+  label: 'Parakeet TDT v3 (Standard)',
+  summary: 'Beste Qualität (FLEURS-de 5 % WER), schnell',
   files: [
     ModelFile(
       'encoder.int8.onnx',
@@ -52,6 +70,41 @@ const parakeetV3 = AsrModelSpec(
     ),
   ],
 );
+
+/// Kleines, schnelles Alternativmodell (Task_22): NVIDIA Canary-180M-Flash (en/de/es/fr), int8.
+/// Lizenz CC-BY-4.0; Quelle: Hugging Face csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.
+/// Größen und SHA-256 laut Hugging-Face-API, nachgerechnet am 2026-12-05.
+const canary180m = AsrModelSpec(
+  name: 'canary-180m-flash-int8',
+  label: 'Canary 180M Flash (klein)',
+  summary: 'Etwa ein Drittel so groß, etwas ungenauer',
+  kind: AsrKind.canary,
+  files: [
+    ModelFile(
+      'encoder.int8.onnx',
+      '$_hfCanary/encoder.int8.onnx',
+      132678643,
+      '7a75b4e2a5857a6dcc0819503bbe3fad66943db4a3ccf21d3f27c633667d303f',
+    ),
+    ModelFile(
+      'decoder.int8.onnx',
+      '$_hfCanary/decoder.int8.onnx',
+      74437848,
+      'e41a2ab9c0c2fe81a1e8ade5a45fb02a74bc4db7d1f91b89a54a25e2cf79cba2',
+    ),
+    ModelFile(
+      'tokens.txt',
+      '$_hfCanary/tokens.txt',
+      53555,
+      '2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77',
+    ),
+  ],
+);
+const _hfCanary = 'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main';
+
+/// Wählbare Modelle; das erste ist der Standard.
+const asrCatalog = [parakeetV3, canary180m];
+
 const _hf = 'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main';
 
 class ModelChecksumException implements Exception {
@@ -74,7 +127,32 @@ class ModelManager {
     return file.existsSync() && file.lengthSync() == f.size;
   });
 
-  Future<void> ensure(AsrModelSpec s, {void Function(double)? onProgress}) async {
+  /// Lädt fehlende Dateien; Netzabbrüche werden bis zu [retries]-mal wiederholt (Fortsetzen per Range).
+  Future<void> ensure(
+    AsrModelSpec s, {
+    void Function(double)? onProgress,
+    int retries = 0,
+    Duration retryDelay = const Duration(seconds: 3),
+  }) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _ensureOnce(s, onProgress: onProgress);
+      } on ModelChecksumException {
+        rethrow;
+      } on IOException {
+        if (attempt >= retries) rethrow;
+        await Future<void>.delayed(retryDelay * (attempt + 1));
+      }
+    }
+  }
+
+  /// Entfernt die Dateien eines Modells.
+  Future<void> delete(AsrModelSpec s) async {
+    final d = dirOf(s);
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
+
+  Future<void> _ensureOnce(AsrModelSpec s, {void Function(double)? onProgress}) async {
     final dir = dirOf(s)..createSync(recursive: true);
     var done = 0;
     for (final f in s.files) {

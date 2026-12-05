@@ -17,10 +17,12 @@ import 'player/player_controller.dart';
 import 'storage/library.dart';
 import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
+import 'transcribe/asr_models.dart';
 import 'transcribe/transcription_controller.dart';
 import 'settings/device_settings.dart';
 import 'settings/firmware_update.dart';
 import 'ui/settings/firmware_update_tile.dart';
+import 'ui/settings/speech_settings_screen.dart';
 import 'ui/cloud/cloud_settings_screen.dart';
 import 'ui/settings/device_settings_screen.dart';
 import 'upload/upload_controller.dart';
@@ -44,7 +46,11 @@ class DictulaApp extends StatefulWidget {
     this.pickFirmware,
     this.library,
     this.shareFiles,
+    this.asr,
   });
+
+  /// Wählbare Spracherkennung (Task_22).
+  final AsrModels? asr;
 
   /// Ordner und Titel (Task_21).
   final LibraryController? library;
@@ -100,6 +106,7 @@ class _DictulaAppState extends State<DictulaApp> {
     final up = widget.upload;
     if (tr != null) tr.addListener(_afterTranscription);
     widget.library?.init();
+    widget.asr?.init();
     _startPipeline(tr, up);
     // Startscreen erscheint, sobald Liste und gekoppeltes Gerät geladen sind; der
     // Verbindungsversuch läuft im Hintergrund (Gerät schläft meist, Timeout dauert).
@@ -247,6 +254,24 @@ class _DictulaAppState extends State<DictulaApp> {
     }
   }
 
+  void _openSpeech() {
+    final asr = widget.asr;
+    if (asr == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => SpeechSettingsScreen(
+          models: asr,
+          onChanged: () async {
+            final tr = widget.transcription;
+            if (tr == null) return;
+            await tr.init();
+            await tr.run();
+          },
+        ),
+      ),
+    );
+  }
+
   void _openFolders() {
     final lib = widget.library;
     if (lib == null) return;
@@ -280,6 +305,7 @@ class _DictulaAppState extends State<DictulaApp> {
               onShare: _shareMany,
               onFolders: widget.library != null ? _openFolders : null,
               onMoved: _afterMove,
+              onSpeech: widget.asr != null ? _openSpeech : null,
               onDownloadModel: widget.transcription != null && widget.downloadModel != null
                   ? () => widget.transcription!.downloadModel(widget.downloadModel!)
                   : null,

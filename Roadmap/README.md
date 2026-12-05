@@ -48,7 +48,7 @@ Stand: 2026-12-05 – Tasks 01–19 erledigt. Neue Wünsche des Nutzers (2026-12
 | 19 | OTA A/B mit Rollback | erledigt (Update aus der App am Handy durch Nutzer offen) |
 | 20 | Notizen verwalten, Modellwahl und KI-Titel entwerfen (Abnahme) | entfallen (Nutzer: „alles fertig machen“) |
 | 21 | App: Mehrfachauswahl, Teilen, Löschen und Ordner | erledigt (Bedienung am Handy durch Nutzer offen) |
-| 22 | Spracherkennung: Modell wählbar (Research) | offen |
+| 22 | Spracherkennung: Modell wählbar (Research) | erledigt (Canary am Handy durch Nutzer offen) |
 | 23 | KI-Assistent: automatischer Titel und Ordner-Sortierung (Research) | offen |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.

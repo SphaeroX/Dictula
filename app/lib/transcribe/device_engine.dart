@@ -8,16 +8,20 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'asr_models.dart';
 import 'audio_prep.dart';
 import 'model_manager.dart';
 import 'sherpa_engine.dart';
 import 'transcription_queue.dart';
 
 class DeviceSpeechEngine implements SpeechEngine {
-  DeviceSpeechEngine(this.models, {this.spec = parakeetV3, this.numThreads = 4});
+  DeviceSpeechEngine(this.models, {this.asr, this.numThreads = 4});
 
   final ModelManager models;
-  final AsrModelSpec spec;
+
+  /// Aktives Modell (Task_22); ohne: Parakeet v3.
+  final AsrModels? asr;
+  AsrModelSpec get spec => asr?.active ?? parakeetV3;
   final int numThreads;
   static const _opus = MethodChannel('de.dictula/opus');
 
@@ -26,6 +30,7 @@ class DeviceSpeechEngine implements SpeechEngine {
 
   @override
   Future<String> transcribe(Recording r, String path) async {
+    final spec = this.spec;
     if (!await models.isReady(spec)) throw StateError('Modell nicht geladen');
     final bytes = await File(path).readAsBytes();
     final Float32List samples;
@@ -41,6 +46,6 @@ class DeviceSpeechEngine implements SpeechEngine {
       final s48 = pcm16ToFloat(Int16List.sublistView(Uint8List.fromList(pcm!)));
       samples = resample48kTo16k(s48);
     }
-    return transcribeSamples(SherpaModelPaths.inDir(models.dirOf(spec).path), samples, numThreads: numThreads);
+    return transcribeWithSpec(spec, models.dirOf(spec).path, samples, numThreads: numThreads);
   }
 }

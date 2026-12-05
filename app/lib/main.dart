@@ -11,6 +11,7 @@ import 'storage/library.dart';
 import 'storage/recording_store.dart';
 import 'sync/foreground_guard.dart';
 import 'sync/sync_controller.dart';
+import 'transcribe/asr_models.dart';
 import 'transcribe/device_engine.dart';
 import 'transcribe/model_manager.dart';
 import 'transcribe/transcription_controller.dart';
@@ -27,10 +28,12 @@ Future<void> main() async {
   final guard = ForegroundServiceGuard();
   final sync = SyncController(connection, store, guard: guard);
   final models = ModelManager(Directory('${docs.path}/models'));
+  final asr = AsrModels(models, onBusy: (busy) => busy ? guard.start() : guard.stop());
+  await asr.init();
   final transcription = TranscriptionController(
     store,
-    DeviceSpeechEngine(models),
-    modelReadyCheck: () => models.isReady(parakeetV3),
+    DeviceSpeechEngine(models, asr: asr),
+    modelReadyCheck: () => models.isReady(asr.active),
     onBusy: (busy) => busy ? guard.start() : guard.stop(),
   );
   runApp(
@@ -39,7 +42,8 @@ Future<void> main() async {
       connection: connection,
       sync: sync,
       transcription: transcription,
-      downloadModel: (progress) => models.ensure(parakeetV3, onProgress: progress),
+      downloadModel: (progress) => models.ensure(asr.active, onProgress: progress, retries: 5),
+      asr: asr,
       library: library,
       upload: UploadController(
         store,
