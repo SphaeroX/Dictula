@@ -179,4 +179,31 @@ void main() {
     expect(b.synced, isTrue);
     expect((await store.list()).single.segments.length, 2);
   });
+
+  group('Task_26: manueller Sync schließt die offene Notiz ab', () {
+    test('closeNote: NOTE_CLOSE vor LIST, offene Segmente werden mitgeholt', () async {
+      final d = FakeDevice();
+      d.addRecording(packets(20, 1));
+      d.addRecording(packets(20, 2)).open = true;
+      final r = await engine(d).run(closeNote: true);
+      expect(d.noteCloseCalls, 1);
+      expect(r.pulled, 2);
+    });
+
+    test('ohne closeNote bleibt die Notiz offen und unsichtbar', () async {
+      final d = FakeDevice();
+      d.addRecording(packets(20, 1));
+      d.addRecording(packets(20, 2)).open = true;
+      final r = await engine(d).run();
+      expect(d.noteCloseCalls, 0);
+      expect(r.pulled, 1);
+    });
+
+    test('ältere Firmware ohne NOTE_CLOSE: Sync läuft trotzdem', () async {
+      final d = FakeDevice()..supportsNoteClose = false;
+      d.addRecording(packets(20, 1));
+      final r = await engine(d).run(closeNote: true);
+      expect(r.pulled, 1);
+    });
+  });
 }

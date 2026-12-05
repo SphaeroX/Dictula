@@ -128,4 +128,20 @@ void main() {
     conn.dispose();
     s.dispose();
   });
+
+  test('Task_26: Auto-Sync lässt die Notiz offen, „Synchronisieren“ schließt sie ab', () async {
+    final (c, conn, s, _) = await make();
+    final dev = c.devices['AA:BB']!;
+    dev.addRecording(packets(5)).open = true;
+    await s.init();
+    await conn.start();
+    await until(() => s.lastResult != null);
+    expect(dev.recordings.single.open, isTrue);
+    expect(s.recordings, isEmpty);
+    await s.syncNow();
+    expect(dev.recordings.single.open, isFalse);
+    expect(s.recordings.length, 1);
+    conn.dispose();
+    s.dispose();
+  });
 }

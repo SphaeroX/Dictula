@@ -42,6 +42,11 @@ button_state_t button_fsm_state(const button_fsm_t *f)
     return f->state;
 }
 
+bool button_is_tap(button_event_t ev)
+{
+    return ev == BUTTON_EV_SHORT_CLICK || ev == BUTTON_EV_CANCEL;
+}
+
 static void on_edge(button_fsm_t *f, bool pressed, uint32_t edge_t)
 {
     switch (f->state) {

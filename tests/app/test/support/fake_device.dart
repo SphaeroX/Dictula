@@ -21,6 +21,9 @@ class FakeRecording {
 
   /// Task_26: Segment einer Notiz (Notiz = recId - noteOff).
   int noteOff = 0;
+
+  /// Task_26: gehört zur offenen Notiz, LIST verschweigt es bis NOTE_CLOSE.
+  bool open = false;
 }
 
 class FakeDevice implements ByteLink {
@@ -84,6 +87,10 @@ class FakeDevice implements ByteLink {
   final List<int> otaBegins = [];
   bool otaCorrupt = false;
   bool unpaired = false;
+  int noteCloseCalls = 0;
+
+  /// false = ältere Firmware ohne NOTE_CLOSE (UNKNOWN_CMD).
+  bool supportsNoteClose = true;
   bool restartAfterOta = false;
 
   @override
@@ -211,7 +218,7 @@ class FakeDevice implements ByteLink {
       case cmdList:
         final after = p.getUint32(0, le);
         final max = p.getUint8(4);
-        final list = recordings.where((r) => !r.synced && r.recId > after).take(max).toList();
+        final list = recordings.where((r) => !r.synced && !r.open && r.recId > after).take(max).toList();
         final b = ByteData(2 + list.length * ListEntry.size)
           ..setUint8(0, stOk)
           ..setUint8(1, list.length);
@@ -266,6 +273,13 @@ class FakeDevice implements ByteLink {
         return Uint8List.fromList([stOk, 100]);
       case cmdUnpair:
         unpaired = true;
+        return Uint8List.fromList([stOk]);
+      case cmdNoteClose:
+        if (!supportsNoteClose) return Uint8List.fromList([stUnknownCmd]);
+        noteCloseCalls++;
+        for (final x in recordings) {
+          x.open = false;
+        }
         return Uint8List.fromList([stOk]);
       case cmdOtaBegin:
         final size = p.getUint32(0, le);

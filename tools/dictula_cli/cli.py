@@ -161,7 +161,12 @@ def cmd_pull(args: argparse.Namespace) -> int:
     with open_device(args) as dev:
         t0 = time.time()
         res = pull(
-            dev, args.out, now_ms=int(time.time() * 1000), commit=not args.no_commit, log=print
+            dev,
+            args.out,
+            now_ms=int(time.time() * 1000),
+            commit=not args.no_commit,
+            log=print,
+            close_note=not args.keep_note_open,
         )
         secs = time.time() - t0
     print(
@@ -293,6 +298,11 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--out", default="recordings")
     pl.add_argument(
         "--no-commit", action="store_true", help="auf dem Gerät nicht als synchronisiert markieren"
+    )
+    pl.add_argument(
+        "--keep-note-open",
+        action="store_true",
+        help="offene Notiz nicht abschließen (sonst schließt pull sie vorher ab)",
     )
     pl.set_defaults(func=cmd_pull)
     cf = sub.add_parser("config", help="Einstellungen lesen/setzen, z. B. set sleep_mode=DEEP_IMU")

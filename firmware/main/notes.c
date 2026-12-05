@@ -45,13 +45,8 @@ void notes_activity(uint32_t now_ms)
     portEXIT_CRITICAL(&s_mux);
 }
 
-bool notes_close(const char *reason)
+static bool finish(bool had, uint32_t note, uint32_t last, const char *reason)
 {
-    uint32_t last = 0, note = 0;
-    portENTER_CRITICAL(&s_mux);
-    note = s_note.note_id;
-    bool had = note_close(&s_note, &last);
-    portEXIT_CRITICAL(&s_mux);
     if (!had) {
         return false;
     }
@@ -61,6 +56,39 @@ bool notes_close(const char *reason)
     ESP_LOGI(TAG, "close note=%lu last=%lu (%s) err=%d", (unsigned long)note, (unsigned long)last,
              reason, err);
     return true;
+}
+
+bool notes_close(const char *reason)
+{
+    uint32_t last = 0;
+    portENTER_CRITICAL(&s_mux);
+    uint32_t note = s_note.note_id;
+    bool had = note_close(&s_note, &last);
+    portEXIT_CRITICAL(&s_mux);
+    return finish(had, note, last, reason);
+}
+
+bool notes_request_close(bool segment_pending)
+{
+    uint32_t last = 0;
+    portENTER_CRITICAL(&s_mux);
+    uint32_t note = s_note.note_id;
+    bool had = note_request_close(&s_note, segment_pending, &last);
+    portEXIT_CRITICAL(&s_mux);
+    if (segment_pending) {
+        ESP_LOGI(TAG, "close requested, waiting for segment");
+    }
+    return finish(had, note, last, "click");
+}
+
+bool notes_segment_done(void)
+{
+    uint32_t last = 0;
+    portENTER_CRITICAL(&s_mux);
+    uint32_t note = s_note.note_id;
+    bool had = note_segment_done(&s_note, &last);
+    portEXIT_CRITICAL(&s_mux);
+    return finish(had, note, last, "click after segment");
 }
 
 bool notes_close_if_expired(uint32_t now_ms)

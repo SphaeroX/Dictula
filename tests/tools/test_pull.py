@@ -225,3 +225,36 @@ def test_note_partially_committed_only_commits_rest(tmp_path) -> None:
     assert dev.reads == reads
     assert dev.synced == {5, 6, 8, 9} and res.committed == 2
     assert (tmp_path / "dictula_r000005.opus").read_bytes() == before
+
+
+class OpenNoteDevice(NoteDevice):
+    """Notiz 8/9 ist offen: LIST verschweigt sie, bis NOTE_CLOSE kommt (manueller Sync)."""
+
+    def __init__(self, **kw):
+        recs = {5: stream(100, 1), 8: stream(60, 3), 9: stream(20, 4)}
+        super().__init__(recs, {5: 0, 8: 0, 9: 1}, **kw)
+        self.open_note = {8, 9}
+        self.close_calls = 0
+
+    def note_close(self) -> int:
+        self.close_calls += 1
+        self.open_note = set()
+        return 0
+
+    def list_all(self) -> list[ListEntry]:
+        return [e for e in super().list_all() if e.rec_id not in self.open_note]
+
+
+def test_pull_closes_open_note_first(tmp_path) -> None:
+    dev = OpenNoteDevice()
+    res = pull(dev, tmp_path, now_ms=0)
+    assert dev.close_calls == 1
+    assert dev.synced == {5, 8, 9}
+    assert res.pulled == 2
+
+
+def test_pull_can_leave_note_open(tmp_path) -> None:
+    dev = OpenNoteDevice()
+    pull(dev, tmp_path, now_ms=0, close_note=False)
+    assert dev.close_calls == 0
+    assert dev.synced == {5}

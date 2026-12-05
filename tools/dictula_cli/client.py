@@ -193,6 +193,10 @@ class Device:
         """Alle Bonds auf dem Gerät löschen; das Gerät trennt danach die Verbindung."""
         self._ok(self.request(proto.UNPAIR))
 
+    def note_close(self) -> int:
+        """Offene Notiz abschließen (Task_26). Status: OK, BUSY (Segment läuft), UNSUPPORTED."""
+        return self.request(proto.NOTE_CLOSE)[0]
+
     def config(self, key: int, value: int | None = None) -> int:
         if value is None:
             p = self.request(proto.CONFIG_GET, struct.pack("<H", key))

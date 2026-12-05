@@ -120,3 +120,11 @@ def test_note_fields_task26() -> None:
     assert Status.FLAG_NOTE_OPEN == 0x08
     c = ListEntry.from_bytes(bytes.fromhex(VEC["list_entries"][2]["bytes"]))
     assert c.note_off == 3 and c.note_id == 18
+
+
+def test_note_close_command_task26() -> None:
+    from dictula_cli import proto
+
+    v = {c["name"]: c for c in VEC["cases"]}
+    assert proto.NOTE_CLOSE == 0x0C == v["note_close_req"]["type"]
+    assert v["note_close_busy_resp"]["payload"] == "05"

@@ -14,6 +14,9 @@ const int cmdConfigGet = 0x08;
 const int cmdConfigSet = 0x09;
 const int cmdBatteryFull = 0x0A;
 const int cmdUnpair = 0x0B;
+
+/// Task_26: offene Notiz abschließen (manueller Sync). BUSY = Segment wird noch aufgenommen.
+const int cmdNoteClose = 0x0C;
 const int cmdOtaBegin = 0x10;
 const int cmdOtaData = 0x11;
 const int cmdOtaEnd = 0x12;

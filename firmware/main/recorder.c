@@ -256,6 +256,11 @@ bool recorder_busy(void)
     return s_busy;
 }
 
+bool recorder_finalizing(void)
+{
+    return s_busy && s_started;
+}
+
 void recorder_arm(uint32_t press_ms)
 {
     if (s_busy) {
@@ -288,7 +293,9 @@ void recorder_stop(void)
 
 void recorder_cancel(void)
 {
-    if (s_busy) {
+    /* Nur den Pre-Roll verwerfen; eine schon beendete Aufnahme, die noch geschrieben wird,
+     * nicht abschneiden (Klick kurz nach dem Loslassen). */
+    if (s_busy && !s_started) {
         request_end(END_CANCEL);
     }
 }

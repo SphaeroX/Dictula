@@ -216,6 +216,17 @@ static void test_timestamps_survive_wraparound(void)
     TEST_ASSERT_EQUAL_UINT32(3000, g_ev[2].dur);
 }
 
+/* Task_26: jeder Druck, der vor der Haltezeit endet, zählt als Tipp (Notiz abschließen). */
+static void test_tap_covers_short_click_and_cancel(void)
+{
+    TEST_ASSERT_TRUE(button_is_tap(BUTTON_EV_SHORT_CLICK));
+    TEST_ASSERT_TRUE(button_is_tap(BUTTON_EV_CANCEL));
+    TEST_ASSERT_FALSE(button_is_tap(BUTTON_EV_ARM));
+    TEST_ASSERT_FALSE(button_is_tap(BUTTON_EV_RECORD_START));
+    TEST_ASSERT_FALSE(button_is_tap(BUTTON_EV_RECORD_STOP));
+    TEST_ASSERT_FALSE(button_is_tap(BUTTON_EV_DISCARD));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -233,5 +244,6 @@ int main(void)
     RUN_TEST(test_hold_ms_is_clamped);
     RUN_TEST(test_press_during_finalize_is_ignored_until_idle);
     RUN_TEST(test_timestamps_survive_wraparound);
+    RUN_TEST(test_tap_covers_short_click_and_cancel);
     return UNITY_END();
 }

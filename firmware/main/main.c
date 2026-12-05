@@ -29,6 +29,8 @@ static led_engine_t s_leds;
 volatile uint32_t g_main_loop_ms;  /* Lebenszeichen der Hauptschleife (BLESTAT) */
 static QueueHandle_t s_led_q;      /* LED-Wünsche aus anderen Tasks */
 static volatile bool s_close_note; /* Speicher voll: Notiz in der Hauptschleife schließen */
+static volatile bool
+    s_note_closed; /* nach dem Segment geschlossen: Advertising in der Hauptschleife */
 
 static uint32_t now_ms(void)
 {
@@ -71,12 +73,20 @@ static void on_recorder(rec_event_t ev, uint32_t rec_id)
 {
     switch (ev) {
     case REC_EV_SAVED:
-        /* Task_26: Segment an die offene Notiz gehängt; abgeholt wird erst nach dem Abschluss */
+        /* Task_26: Segment an die offene Notiz gehängt; abgeholt wird erst nach dem Abschluss.
+         * 60 s sichtbar, damit das Handy verbunden ist und "Synchronisieren" die Notiz schließt. */
         notes_saved(rec_id, devtime_ms());
         led_request(LED_PAT_SEGMENT);
+        ble_event(BLEP_EV_RECORD_DONE, devtime_ms());
+        if (notes_segment_done()) { /* Klick kam, während das Segment noch geschrieben wurde */
+            s_note_closed = true;
+        }
         break;
     case REC_EV_DISCARDED:
         led_request(LED_PAT_DISCARDED);
+        if (notes_segment_done()) {
+            s_note_closed = true;
+        }
         break;
     case REC_EV_FULL:
         ESP_LOGW(TAG, "Speicher voll (rec=%lu)", (unsigned long)rec_id);
@@ -85,6 +95,9 @@ static void on_recorder(rec_event_t ev, uint32_t rec_id)
         break;
     case REC_EV_ERROR:
         led_request(LED_PAT_ERROR);
+        if (notes_segment_done()) {
+            s_note_closed = true;
+        }
         break;
     }
 }
@@ -103,21 +116,31 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
         recorder_arm(t);
         led_request(LED_PAT_ARMED);
         break;
-    case BUTTON_EV_SHORT_CLICK: {
-        ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
+    case BUTTON_EV_SHORT_CLICK:
+    case BUTTON_EV_CANCEL: {
+        /* Task_26: jeder Druck kürzer als die Haltezeit schließt die offene Notiz ab. Wird das
+         * letzte Segment noch geschrieben, gehört es dazu; geschlossen wird danach. */
+        bool tap = button_is_tap(ev);
+        bool pending = recorder_finalizing();
+        ESP_LOGI(TAG, "EV %s dur=%lu pending=%d",
+                 ev == BUTTON_EV_SHORT_CLICK ? "short click" : "tap", (unsigned long)dur, pending);
         recorder_cancel();
-        /* Task_26: Kurzklick schließt die offene Notiz ab (Datei fertig zum Abholen) */
-        bool closed = notes_close("click");
-        ble_event(BLEP_EV_CLICK, devtime_ms()); /* Advertising; Dreifachklick = Pairing */
+        bool closed = tap && notes_request_close(pending);
+        if (ev == BUTTON_EV_SHORT_CLICK) {
+            ble_event(BLEP_EV_CLICK, devtime_ms()); /* Advertising; Dreifachklick = Pairing */
+        } else if (closed) {
+            ble_event(BLEP_EV_RECORD_DONE, devtime_ms()); /* Notiz fertig: sichtbar fürs Handy */
+        }
         led_request(LED_PAT_OFF);
-        led_request(power_battery_low() ? LED_PAT_BATTERY_LOW
-                                        : (closed ? LED_PAT_SAVED : LED_PAT_STATUS_OK));
+        if (power_battery_low()) {
+            led_request(LED_PAT_BATTERY_LOW);
+        } else if (closed || (pending && notes_open())) {
+            led_request(LED_PAT_SAVED);
+        } else if (ev == BUTTON_EV_SHORT_CLICK) {
+            led_request(LED_PAT_STATUS_OK);
+        }
         break;
     }
-    case BUTTON_EV_CANCEL:
-        recorder_cancel();
-        led_request(LED_PAT_OFF);
-        break;
     case BUTTON_EV_RECORD_START:
         ESP_LOGI(TAG, "EV record start t=%lu", (unsigned long)t);
         recorder_start();
@@ -196,6 +219,10 @@ void app_main(void)
         bool usb = power_usb_connected();
         if (fsm_idle && !recorder_busy()) {
             bool closed = notes_close_if_expired(now);
+            if (s_note_closed) {
+                s_note_closed = false;
+                closed = true;
+            }
             if ((usb && !last_usb) || s_close_note) {
                 closed = notes_close(s_close_note ? "full" : "usb") || closed;
                 s_close_note = false;

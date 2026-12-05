@@ -58,7 +58,7 @@ Bekannte Eigenheiten (akzeptiert):
 | Speicher | Format: `docs/flash-format.md` (Task_06). Eigener **Raw-Log-Ring** auf W25Q128 (4-KB-Sektoren, Header mit seq/rec_id/Zeit/Codec/CRC, Zustände OPEN→CLOSED→SYNCED→DISCARDED als Bit-Clears). Vorgelöschter Sektor-Pool. Kein LittleFS. Interner Flash: 2 OTA-Slots + NVS. |
 | Transfer | Protokoll: `docs/protocol.md` (v1, Task_08; USB umgesetzt, ~75 KB/s). **BLE-first**: ein binäres, CRC-gerahmtes Protokoll (`HELLO, SET_TIME, STATUS, LIST, READ, COMMIT, DISCARD, CONFIG_GET/SET, OTA_*`), auch über USB-CDC. BLE Bonding (LE Secure Connections), Pairing-Fenster nur per physischer Geste. Wi-Fi-SoftAP-Turbo nur optional, wenn BLE in der Praxis zu langsam ist. |
 | Sleep | In der App wählbar (`sleep_mode`): **LIGHT_BUTTON** (Default, ~215 µA, ~33 Tage Standby) oder **DEEP_IMU** (Deep Sleep, Wake über LSM6DSL INT1/GPIO5, danach Wachfenster im Light Sleep; ~96–136 µA, ~50–74 Tage). GPIO9 kann beim C3 nicht aus Deep Sleep wecken. |
-| Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. **Notizen (Task_26):** jedes Halten hängt ein Segment an die offene Notiz (Folgesegmente mit Piepton), Kurzklick schließt sie ab, sonst nach `note_timeout_min` (Default 10 min), USB, Speicher voll oder Neustart. |
+| Bedienung | Hold-Schwelle 1 s (App: 0,5–2 s), Pre-Roll-Puffer ab Tastendruck, Kurzklick = Status + BLE-Advertising, Aufnahmen < 1 s verworfen. **Notizen (Task_26):** jedes Halten hängt ein Segment an die offene Notiz (Folgesegmente mit Piepton), ein Tipp (jeder Druck kürzer als die Hold-Schwelle) oder „Synchronisieren“ am Handy (`NOTE_CLOSE`) schließt sie ab, sonst nach `note_timeout_min` (Default 10 min), USB, Speicher voll oder Neustart. |
 | Handy | **Android** (Flutter). Hintergrund-Sync per Foreground Service. |
 | Claude-Pipeline | App lädt Audio (+ Transkript) in Cloud-Speicher (Google Drive oder R2, offen). Claude-Routine im Abo holt neue Dateien geplant/ereignisbasiert ab. **Claude kann Audio nicht selbst transkribieren** → Transkription auf dem Handy (whisper.cpp / sherpa-onnx) oder in der Pipeline nötig. |
 
@@ -178,7 +178,8 @@ Umgesetzt in `dictula_core/note_fsm` (Logik), `main/notes.c` (threadsicher, schr
 |---|---|
 | Segment gespeichert (`RECORD_STOP`) | keine Notiz offen → neue Notiz (`note_id` = `rec_id`); sonst an die offene Notiz anhängen. LED „Segment“ |
 | Aufnahme beginnt bei offener Notiz | Capture legt 150 ms Piepton (880 Hz, 10 ms Ein-/Ausblenden, ~−15 dBFS) vor das Audio |
-| Kurzklick (auch erster Klick eines Dreifachklicks) | offene Notiz abschließen, LED „Gespeichert“ statt „Status OK“; Advertising wie immer |
+| Kurzklick (auch erster Klick eines Dreifachklicks) oder Abbruch (Druck 300 ms … Hold-Schwelle) | offene Notiz abschließen, LED „Gespeichert“ statt „Status OK“; Advertising wie immer (Abbruch: Fenster nur, wenn eine Notiz geschlossen wurde). Wird das letzte Segment noch geschrieben (Tipp direkt nach dem Loslassen), gehört es noch zur Notiz; geschlossen wird nach dem Speichern (`note_request_close`/`note_segment_done`). Der Tipp schneidet ein noch laufendes Segment nicht mehr ab (`recorder_cancel` verwirft nur den Pre-Roll). |
+| `NOTE_CLOSE` (manueller Sync am Handy, `dictula pull`) | offene Notiz abschließen; `BUSY`, solange ein Segment läuft |
 | Druck (`ARM`) | Zeitfenster neu starten |
 | `note_timeout_min` ohne Aktivität (Hauptschleife, Light Sleep weckt spätestens nach 60 s) | abschließen, 60 s Advertising |
 | USB angesteckt, Speicher voll | abschließen, 60 s Advertising |

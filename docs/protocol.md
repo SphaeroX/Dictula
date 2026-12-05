@@ -48,6 +48,7 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 | 0x09 | CONFIG_SET | `key` u16, `value` i32 | `key` u16, `value` i32 (gespeicherter Wert) |
 | 0x0A | BATTERY_FULL | – | `battery_pct` u8 (Akkuschätzung auf 100 %, in NVS) |
 | 0x0B | UNPAIR | – | – (Gerät löscht nach ~0,3 s alle Bonds und nimmt auf dieser Verbindung keine Befehle mehr an; die Gegenseite trennt) |
+| 0x0C | NOTE_CLOSE | – | – (Task_26: offene Notiz abschließen; `BUSY`, solange ein Segment aufgenommen oder geschrieben wird, die Notiz bleibt dann offen. Ältere Firmware: `UNKNOWN_CMD`) |
 | 0x10 | OTA_BEGIN | `size` u32, `sha256` 32 B | `offset` u32 (ab hier senden; > 0 = Fortsetzen) |
 | 0x11 | OTA_DATA | `offset` u32, Daten (1 … 4092 B) | `next` u32 (nächster erwarteter Offset, **auch bei BAD_ARG**) |
 | 0x12 | OTA_END | – | – (OK: Gerät startet nach ~0,5 s ins neue Image) |
@@ -58,7 +59,7 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 
 `rec_id` u32, `bytes` u32 (Länge Frame-Strom), `frames` u32, `boot_id` u32, `rtc_ms` u32, `unix_s` u32 (0 = unbekannt), `codec` u8, `time_flags` u8 (0 = unbekannt, 1 = geschätzt, 2 = synchronisiert), `preskip` u16 (48-kHz-Samples), `chunks` u16, `note_off` u16 (Task_26; bis Firmware-Build 12 immer 0).
 
-**Notizen (Task_26):** Segmente mit gleicher `note_id` = `rec_id` − `note_off` gehören zu einer Notiz und werden vom Host in `rec_id`-Reihenfolge zu einer Datei verkettet (Zeit, Codec und `preskip` vom ersten gelisteten Segment). Segmente der **offenen** Notiz meldet LIST erst nach ihrem Abschluss (STATUS-Bit 3). `READ` und `COMMIT` bleiben je Segment; der Host bestätigt jedes Segment mit dessen eigener CRC. Ein Folgesegment beginnt mit einem 150-ms-Piepton (880 Hz), den die Firmware vor das Audio legt, damit die Grenze in der Datei hörbar ist. Ein Host, der `note_off` ignoriert, sieht jedes Segment als eigene Aufnahme.
+**Notizen (Task_26):** Segmente mit gleicher `note_id` = `rec_id` − `note_off` gehören zu einer Notiz und werden vom Host in `rec_id`-Reihenfolge zu einer Datei verkettet (Zeit, Codec und `preskip` vom ersten gelisteten Segment). Segmente der **offenen** Notiz meldet LIST erst nach ihrem Abschluss (STATUS-Bit 3). `READ` und `COMMIT` bleiben je Segment; der Host bestätigt jedes Segment mit dessen eigener CRC. Ein Folgesegment beginnt mit einem 150-ms-Piepton (880 Hz), den die Firmware vor das Audio legt, damit die Grenze in der Datei hörbar ist. Ein Host, der `note_off` ignoriert, sieht jedes Segment als eigene Aufnahme. Ein **manueller** Sync (`dictula pull`, „Synchronisieren“ in der App) sendet vorher `NOTE_CLOSE` und holt so auch die gerade offene Notiz; der automatische Sync der App beim Verbinden lässt sie offen (`dictula pull --keep-note-open` ebenso).
 
 Aufsteigend nach `rec_id`; der Host blättert mit `after_id` = letzte erhaltene ID, bis `count` = 0.
 
@@ -100,7 +101,7 @@ Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_sou
 | 0 | IMU-Fallback aktiv: DEEP_IMU gewählt, aber IMU stumm oder INT1 dauerhaft aktiv → Gerät nutzt LIGHT_BUTTON |
 | 1 | Akku niedrig (Schätzung) |
 | 2 | Uhr in dieser Boot-Sitzung synchronisiert |
-| 3 | Notiz offen: ihre Segmente fehlen in LIST, bis Kurzklick, Zeitfenster, USB oder Neustart sie abschließt (Task_26) |
+| 3 | Notiz offen: ihre Segmente fehlen in LIST, bis Tipp auf den Taster, `NOTE_CLOSE`, Zeitfenster, USB oder Neustart sie abschließt (Task_26) |
 
 ## Zeitbasis
 
@@ -125,7 +126,7 @@ Rahmen laufen über die USB-Serial-JTAG-Konsole des Geräts, zwischen den Logzei
 - **Verbindung:** ATT-MTU 247 angefragt, Data Length Extension 251 B, 2M-PHY bevorzugt.
 - **Sicherheit:** LE Secure Connections, Bonding, „Just Works“ (das Gerät hat keine Anzeige). Ein Gerät, das nicht gebondet ist, darf nur während des **Pairing-Fensters** koppeln; außerhalb trennt das Gerät neue Peers nach der Verschlüsselung. Befehle werden nur von verschlüsselten Verbindungen mit gebondetem Peer angenommen.
 - **Pairing-Geste:** **Dreifachklick** (drei Kurzklicks innerhalb von 1,5 s) öffnet das Pairing-Fenster für 120 s (LED „Advertising“). Der Entwicklungsbefehl `BLEPAIR` auf USB tut dasselbe, `BLEUNPAIR` löscht alle Bonds.
-- **Advertising nur bei Bedarf:** 60 s nach dem automatischen Abschluss einer Notiz (Zeitfenster, USB, Speicher voll; ein gespeichertes Segment allein öffnet kein Fenster mehr, Task_26), 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
+- **Advertising nur bei Bedarf:** 60 s nach jedem gespeicherten Segment (damit die App verbunden ist und „Synchronisieren“ die Notiz per `NOTE_CLOSE` abschließen kann) und nach dem automatischen Abschluss einer Notiz (Zeitfenster, USB, Speicher voll; Task_26), 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
 
 ## Ablauf `dictula pull` (App: gleicher Ablauf, `app/lib/sync/sync_engine.dart`)
 

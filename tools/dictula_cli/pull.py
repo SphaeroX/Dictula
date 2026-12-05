@@ -119,13 +119,21 @@ def pull(
     commit: bool = True,
     chunk: int = 2048,
     log=lambda msg: None,
+    close_note: bool = True,
 ) -> PullResult:
-    """Holt alle abgeschlossenen Notizen; Segmente einer Notiz werden eine Datei (Task_26)."""
+    """Holt alle abgeschlossenen Notizen; Segmente einer Notiz werden eine Datei (Task_26).
+
+    close_note: offene Notiz vorher abschließen (manueller Sync; ältere Firmware: UNSUPPORTED).
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     res = PullResult()
     if now_ms:
         dev.set_time(now_ms)
+    if close_note and hasattr(dev, "note_close"):
+        st = dev.note_close()
+        if st != 0:
+            log(f"Notiz nicht abgeschlossen (Status {st})")
     for segs in group_notes(dev.list_all()):
         first = segs[0]
         note_id = first.note_id

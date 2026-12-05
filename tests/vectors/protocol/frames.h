@@ -59,6 +59,12 @@ static const uint8_t pv_unpair_req[] = {209,199,1,11,26,0,0,0,236,244,234,50};
 static const uint8_t pv_unpair_req_pl[] = {0};
 static const uint8_t pv_unpair_resp[] = {209,199,1,139,26,0,1,0,0,197,213,254,100};
 static const uint8_t pv_unpair_resp_pl[] = {0};
+static const uint8_t pv_note_close_req[] = {209,199,1,12,27,0,0,0,153,79,118,56};
+static const uint8_t pv_note_close_req_pl[] = {0};
+static const uint8_t pv_note_close_resp[] = {209,199,1,140,27,0,1,0,0,205,204,155,68};
+static const uint8_t pv_note_close_resp_pl[] = {0};
+static const uint8_t pv_note_close_busy_resp[] = {209,199,1,140,27,0,1,0,5,66,56,241,52};
+static const uint8_t pv_note_close_busy_resp_pl[] = {5};
 static const uint8_t pv_bad_crc[] = {209,199,1,5,10,0,10,0,7,0,0,0,0,0,0,0,64,0,201,2,241,90};
 static const uint8_t pv_bad_version[] = {209,199,2,1,11,0,0,0,25,174,107,22};
 static const uint8_t pv_len_over_max[] = {209,199,1,1,12,0,1,16,14,228,40,13};
@@ -91,6 +97,9 @@ static const proto_vec_t proto_vectors[] = {
  {"battery_full_resp", true, 138, 25, pv_battery_full_resp, 14, pv_battery_full_resp_pl, 2},
  {"unpair_req", true, 11, 26, pv_unpair_req, 12, pv_unpair_req_pl, 0},
  {"unpair_resp", true, 139, 26, pv_unpair_resp, 13, pv_unpair_resp_pl, 1},
+ {"note_close_req", true, 12, 27, pv_note_close_req, 12, pv_note_close_req_pl, 0},
+ {"note_close_resp", true, 140, 27, pv_note_close_resp, 13, pv_note_close_resp_pl, 1},
+ {"note_close_busy_resp", true, 140, 27, pv_note_close_busy_resp, 13, pv_note_close_busy_resp_pl, 1},
  {"bad_crc", false, 0, 0, pv_bad_crc, 22, NULL, 0},
  {"bad_version", false, 0, 0, pv_bad_version, 12, NULL, 0},
  {"len_over_max", false, 0, 0, pv_len_over_max, 12, NULL, 0},

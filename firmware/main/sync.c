@@ -254,6 +254,18 @@ static uint8_t be_battery_full(void *c, uint8_t *pct)
     *pct = power_battery_set_full();
     return PROTO_ST_OK;
 }
+/* Task_26: manueller Sync am Handy/CLI schließt die offene Notiz ab. Läuft gerade ein Segment
+ * (Aufnahme oder Schreiben), gehört es noch dazu: BUSY, die Gegenseite fragt erneut. */
+static uint8_t be_note_close(void *c)
+{
+    (void)c;
+    if (recorder_finalizing()) {
+        return PROTO_ST_BUSY;
+    }
+    notes_close("sync");
+    return PROTO_ST_OK;
+}
+
 static uint8_t be_unpair(void *c)
 {
     (void)c;
@@ -262,9 +274,9 @@ static uint8_t be_unpair(void *c)
 }
 
 static const proto_backend_t k_backend = {
-    NULL,       be_hello,     be_set_time,     be_status,  be_list,      be_read,
-    be_commit,  be_discard,   be_cfg_get,      be_cfg_set, be_ota_begin, be_ota_data,
-    be_ota_end, be_ota_abort, be_battery_full, be_unpair,
+    NULL,       be_hello,     be_set_time,     be_status,  be_list,       be_read,
+    be_commit,  be_discard,   be_cfg_get,      be_cfg_set, be_ota_begin,  be_ota_data,
+    be_ota_end, be_ota_abort, be_battery_full, be_unpair,  be_note_close,
 };
 
 /* ---------- Transport ---------- */

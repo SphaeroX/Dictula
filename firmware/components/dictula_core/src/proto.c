@@ -292,6 +292,9 @@ size_t proto_dispatch(const proto_backend_t *be, const proto_frame_t *req, uint8
     case PROTO_UNPAIR:
         st = be->unpair ? be->unpair(c) : PROTO_ST_UNSUPPORTED;
         break;
+    case PROTO_NOTE_CLOSE:
+        st = be->note_close ? be->note_close(c) : PROTO_ST_UNSUPPORTED;
+        break;
     case PROTO_OTA_BEGIN: {
         uint32_t off = 0;
         if (!be->ota_begin) {

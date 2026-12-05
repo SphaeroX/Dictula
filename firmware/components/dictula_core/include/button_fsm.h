@@ -57,3 +57,5 @@ uint32_t button_fsm_hold_ms(const button_fsm_t *f);
 /* Regelmäßig aufrufen (≤ 10 ms Abstand), pressed = Rohpegel. */
 void button_fsm_tick(button_fsm_t *f, uint32_t now_ms, bool pressed);
 button_state_t button_fsm_state(const button_fsm_t *f);
+/* Druck, der vor der Haltezeit endet (Kurzklick oder Abbruch): schließt die offene Notiz. */
+bool button_is_tap(button_event_t ev);

@@ -157,6 +157,10 @@ def main() -> None:
         ("battery_full_resp", 0x8A, 25, bytes([0, 100])),
         ("unpair_req", 0x0B, 26, b""),
         ("unpair_resp", 0x8B, 26, bytes([0])),
+        # Task_26: offene Notiz abschließen (manueller Sync); BUSY = Segment wird aufgenommen
+        ("note_close_req", 0x0C, 27, b""),
+        ("note_close_resp", 0x8C, 27, bytes([0])),
+        ("note_close_busy_resp", 0x8C, 27, bytes([5])),
     ]
     cases = []
     for name, t, seq, pl in valid:

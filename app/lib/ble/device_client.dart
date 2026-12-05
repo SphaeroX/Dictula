@@ -180,6 +180,9 @@ class DeviceClient {
   /// Akkuschätzung auf 100 % setzen (nach vollem Laden); liefert den neuen Stand.
   Future<int> batteryFull() async => BatteryFull.fromPayload(await _ok(cmdBatteryFull)).percent;
 
+  /// Task_26: offene Notiz abschließen. Liefert den Status (OK, BUSY, UNKNOWN_CMD bei alter Firmware).
+  Future<int> noteClose() async => (await request(cmdNoteClose, Uint8List(0)))[0];
+
   /// Alle Bonds auf dem Gerät löschen; das Gerät trennt danach.
   Future<void> unpair() async => _ok(cmdUnpair);
 

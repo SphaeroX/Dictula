@@ -218,6 +218,30 @@
    "bytes": "d1c7018b1a00010000c5d5fe64"
   },
   {
+   "name": "note_close_req",
+   "valid": true,
+   "type": 12,
+   "seq": 27,
+   "payload": "",
+   "bytes": "d1c7010c1b000000994f7638"
+  },
+  {
+   "name": "note_close_resp",
+   "valid": true,
+   "type": 140,
+   "seq": 27,
+   "payload": "00",
+   "bytes": "d1c7018c1b00010000cdcc9b44"
+  },
+  {
+   "name": "note_close_busy_resp",
+   "valid": true,
+   "type": 140,
+   "seq": 27,
+   "payload": "05",
+   "bytes": "d1c7018c1b000100054238f134"
+  },
+  {
    "name": "bad_crc",
    "valid": false,
    "bytes": "d1c701050a000a0007000000000000004000c902f15a"

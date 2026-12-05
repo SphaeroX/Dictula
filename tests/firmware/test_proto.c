@@ -235,7 +235,7 @@ static uint8_t f_cfg_set(void *c, uint16_t key, int32_t *v)
 
 static const proto_backend_t be = {NULL,     f_hello,   f_set_time, f_status,  f_list, f_read,
                                    f_commit, f_discard, f_cfg_get,  f_cfg_set, NULL,   NULL,
-                                   NULL,     NULL,      NULL,       NULL}; /* ohne OTA */
+                                   NULL,     NULL,      NULL,       NULL,      NULL}; /* ohne OTA */
 
 static uint8_t resp[PROTO_MAX_FRAME];
 static proto_list_entry_t scratch[127];
@@ -368,7 +368,7 @@ static uint8_t o_abort(void *c)
 }
 static const proto_backend_t be_ota = {NULL,     f_hello,   f_set_time, f_status,  f_list,  f_read,
                                        f_commit, f_discard, f_cfg_get,  f_cfg_set, o_begin, o_data,
-                                       o_end,    o_abort,   NULL,       NULL};
+                                       o_end,    o_abort,   NULL,       NULL,      NULL};
 
 static const proto_vec_t *vec(const char *name)
 {
@@ -458,6 +458,36 @@ static void test_dispatch_maintenance_matches_vectors(void)
                             call(PROTO_BATTERY_FULL, 40, NULL, 0)->payload[0]);
 }
 
+/* ---------- Notiz abschließen (Task_26, manueller Sync) ---------- */
+
+static uint8_t note_close_st;
+static int note_close_calls;
+static uint8_t m_note_close(void *c)
+{
+    (void)c;
+    note_close_calls++;
+    return note_close_st;
+}
+
+static void test_dispatch_note_close_matches_vectors(void)
+{
+    proto_backend_t b = be;
+    b.note_close = m_note_close;
+    const char *pairs[2][2] = {{"note_close_req", "note_close_resp"},
+                               {"note_close_req", "note_close_busy_resp"}};
+    const uint8_t sts[2] = {PROTO_ST_OK, PROTO_ST_BUSY};
+    for (int i = 0; i < 2; i++) {
+        note_close_st = sts[i];
+        const proto_vec_t *q = vec(pairs[i][0]), *w = vec(pairs[i][1]);
+        proto_frame_t f = {q->type, q->seq, (uint16_t)q->plen, q->payload};
+        size_t n = proto_dispatch(&b, &f, resp, sizeof resp, scratch, 127);
+        TEST_ASSERT_EQUAL_size_t(w->len, n);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(w->bytes, resp, n);
+    }
+    TEST_ASSERT_EQUAL_INT(2, note_close_calls);
+    TEST_ASSERT_EQUAL_UINT8(PROTO_ST_UNSUPPORTED, call(PROTO_NOTE_CLOSE, 41, NULL, 0)->payload[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -479,5 +509,6 @@ int main(void)
     RUN_TEST(test_dispatch_ota_matches_vectors);
     RUN_TEST(test_dispatch_ota_errors);
     RUN_TEST(test_dispatch_maintenance_matches_vectors);
+    RUN_TEST(test_dispatch_note_close_matches_vectors);
     return UNITY_END();
 }

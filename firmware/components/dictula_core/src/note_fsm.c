@@ -42,9 +42,27 @@ bool note_close(note_fsm_t *n, uint32_t *last_rec)
         *last_rec = n->last_rec;
     }
     n->open = false;
+    n->close_pending = false;
     n->note_id = 0;
     n->last_rec = 0;
     return had;
+}
+
+bool note_request_close(note_fsm_t *n, bool segment_pending, uint32_t *last_rec)
+{
+    if (segment_pending) {
+        n->close_pending = true;
+        return false;
+    }
+    return note_close(n, last_rec);
+}
+
+bool note_segment_done(note_fsm_t *n, uint32_t *last_rec)
+{
+    if (!n->close_pending) {
+        return false;
+    }
+    return note_close(n, last_rec);
 }
 
 bool note_expired(const note_fsm_t *n, uint32_t now_ms)

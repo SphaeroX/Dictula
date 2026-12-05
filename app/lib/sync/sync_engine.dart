@@ -58,9 +58,18 @@ class SyncEngine {
   /// Testhaken: läuft direkt vor dem COMMIT einer Aufnahme.
   void Function(Recording)? beforeCommit;
 
-  Future<SyncResult> run({void Function(SyncProgress)? onProgress, void Function(List<ListEntry>)? onList}) async {
+  /// [closeNote]: offene Notiz vorher abschließen (manueller Sync, Task_26). Der automatische
+  /// Sync beim Verbinden lässt sie offen, damit weitere Segmente angehängt werden können.
+  Future<SyncResult> run({
+    void Function(SyncProgress)? onProgress,
+    void Function(List<ListEntry>)? onList,
+    bool closeNote = false,
+  }) async {
     final res = SyncResult();
     final sw = Stopwatch()..start();
+    if (closeNote) {
+      await client.noteClose(); // BUSY/alte Firmware: Notiz bleibt offen, Sync läuft trotzdem
+    }
     // Lokal gelöschte Aufnahmen zuerst auf dem Gerät verwerfen (Task_14)
     for (final id in await store.pendingDiscards()) {
       final st = await client.discard(id);

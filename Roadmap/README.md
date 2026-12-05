@@ -53,6 +53,7 @@ Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die No
 | 24 | Sync per Knopf am Gerät auch bei geschlossener App (Research) | offen |
 | 25 | KiCad-Projekt der Platine rekonstruieren mit Elektronik-Review | erledigt, vorgezogen (Platine nachmessen, `docs/test-checklist.md` Abschnitt 5, durch Nutzer offen) |
 | 26 | Notiz aus mehreren Aufnahme-Segmenten, Abschluss per Kurzklick (Research) | erledigt, vorgezogen (Taster, Piepton, App am Handy durch Nutzer offen) |
+| 28 | Stimme isolieren und Rauschen entfernen vor der Transkription (Research) | offen |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
 

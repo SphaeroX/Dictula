@@ -16,6 +16,8 @@ typedef void (*rec_event_cb)(rec_event_t ev, uint32_t rec_id);
 
 void recorder_init(rec_event_cb cb);
 bool recorder_busy(void);
+/* Aufnahme beendet, Segment wird noch geschrieben (endet mit REC_EV_SAVED/DISCARDED/...). */
+bool recorder_finalizing(void);
 void recorder_arm(uint32_t press_ms);
 void recorder_start(void);
 void recorder_stop(void);    /* nach Nachlauf: Aufnahme behalten */

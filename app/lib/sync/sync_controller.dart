@@ -85,13 +85,15 @@ class SyncController extends ChangeNotifier {
     final becameConnected = now == LinkState.connected && _lastLink != LinkState.connected;
     _lastLink = now;
     if (becameConnected) {
-      unawaited(syncNow());
+      unawaited(syncNow(closeNote: false));
     } else {
       _notify();
     }
   }
 
-  Future<void> syncNow() async {
+  /// Manuell („Synchronisieren“) schließt die offene Notiz ab (Task_26); der Auto-Sync beim
+  /// Verbinden nicht.
+  Future<void> syncNow({bool closeNote = true}) async {
     if (state == SyncState.syncing) return;
     if (connection.state != LinkState.connected) {
       state = SyncState.syncing;
@@ -118,6 +120,7 @@ class SyncController extends ChangeNotifier {
     await guard.start();
     try {
       final res = await SyncEngine(client, store).run(
+        closeNote: closeNote,
         onProgress: (p) {
           progress = p;
           _notify();

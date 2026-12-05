@@ -87,6 +87,54 @@ static void test_hides_only_segments_of_open_note(void)
     TEST_ASSERT_FALSE(note_hides(&n, 7));
 }
 
+/* Klick kurz nach dem Loslassen: Segment wird noch gespeichert, Abschluss erst danach. */
+static void test_close_request_while_segment_pending_waits_for_segment(void)
+{
+    note_saved(&n, 7, 1000);
+    uint32_t last = 0;
+    TEST_ASSERT_FALSE(note_request_close(&n, true, &last));
+    TEST_ASSERT_TRUE(note_is_open(&n)); /* noch offen, nächstes Segment gehört dazu */
+    note_saved(&n, 8, 2000);
+    TEST_ASSERT_TRUE(note_segment_done(&n, &last));
+    TEST_ASSERT_EQUAL_UINT32(8, last);
+    TEST_ASSERT_FALSE(note_is_open(&n));
+}
+
+static void test_close_request_without_pending_segment_closes_now(void)
+{
+    note_saved(&n, 7, 1000);
+    uint32_t last = 0;
+    TEST_ASSERT_TRUE(note_request_close(&n, false, &last));
+    TEST_ASSERT_EQUAL_UINT32(7, last);
+    TEST_ASSERT_FALSE(note_segment_done(&n, &last)); /* nichts vorgemerkt */
+}
+
+static void test_pending_close_of_first_segment_closes_single_segment_note(void)
+{
+    uint32_t last = 0;
+    TEST_ASSERT_FALSE(note_request_close(&n, true, &last)); /* erstes Segment noch nicht da */
+    note_saved(&n, 7, 1000);
+    TEST_ASSERT_TRUE(note_segment_done(&n, &last));
+    TEST_ASSERT_EQUAL_UINT32(7, last);
+}
+
+static void test_pending_close_after_discarded_segment_closes_open_note(void)
+{
+    note_saved(&n, 7, 1000);
+    uint32_t last = 0;
+    note_request_close(&n, true, &last);
+    TEST_ASSERT_TRUE(note_segment_done(&n, &last)); /* Segment verworfen: trotzdem schließen */
+    TEST_ASSERT_EQUAL_UINT32(7, last);
+}
+
+static void test_segment_done_without_request_keeps_note_open(void)
+{
+    note_saved(&n, 7, 1000);
+    uint32_t last = 0;
+    TEST_ASSERT_FALSE(note_segment_done(&n, &last));
+    TEST_ASSERT_TRUE(note_is_open(&n));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -99,5 +147,10 @@ int main(void)
     RUN_TEST(test_expiry_survives_timer_wrap);
     RUN_TEST(test_timeout_change_applies);
     RUN_TEST(test_hides_only_segments_of_open_note);
+    RUN_TEST(test_close_request_while_segment_pending_waits_for_segment);
+    RUN_TEST(test_close_request_without_pending_segment_closes_now);
+    RUN_TEST(test_pending_close_of_first_segment_closes_single_segment_note);
+    RUN_TEST(test_pending_close_after_discarded_segment_closes_open_note);
+    RUN_TEST(test_segment_done_without_request_keeps_note_open);
     return UNITY_END();
 }
