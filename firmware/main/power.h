@@ -28,6 +28,9 @@ void power_busy_release(void);
 bool power_command(const char *line);
 /* Ganz am Anfang von app_main: Pin-Holds aus dem Deep Sleep lösen. */
 void power_early_init(void);
+/* Nach power_init, vor ble_init: nach einem Brownout-Reset ohne Funk auf USB warten, sonst Deep
+ * Sleep mit Timer-Prüfung (kehrt dann nicht zurück). Task_27, dictula_core/brownout_guard. */
+void power_brownout_guard(void);
 /* Hauptschleife bereit (für die Wake-to-Ready-Messung). */
 void power_mark_ready(void);
 /* Ergebnis des IMU-Selbsttests beim Boot (WHO_AM_I). */

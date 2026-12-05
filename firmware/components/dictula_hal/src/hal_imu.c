@@ -5,6 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal_pins.h"
+#include "lsm6dsl.h"
 
 static i2c_master_bus_handle_t s_bus;
 static i2c_master_dev_handle_t s_dev;
@@ -31,7 +32,13 @@ esp_err_t hal_imu_init(void)
         .device_address = HAL_IMU_I2C_ADDR,
         .scl_speed_hz = 400000,
     };
-    return i2c_master_bus_add_device(s_bus, &dev_cfg, &s_dev);
+    err = i2c_master_bus_add_device(s_bus, &dev_cfg, &s_dev);
+    if (err == ESP_OK) {
+        /* Sensor-Hub-Pins SDx/SCx sind offen: interne Pullups statt floatender Eingänge
+         * (REVIEW.md C4). Bleibt über Deep Sleep erhalten, wird bei jedem Start neu gesetzt. */
+        err = hal_imu_write(LSM6DSL_REG_MASTER_CONFIG, LSM6DSL_MASTER_PULL_UP_EN);
+    }
+    return err;
 }
 
 esp_err_t hal_imu_read(uint8_t reg, uint8_t *buf, size_t len)

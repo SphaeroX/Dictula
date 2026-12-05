@@ -13,6 +13,7 @@
 #include "hal_button.h"
 #include "hal_imu.h"
 #include "hal_led.h"
+#include "hal_mic.h"
 #include "hal_nor.h"
 #include "led_pattern.h"
 #include "notes.h"
@@ -165,6 +166,7 @@ void app_main(void)
     s_led_q = xQueueCreate(8, sizeof(led_pattern_id_t));
     hal_led_init();
     hal_button_init();
+    hal_mic_park(); /* SCK/WS LOW bis zur ersten Aufnahme (REVIEW.md C2) */
     led_engine_init(&s_leds);
     selftest();
     bool storage_ok = storage_init();
@@ -174,6 +176,7 @@ void app_main(void)
     sync_init();
     power_set_imu_ok(hal_imu_read(LSM6DSL_REG_WHO_AM_I, (uint8_t[1]){0}, 1) == ESP_OK);
     power_init();
+    power_brownout_guard(); /* nach Brownout-Reset: kein Funk, Deep Sleep bis USB */
     notes_init(sync_note_timeout_min());
     recorder_init(on_recorder);
     ble_init();

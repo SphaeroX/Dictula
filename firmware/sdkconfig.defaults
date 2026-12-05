@@ -41,3 +41,6 @@ CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=8
 CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=12
 # Firmware-Update (Task_19): neues Image läuft erst auf Probe, Rollback ohne Bestätigung
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Brownout (Task_27, REVIEW.md C5): Stufe 4 = 2,92 V statt 7 = 2,51 V (unter Flash-Minimum 2,7 V)
+CONFIG_ESP_BROWNOUT_DET=y
+CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4=y

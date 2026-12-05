@@ -2,7 +2,7 @@
 
 > Wann lesen: vor einer Platinenrevision, vor Änderungen an Energiesparen, Brownout, Strap-Pins oder Ladeanzeige, und wenn Ruhestrom-Kennzahlen nicht zur Messung passen.
 
-Stand 2026-12-05, Task_25. Unabhängiges Review (Subagent, Modell Fable 5.2) von `tools/scripts/kicad_build.py`, `../schematic.png`, Schaltplan und Platine in diesem Ordner, Firmware (`firmware/main/power.c`, `sdkconfig`) und den Datenblättern (ESP32-C3-MINI-1 v2.2, ICS-43434 DS-000069 v1.2, LSM6DSL, TP4054). **Die Hardware ist final:** Teil B ist nur für eine spätere Revision V4 gedacht, Teil C sind Hinweise für Firmware und Betrieb, die noch nicht umgesetzt sind.
+Stand 2026-12-05, Task_25. Unabhängiges Review (Subagent, Modell Fable 5.2) von `tools/scripts/kicad_build.py`, `../schematic.png`, Schaltplan und Platine in diesem Ordner, Firmware (`firmware/main/power.c`, `sdkconfig`) und den Datenblättern (ESP32-C3-MINI-1 v2.2, ICS-43434 DS-000069 v1.2, LSM6DSL, TP4054). **Die Hardware ist final:** Teil B ist nur für eine spätere Revision V4 gedacht, Teil C sind Hinweise für Firmware und Betrieb (Punkte 2–5 in Task_27 umgesetzt).
 
 ## Zusammenfassung
 
@@ -52,7 +52,9 @@ Die Regelzone `GND_unter_Modul` überdeckt auch den Antennenteil. Dort gewinnt d
 | B15 | niedrig | Kein Bulk-Kondensator an 3V3, keine Fiducials, kein LED-Fenster. | 22 µF am Modul-Pin 3, 3 Fiducials, LED-Lichtleiter. |
 | B16 | niedrig | Das Schallloch hat mit 0,5 mm das Datenblatt-Minimum. | Auf 0,8 mm vergrößern, den GND-Ring geschlossen lassen. |
 
-## C) Hinweise für Firmware und Betrieb (noch nicht umgesetzt)
+## C) Hinweise für Firmware und Betrieb
+
+Punkte 2–5 sind seit Task_27 in der Firmware umgesetzt (`docs/architecture.md`, Abschnitt „Pinpegel im Schlaf und Brownout-Wächter“); die Prüfung am Gerät steht in `docs/test-checklist.md` 5.8–5.14. Punkt 1 wartet auf die µA-Messung.
 
 1. **Ruhestrom-Budget:** Die bisherigen 96 bzw. 215 µA sind genau die Summe ohne den LR-Pulldown von U5. Mit ihm ergeben sich gerechnet ~129 µA (DEEP_IMU) bzw. ~248 µA (LIGHT_BUTTON), also ~64 statt 74 bzw. ~29 statt 33 Tage. Das ist am Board zu bestätigen (µA-Messung), bevor `BM_CURRENT_UA` und die Kennzahlen in `docs/architecture.md` geändert werden.
 2. **I2S-Pins im Schlaf:** Laut Datenblatt sollen SCK und WS im Standby auf GND liegen. GPIO2/3 deshalb nach dem Löschen des I2S-Kanals als Ausgang LOW setzen und mit `gpio_hold_en` halten (beides RTC-Pads).

@@ -99,6 +99,13 @@ Hintergrund: `docs/hardware/kicad/REVIEW.md`. Die Ergebnisse fließen in das KiC
 | 5.5 | Taster beim Einschalten | Akku ab- und wieder anlöten oder Labornetzteil an BAT, dabei den Taster halten | startet das Gerät normal? Wenn nicht: Download-Modus, Ausweg EN kurz gegen GND (C11) |
 | 5.6 | Ladeende | > 3 h an USB, danach Akkuspannung messen | 4,20 V ± 1 % |
 | 5.7 | BLE-Reichweite | RSSI in der App oder mit nRF Connect bei 1, 3 und 5 m | Werte notieren (Antenne liegt dicht an der USB-Buchse) |
+| 5.8 | Firmware Task_27 flashen | `cd firmware; ..\tools\scripts\idf.ps1 -p COM5 flash`, danach `uv run dictula console --port COM5 "WAKEINFO" --until WAKEINFO` | Boot ohne Fehler, `SELFTEST imu … OK` und `SELFTEST nor … OK` (IMU-Init schreibt jetzt `MASTER_CONFIG`) |
+| 5.9 | Pins nach Deep Sleep | `uv run dictula console --port COM5 "DEEPTEST 5" --until "DEEP SLEEP"`, ~15 s warten, dann `REC 3` und `dictula pull` | Wake ok, Aufnahme hörbar, Flash liest/schreibt (Holds an CS/CLK/MOSI/SCK/WS werden gelöst) |
+| 5.10 | Ruhestrom mit neuen Pinpegeln | wie 5.4, mit dieser Firmware | Werte notieren; mit 5.4 vergleichen (SCK/WS LOW, CLK/MOSI definiert, IMU-Pullups) |
+| 5.11 | Brownout-Schwelle | Labornetzteil an BAT statt Akku, von 3,7 V langsam absenken | Reset bei ~2,9 V (Stufe 4), vorher Aufnahme möglich; Wert notieren |
+| 5.12 | Brownout-Wächter ohne USB | nach 5.11 die Spannung wieder auf 3,7 V, USB ab | keine BLE-Sichtbarkeit in der App, Gerät reagiert nicht auf den Taster; Strom im Deep Sleep (wie 5.4), alle 5 min kurz ~1,5 s wach |
+| 5.13 | Brownout-Wächter mit USB | im Zustand von 5.12 USB an den PC | spätestens nach 5 min normaler Start (Log `BROWNOUT-Wächter: USB erkannt`), danach BLE und Aufnahme normal |
+| 5.14 | Straps nach Brownout | wie 5.11, dabei den Taster halten | Software-Reset liest die Straps nicht neu ein: kein Download-Modus (REVIEW.md C8) |
 
 ---
 Pflege: Erledigte Prüfungen in den Task-Notizen festhalten und hier abhaken oder entfernen; neue Hardware-Prüfungen hier ergänzen.

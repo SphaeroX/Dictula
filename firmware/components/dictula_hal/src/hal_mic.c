@@ -1,5 +1,6 @@
 #include "hal_mic.h"
 
+#include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "esp_attr.h"
 #include "hal_pins.h"
@@ -77,5 +78,20 @@ esp_err_t hal_mic_stop(void)
     i2s_channel_disable(s_rx);
     esp_err_t err = i2s_del_channel(s_rx);
     s_rx = NULL;
+    hal_mic_park();
     return err;
+}
+
+void hal_mic_park(void)
+{
+    gpio_config_t g = {
+        .pin_bit_mask = (1ULL << HAL_PIN_I2S_SCK) | (1ULL << HAL_PIN_I2S_WS),
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_config(&g);
+    gpio_set_level(HAL_PIN_I2S_SCK, 0);
+    gpio_set_level(HAL_PIN_I2S_WS, 0);
+    /* Normal-Konfiguration (Ausgang LOW) auch im Light Sleep behalten */
+    gpio_sleep_sel_dis(HAL_PIN_I2S_SCK);
+    gpio_sleep_sel_dis(HAL_PIN_I2S_WS);
 }

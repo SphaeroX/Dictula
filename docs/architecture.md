@@ -96,7 +96,24 @@ Bekannte Eigenheiten (akzeptiert):
 - Peripherie im Standby: W25Q128 in Deep Power-Down außerhalb von `storage_lock/unlock`, LSM6DSL im Power-down (CTRL1_XL = CTRL2_G = 0), Mics ohne Takt (I2S-Kanal gelöscht). Der Writer-Task schläft, sobald der Pool voll ist.
 - Akkumodell `dictula_core/battery_model`: Zeit je Zustand (Sleep/Aktiv/Aufnahme/Funk/USB) × Strom aus Tabelle `BM_CURRENT_UA` (Startwerte = gerechnete Kennzahlen); USB lädt mit angenommenen 100 mA, ≥ 90 min USB am Stück = 100 %; Brownout-Reset → ≤ 5 %, „niedrig“. Gespeichert in NVS (`battery`) alle 10 min; Ausgabe in `STATUS` und `dictula status`, Kurzklick zeigt bei „niedrig“ das Muster „Akku schwach“.
 - Gemessen am Gerät (2026-12-02, mit USB, per Testbefehl erzwungen): automatischer Light Sleep 29 998 von 30 000 ms bei einem einzigen Aufwachen; Wake-to-Record (Druck bis erster Audioblock) 122 ms = Mic-Start + 100 ms Einschwingen. Der Ruhestrom ist mangels µA-Messgerät **gerechnet, nicht gemessen**.
-- Watchdogs: Task-WDT 5 s, Interrupt-WDT 300 ms, RTC-WDT im Bootloader; Brownout-Erkennung Stufe 7.
+- Watchdogs: Task-WDT 5 s, Interrupt-WDT 300 ms, RTC-WDT im Bootloader; Brownout-Erkennung Stufe 4 (2,92 V, Task_27; vorher Stufe 7 = 2,51 V, unter dem Flash-Minimum von 2,7 V).
+
+## Pinpegel im Schlaf und Brownout-Wächter (Task_27)
+
+Umsetzung von `docs/hardware/kicad/REVIEW.md`, Abschnitt C, Punkte 2–5. Kern: `dictula_core/sleep_pins` (Pinplan), `brownout_guard`, `lsm6dsl.h`; Firmware: `main/power.c`, `dictula_hal/hal_mic.c`, `hal_imu.c`.
+
+| Pin | Funktion | Light Sleep | Deep Sleep |
+|---|---|---|---|
+| GPIO21 | Flash-CS | HIGH (`gpio_sleep_sel_dis`) | HIGH, `gpio_hold_en` |
+| GPIO0 | Flash-CLK | SPI-Ruhepegel LOW (`gpio_sleep_sel_dis`) | GPIO-Ausgang LOW, Hold |
+| GPIO20 | Flash-MOSI | letzter SPI-Pegel, getrieben (`gpio_sleep_sel_dis`) | GPIO-Ausgang LOW, Hold |
+| GPIO2 / GPIO3 | I2S SCK / WS | Ausgang LOW (`hal_mic_park`, nach jedem `hal_mic_stop` und beim Start) | LOW, Hold |
+
+- ICS-43434: SCK und WS im Standby auf GND (Datenblatt). Vor dem Deep Sleep schaltet `hold_sleep_pins()` die Pins als einfachen GPIO-Ausgang (löst SPI/I2S vom Pad), setzt den Pegel, hält ihn und aktiviert `gpio_deep_sleep_hold_en` (GPIO20/21 sind digitale Pads). `power_early_init` setzt nach dem Wake die Pegel und löst die Holds, bevor SPI und I2S die Pins neu übernehmen.
+- LSM6DSL: `hal_imu_init` setzt `PULL_UP_EN` (Bit 3) in `MASTER_CONFIG` (0x1A), damit die offenen Sensor-Hub-Pins SDx/SCx nicht floaten. Der Wert bleibt über Deep Sleep erhalten und wird bei jedem Start neu geschrieben.
+- **Brownout-Wächter:** Nach einem Brownout-Reset startet die Firmware bis `power_init` normal (Akkumodell → ≤ 5 %, Mount schließt eine offene Notiz), aber `power_brownout_guard()` läuft vor `ble_init`: kein Funk, 1,5 s auf USB (SOF) warten. Mit USB normaler Start. Ohne USB: IMU aus, Flash in Deep Power-Down, Pins gehalten, Deep Sleep **nur mit Timer-Wake** (alle 5 min erneut prüfen, kein IMU-Wake). Der Zustand (`bog_state_t`, mit Prüfwert) liegt im RTC-Speicher. Nach 72 Prüfungen (6 h) folgt ein normaler Startversuch, weil Laden am Netzteil ohne Host nicht erkennbar ist (REVIEW.md C9); bricht die Spannung dann wieder ein, greift der Wächter erneut. Der Taster weckt im Schutzschlaf nicht (GPIO9 ist kein RTC-Pin). Ein Kaltstart (Akku ab/an) löscht den Wächter.
+- Schutzschlaf vor `ota_confirm`: Fällt ein Brownout auf den ersten Start eines neuen Images, rollt der Bootloader beim Wake zurück (Image noch nicht bestätigt). Gewollt sicher, aber dann das Update wiederholen.
+- Die Ruhestrom-Kennzahlen und `BM_CURRENT_UA` sind dadurch **nicht** geändert; erst nach der µA-Messung (`docs/test-checklist.md` 5.4) anpassen.
 
 ## Deep Sleep mit IMU-Wake (Task_10)
 

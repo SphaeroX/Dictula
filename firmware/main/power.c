@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "battery_model.h"
+#include "brownout_guard.h"
 #include "dconfig.h"
 #include "devtime.h"
 #include "driver/gpio.h"
@@ -22,10 +23,21 @@
 #include "nvs.h"
 #include "power_fsm.h"
 #include "rtcmem.h"
+#include "sleep_pins.h"
 #include "storage.h"
 #include "sync.h"
 
 static const char *TAG = "power";
+
+/* Pinplan des Kerns (sleep_pins.h) muss zum Pinout der HAL passen */
+_Static_assert(SLEEP_PIN_NOR_CS == HAL_PIN_NOR_CS, "CS");
+_Static_assert(SLEEP_PIN_NOR_CLK == HAL_PIN_NOR_CLK, "CLK");
+_Static_assert(SLEEP_PIN_NOR_MOSI == HAL_PIN_NOR_MOSI, "MOSI");
+_Static_assert(SLEEP_PIN_I2S_SCK == HAL_PIN_I2S_SCK, "SCK");
+_Static_assert(SLEEP_PIN_I2S_WS == HAL_PIN_I2S_WS, "WS");
+
+/* Brownout-Wächter (Task_27): überlebt den Deep Sleep, Prüfwert gegen Müll nach Kaltstart */
+static RTC_NOINIT_ATTR bog_state_t s_bog;
 
 #define USB_GONE_MS 3000u /* so lange getrennt, bevor Schlaf erlaubt ist */
 #define BATT_SAVE_MS (10u * 60u * 1000u)
@@ -132,6 +144,9 @@ void power_init(void)
     /* Button weckt aus dem Light Sleep (Level LOW) und meldet sich per Interrupt */
     gpio_sleep_sel_dis(HAL_PIN_BUTTON); /* Pull-up im Schlaf behalten */
     gpio_sleep_sel_dis(HAL_PIN_NOR_CS); /* CS bleibt HIGH: Flash bleibt abgewählt */
+    /* CLK/MOSI behalten den SPI-Ruhepegel statt zu floaten (REVIEW.md C3) */
+    gpio_sleep_sel_dis(HAL_PIN_NOR_CLK);
+    gpio_sleep_sel_dis(HAL_PIN_NOR_MOSI);
     gpio_wakeup_enable(HAL_PIN_BUTTON, GPIO_INTR_LOW_LEVEL);
     esp_sleep_enable_gpio_wakeup();
     gpio_install_isr_service(0);
@@ -310,9 +325,13 @@ static void autosleep_test(uint32_t secs)
 
 void power_early_init(void)
 {
-    /* CS des Flash wurde im Deep Sleep gehalten: Pegel setzen, dann Hold lösen */
-    gpio_set_level(HAL_PIN_NOR_CS, 1);
-    gpio_hold_dis(HAL_PIN_NOR_CS);
+    /* Flash- und I2S-Pins wurden im Deep Sleep gehalten: Pegel setzen, dann Hold lösen */
+    size_t n = 0;
+    const sleep_pin_t *pins = sleep_pins_deep(&n);
+    for (size_t i = 0; i < n; i++) {
+        gpio_set_level(pins[i].gpio, pins[i].level);
+        gpio_hold_dis(pins[i].gpio);
+    }
     gpio_deep_sleep_hold_dis();
 }
 
@@ -399,7 +418,7 @@ static void imu_apply(const dconfig_t *c)
     s_cfg_thr = c->imu_threshold;
 }
 
-static void go_deep(uint64_t timer_us);
+static void go_deep(uint64_t timer_us, bool imu_wake);
 
 /* Bereitet alles vor und geht in Deep Sleep; kehrt nur zurück, wenn INT1 hängt. */
 static bool enter_deep_sleep(uint64_t timer_us, bool ignore_stuck)
@@ -416,7 +435,7 @@ static bool enter_deep_sleep(uint64_t timer_us, bool ignore_stuck)
         storage_unlock();
         return false; /* INT1 bleibt HIGH: würde sofort wieder wecken */
     }
-    go_deep(timer_us);
+    go_deep(timer_us, true);
     return true;
 }
 
@@ -424,21 +443,36 @@ static bool enter_deep_sleep(uint64_t timer_us, bool ignore_stuck)
 static void enter_deep_sleep_latched(uint64_t timer_us)
 {
     storage_lock();
-    go_deep(timer_us);
+    go_deep(timer_us, true);
 }
 
-static void go_deep(uint64_t timer_us)
+/* Pinplan anwenden: als einfacher GPIO-Ausgang (löst SPI/I2S vom Pin), Pegel, Hold. */
+static void hold_sleep_pins(void)
+{
+    size_t n = 0;
+    const sleep_pin_t *pins = sleep_pins_deep(&n);
+    for (size_t i = 0; i < n; i++) {
+        gpio_set_level(pins[i].gpio, pins[i].level); /* vorab: kein Glitch beim Umschalten */
+        gpio_config_t g = {.pin_bit_mask = 1ULL << pins[i].gpio, .mode = GPIO_MODE_OUTPUT};
+        gpio_config(&g);
+        gpio_set_level(pins[i].gpio, pins[i].level);
+        gpio_hold_en(pins[i].gpio);
+    }
+    gpio_deep_sleep_hold_en();
+}
+
+static void go_deep(uint64_t timer_us, bool imu_wake)
 {
     hal_nor_power_down();
     battery_save();
     rtc_state_t *r = rtcmem();
     r->sleep_at_ms = devtime_ms();
     rtc_state_seal(r, storage_boot_id(), (uint32_t)s_bm.level_uah);
-    gpio_set_level(HAL_PIN_NOR_CS, 1);
-    gpio_hold_en(HAL_PIN_NOR_CS);
-    gpio_deep_sleep_hold_en();
-    esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(BIT64(HAL_PIN_IMU_INT1),
-                                                        ESP_GPIO_WAKEUP_GPIO_HIGH);
+    hold_sleep_pins();
+    if (imu_wake) {
+        esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(BIT64(HAL_PIN_IMU_INT1),
+                                                            ESP_GPIO_WAKEUP_GPIO_HIGH);
+    }
     esp_sleep_enable_timer_wakeup(timer_us);
     s_wake_due_ms = r->sleep_at_ms + (uint32_t)(timer_us / 1000);
     ESP_LOGI(TAG, "DEEP SLEEP (timer %llu s)", (unsigned long long)(timer_us / 1000000));
@@ -476,6 +510,34 @@ static void deep_mode_update(power_inputs_t *in)
             ESP_LOGW(TAG, "INT1 hängt: Fallback auf LIGHT_BUTTON");
         }
     }
+}
+
+/* ---------- Brownout-Wächter (Task_27, REVIEW.md C5) ---------- */
+
+void power_brownout_guard(void)
+{
+    esp_reset_reason_t rr = esp_reset_reason();
+    if (bog_on_boot(&s_bog, rr == ESP_RST_BROWNOUT, rr == ESP_RST_DEEPSLEEP) == BOG_RUN) {
+        return;
+    }
+    ESP_LOGW(TAG, "BROWNOUT-Wächter: Prüfung %lu/%u ohne Funk, warte %u ms auf USB",
+             (unsigned long)s_bog.wakes + 1, BOG_MAX_WAKES, BOG_USB_WINDOW_MS);
+    int64_t t0 = esp_timer_get_time();
+    bool usb = usb_serial_jtag_is_connected();
+    while (!usb && esp_timer_get_time() - t0 < (int64_t)BOG_USB_WINDOW_MS * 1000) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        usb = usb_serial_jtag_is_connected();
+    }
+    if (bog_after_check(&s_bog, usb) == BOG_RESUME) {
+        ESP_LOGI(TAG, "BROWNOUT-Wächter: USB erkannt, normaler Start");
+        return;
+    }
+    /* Kein Funk, keine IMU-Wake-Quelle: nur der Timer prüft wieder auf USB */
+    if (s_imu_ok) {
+        hal_imu_power_down();
+    }
+    storage_lock();
+    go_deep((uint64_t)BOG_CHECK_INTERVAL_S * 1000000, false);
 }
 
 uint32_t power_wait_timeout_ms(void)

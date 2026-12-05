@@ -23,7 +23,7 @@ Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten st
 
 ## Aktueller Status
 
-Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die Notizverwaltung: Ordner mit Anweisung an Claude, Mehrfachauswahl, wählbare Spracherkennung (Parakeet, Canary) und ein KI-Assistent für Titel und Sortierung (Qwen3.5 über llamadart). Neu (Task_26): Mehrmals halten ergibt eine Notiz aus Segmenten mit Piepton an den Grenzen, Kurzklick oder Zeitfenster schließt sie ab (Flash-Format 2, Firmware-Build 13). Neu (Task_25, vorgezogen): KiCad-Rekonstruktion der Platine mit Fertigungsdaten (`docs/hardware/kicad/`) und Elektronik-Review (`REVIEW.md`); dessen Firmware-Hinweise (Teil C: Brownout-Schwelle, I2S-/Flash-Pins im Schlaf, `PULL_UP_EN` am LSM6DSL, Ruhestrom) sind noch nicht umgesetzt. Offen ist Task_24 (Sync per Knopf bei geschlossener App). Handy-Prüfungen: `docs/test-checklist.md`. Diese Cloud-Umgebung „Dictula“ erlaubt huggingface.co, damit Modelle geprüft werden können.
+Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die Notizverwaltung: Ordner mit Anweisung an Claude, Mehrfachauswahl, wählbare Spracherkennung (Parakeet, Canary) und ein KI-Assistent für Titel und Sortierung (Qwen3.5 über llamadart). Neu (Task_26): Mehrmals halten ergibt eine Notiz aus Segmenten mit Piepton an den Grenzen, Kurzklick oder Zeitfenster schließt sie ab (Flash-Format 2, Firmware-Build 13). Neu (Task_25, vorgezogen): KiCad-Rekonstruktion der Platine mit Fertigungsdaten (`docs/hardware/kicad/`) und Elektronik-Review (`REVIEW.md`); dessen Firmware-Hinweise C2–C5 setzt Task_27 um (Brownout Stufe 4 mit Schutzschlaf bis USB, definierte I2S-/Flash-Pins im Schlaf, `PULL_UP_EN` am LSM6DSL); die Ruhestrom-Kennzahlen (C1) warten auf die µA-Messung. Offen ist Task_24 (Sync per Knopf bei geschlossener App). Handy-Prüfungen: `docs/test-checklist.md`. Diese Cloud-Umgebung „Dictula“ erlaubt huggingface.co, damit Modelle geprüft werden können.
 
 | Task | Titel | Status |
 |---|---|---|
@@ -53,6 +53,7 @@ Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die No
 | 24 | Sync per Knopf am Gerät auch bei geschlossener App (Research) | offen |
 | 25 | KiCad-Projekt der Platine rekonstruieren mit Elektronik-Review | erledigt, vorgezogen (Platine nachmessen, `docs/test-checklist.md` Abschnitt 5, durch Nutzer offen) |
 | 26 | Notiz aus mehreren Aufnahme-Segmenten, Abschluss per Kurzklick (Research) | erledigt, vorgezogen (Taster, Piepton, App am Handy durch Nutzer offen) |
+| 27 | Firmware-Hinweise aus dem Elektronik-Review (Schlaf-Pins, IMU-Pullups, Brownout) | erledigt, vorgezogen (Flashen und Prüfungen `docs/test-checklist.md` 5.8–5.14 durch Nutzer offen) |
 | 28 | Stimme isolieren und Rauschen entfernen vor der Transkription (Research) | offen |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
