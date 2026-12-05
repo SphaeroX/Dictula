@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'assistant/note_assistant.dart';
 import 'ble/central.dart';
 import 'ble/device_connection.dart';
 
@@ -14,17 +15,22 @@ import 'package:share_plus/share_plus.dart';
 
 import 'player/audio_backend.dart';
 import 'player/player_controller.dart';
+import 'storage/library.dart';
 import 'storage/recording.dart';
 import 'sync/sync_controller.dart';
+import 'transcribe/asr_models.dart';
 import 'transcribe/transcription_controller.dart';
 import 'settings/device_settings.dart';
 import 'settings/firmware_update.dart';
 import 'ui/settings/firmware_update_tile.dart';
+import 'ui/settings/assistant_settings_screen.dart';
+import 'ui/settings/speech_settings_screen.dart';
 import 'ui/cloud/cloud_settings_screen.dart';
 import 'ui/settings/device_settings_screen.dart';
 import 'upload/upload_controller.dart';
 import 'ui/detail/detail_screen.dart';
 import 'ui/home/home_screen.dart';
+import 'ui/library/folders_screen.dart';
 import 'ui/pairing/pairing_screen.dart';
 import 'ui/theme/theme.dart';
 
@@ -40,7 +46,27 @@ class DictulaApp extends StatefulWidget {
     this.downloadModel,
     this.upload,
     this.pickFirmware,
+    this.library,
+    this.shareFiles,
+    this.asr,
+    this.assistant,
+    this.llm,
+    this.assistantSettings,
   });
+
+  /// KI-Assistent: Titel und Ordner nach der Transkription, vor dem Upload (Task_23).
+  final AssistantRunner? assistant;
+  final AsrModels? llm;
+  final AssistantSettings? assistantSettings;
+
+  /// Wählbare Spracherkennung (Task_22).
+  final AsrModels? asr;
+
+  /// Ordner und Titel (Task_21).
+  final LibraryController? library;
+
+  /// Teilen mehrerer Dateien (Tests); Standard: Android-Share-Sheet.
+  final Future<void> Function(List<String> paths)? shareFiles;
 
   /// Firmware-Datei wählen (Tests); Standard: Android-Dateiauswahl.
   final Future<Uint8List?> Function()? pickFirmware;
@@ -89,11 +115,19 @@ class _DictulaAppState extends State<DictulaApp> {
     final tr = widget.transcription;
     final up = widget.upload;
     if (tr != null) tr.addListener(_afterTranscription);
+    widget.library?.init();
+    widget.asr?.init();
     _startPipeline(tr, up);
-    (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.start()).whenComplete(() {
+    // Startscreen erscheint, sobald Liste und gekoppeltes Gerät geladen sind; der
+    // Verbindungsversuch läuft im Hintergrund (Gerät schläft meist, Timeout dauert).
+    (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.loadPaired()).whenComplete(() {
       if (!mounted) return;
       setState(() => _started = true);
-      if (widget.connection.state == LinkState.none) _openPairing();
+      if (widget.connection.state == LinkState.none) {
+        _openPairing();
+      } else {
+        widget.connection.connect();
+      }
     });
   }
 
@@ -117,16 +151,40 @@ class _DictulaAppState extends State<DictulaApp> {
       await tr.init();
       await tr.run();
     }
+    await widget.assistant?.run();
     await up?.run();
   }
 
   int? _lastTranscribing;
 
-  /// Nach jeder fertigen Erkennung hochladen.
+  /// Nach jeder fertigen Erkennung hochladen; mit KI-Assistent erst, wenn die Warteschlange leer
+  /// ist (Spracherkennung und Sprachmodell nicht gleichzeitig im Speicher), dann Assistent → Upload.
   void _afterTranscription() {
     final now = widget.transcription!.current;
-    if (_lastTranscribing != null && now != _lastTranscribing) widget.upload?.run();
+    if (_lastTranscribing != null && now != _lastTranscribing) {
+      if (widget.assistant == null) {
+        widget.upload?.run();
+      } else if (now == null) {
+        _assistThenUpload();
+      }
+    }
     _lastTranscribing = now;
+  }
+
+  Future<void> _assistThenUpload() async {
+    await widget.assistant?.run();
+    await widget.upload?.run();
+  }
+
+  void _openAssistant() {
+    final llm = widget.llm;
+    final settings = widget.assistantSettings;
+    if (llm == null || settings == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => AssistantSettingsScreen(models: llm, settings: settings, onRunNow: _assistThenUpload),
+      ),
+    );
   }
 
   void _openDevice() {
@@ -196,11 +254,62 @@ class _DictulaAppState extends State<DictulaApp> {
           onShare: () => (widget.share ?? _shareFile)(path),
           onDelete: () async {
             await sync.deleteRecording(r);
+            await widget.library?.forget([r.recId]);
             if (ctx.mounted) Navigator.of(ctx).pop();
           },
         ),
       ),
     );
+  }
+
+  /// Mehrere Aufnahmen teilen: Audio und, falls vorhanden, Transkript.
+  Future<void> _shareMany(List<Recording> rs) async {
+    final sync = widget.sync;
+    if (sync == null || rs.isEmpty) return;
+    final paths = <String>[
+      for (final r in rs) ...[
+        sync.store.mediaFile(r).path,
+        if (File('${sync.store.dir.path}/${r.baseName}.md').existsSync()) '${sync.store.dir.path}/${r.baseName}.md',
+      ],
+    ];
+    await (widget.shareFiles ?? _sharePaths)(paths);
+  }
+
+  static Future<void> _sharePaths(List<String> paths) async {
+    await SharePlus.instance.share(ShareParams(files: [for (final p in paths) XFile(p)]));
+  }
+
+  /// Bereits hochgeladene Aufnahmen gehen erneut an Claude, wenn der Zielordner eine Anweisung hat.
+  Future<void> _afterMove(List<Recording> rs, Folder? f) async {
+    final up = widget.upload;
+    if (up == null || f == null || f.instruction.isEmpty) return;
+    for (final r in rs) {
+      if (up.isUploaded(r.recId)) await up.resend(r);
+    }
+  }
+
+  void _openSpeech() {
+    final asr = widget.asr;
+    if (asr == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => SpeechSettingsScreen(
+          models: asr,
+          onChanged: () async {
+            final tr = widget.transcription;
+            if (tr == null) return;
+            await tr.init();
+            await tr.run();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openFolders() {
+    final lib = widget.library;
+    if (lib == null) return;
+    _nav.currentState?.push(MaterialPageRoute<void>(builder: (ctx) => FoldersScreen(library: lib)));
   }
 
   static Future<void> _shareFile(String path) async {
@@ -226,6 +335,12 @@ class _DictulaAppState extends State<DictulaApp> {
               onDevice: _openDevice,
               onPair: _openPairing,
               onOpen: _openDetail,
+              library: widget.library,
+              onShare: _shareMany,
+              onFolders: widget.library != null ? _openFolders : null,
+              onMoved: _afterMove,
+              onSpeech: widget.asr != null ? _openSpeech : null,
+              onAssistant: widget.llm != null && widget.assistantSettings != null ? _openAssistant : null,
               onDownloadModel: widget.transcription != null && widget.downloadModel != null
                   ? () => widget.transcription!.downloadModel(widget.downloadModel!)
                   : null,

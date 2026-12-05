@@ -51,12 +51,18 @@ class DeviceConnection extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (await loadPaired()) await connect();
+  }
+
+  /// Lädt das gekoppelte Gerät ohne zu verbinden; false = keins gekoppelt ([LinkState.none]).
+  Future<bool> loadPaired() async {
     _device = await _registry.load();
     if (_device == null) {
       _set(LinkState.none);
-      return;
+      return false;
     }
-    await connect();
+    _set(LinkState.disconnected);
+    return true;
   }
 
   /// Ein Verbindungsversuch; bei Misserfolg wird ein neuer geplant.

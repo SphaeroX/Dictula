@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../../ble/device_connection.dart';
 import '../../protocol/messages.dart';
+import '../../storage/library.dart';
 import '../../storage/recording.dart';
 import '../../sync/sync_controller.dart';
 import '../../transcribe/transcription_controller.dart';
 import '../../upload/upload_controller.dart';
 import '../format.dart';
+import '../library/folders_screen.dart';
 import '../theme/theme.dart';
 import '../widgets/banner.dart';
 import '../widgets/device_pill.dart';
@@ -31,8 +33,32 @@ class HomeScreen extends StatefulWidget {
     this.onDevice,
     this.onOpen,
     this.onDownloadModel,
+    this.library,
+    this.onShare,
+    this.onFolders,
+    this.onMoved,
+    this.onSpeech,
+    this.onAssistant,
     this.now = DateTime.now,
   });
+
+  /// Ordner und Titel (Task_21); ohne: keine Ordnerleiste, Titel = Uhrzeit.
+  final LibraryController? library;
+
+  /// Teilen mehrerer Aufnahmen (Audio + Transkript).
+  final void Function(List<Recording>)? onShare;
+
+  /// Öffnet den Screen „Spracherkennung“ (Task_22); ohne: Modell direkt laden.
+  final VoidCallback? onSpeech;
+
+  /// Öffnet die Einstellungen „KI-Assistent“ (Task_23).
+  final VoidCallback? onAssistant;
+
+  /// Öffnet die Ordnerverwaltung.
+  final VoidCallback? onFolders;
+
+  /// Nach dem Verschieben (z. B. erneut an Claude senden, wenn der Ordner eine Anweisung hat).
+  final void Function(List<Recording>, Folder?)? onMoved;
 
   final DeviceConnection connection;
   final SyncController? sync;
@@ -72,8 +98,100 @@ class _Item {
   final Recording? recording;
 }
 
+/// Filter der Liste: alle, unsortiert oder ein Ordner.
+const _all = '\u0000alle';
+
 class _HomeScreenState extends State<HomeScreen> {
   int _seenRuns = 0;
+  final Set<int> _selected = {};
+  String? _filter = _all;
+
+  bool get _selecting => _selected.isNotEmpty;
+
+  List<Recording> get _selectedRecordings => [
+    for (final r in widget.sync?.recordings ?? const <Recording>[])
+      if (_selected.contains(r.recId)) r,
+  ];
+
+  void _toggle(Recording r) => setState(() {
+    if (!_selected.remove(r.recId)) _selected.add(r.recId);
+  });
+
+  void _endSelection() => setState(_selected.clear);
+
+  void _shareSelected() {
+    final l = _selectedRecordings;
+    _endSelection();
+    widget.onShare?.call(l);
+  }
+
+  Future<void> _deleteSelected(BuildContext context) async {
+    final l = _selectedRecordings;
+    final n = l.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(n == 1 ? '1 Aufnahme löschen?' : '$n Aufnahmen löschen?'),
+        content: const Text('Die Aufnahmen werden auf dem Handy und auf dem Gerät gelöscht.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Löschen')),
+        ],
+      ),
+    );
+    if (!(ok ?? false)) return;
+    _endSelection();
+    for (final r in l) {
+      await widget.sync?.deleteRecording(r);
+    }
+    await widget.library?.forget(l.map((r) => r.recId));
+  }
+
+  Future<void> _moveSelected(BuildContext context) async {
+    final lib = widget.library;
+    if (lib == null) return;
+    final ids = _selected.toList();
+    const newFolder = '\u0000neu';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('In Ordner verschieben')),
+            ListTile(
+              leading: const Icon(Icons.inbox_outlined),
+              title: const Text('Unsortiert'),
+              onTap: () => Navigator.pop(ctx, ''),
+            ),
+            for (final f in lib.folders)
+              ListTile(
+                leading: Icon(f.instruction.isEmpty ? Icons.folder_outlined : Icons.auto_awesome_outlined),
+                title: Text(f.name),
+                subtitle: f.instruction.isEmpty ? null : const Text('Wird an Claude weitergegeben'),
+                onTap: () => Navigator.pop(ctx, f.name),
+              ),
+            ListTile(
+              leading: const Icon(Icons.create_new_folder_outlined),
+              title: const Text('Neuer Ordner …'),
+              onTap: () => Navigator.pop(ctx, newFolder),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    var target = choice;
+    if (choice == newFolder) {
+      final created = await showFolderDialog(context, lib);
+      if (created == null) return;
+      target = created;
+    }
+    final moved = _selectedRecordings;
+    _endSelection();
+    await lib.move(ids, target.isEmpty ? null : target);
+    widget.onMoved?.call(moved, target.isEmpty ? null : lib.folder(target));
+  }
 
   @override
   void initState() {
@@ -143,12 +261,23 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     items.sort((a, b) => b.start.compareTo(a.start));
-    return items;
+    final lib = widget.library;
+    if (lib == null || _filter == _all) return items;
+    return [
+      for (final it in items)
+        if (it.recording != null && lib.folderOf(it.recording!.recId) == _filter) it,
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final listenables = <Listenable>[widget.connection, ?widget.sync, ?widget.transcription, ?widget.upload];
+    final listenables = <Listenable>[
+      widget.connection,
+      ?widget.sync,
+      ?widget.transcription,
+      ?widget.upload,
+      ?widget.library,
+    ];
     return ListenableBuilder(
       listenable: Listenable.merge(listenables),
       builder: (context, _) {
@@ -157,8 +286,12 @@ class _HomeScreenState extends State<HomeScreen> {
         final syncing = s?.state == SyncState.syncing;
         final unreachable =
             s?.state == SyncState.unreachable || (conn.state == LinkState.disconnected && conn.lastError != null);
+        final lib = widget.library;
+        if (_filter != _all && _filter != null && lib?.folder(_filter!) == null) _filter = _all;
+        _selected.removeWhere((id) => !(s?.recordings.any((r) => r.recId == id) ?? false));
         final items = _items();
-        final showFab = s != null && !syncing && conn.state != LinkState.connected && conn.state != LinkState.none;
+        final showFab =
+            !_selecting && s != null && !syncing && conn.state != LinkState.connected && conn.state != LinkState.none;
         return Scaffold(
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
@@ -169,32 +302,59 @@ class _HomeScreenState extends State<HomeScreen> {
               : null,
           body: CustomScrollView(
             slivers: [
-              SliverAppBar.large(
-                title: const Text('Aufnahmen'),
-                leadingWidth: 280,
-                leading: Padding(
-                  padding: const EdgeInsets.only(left: DictulaSpace.s4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: DevicePill(
-                      connection: conn,
-                      onTap: () => conn.state == LinkState.none ? widget.onPair() : s?.syncNow(),
+              if (_selecting)
+                SliverAppBar(
+                  pinned: true,
+                  leading: IconButton(
+                    tooltip: 'Auswahl beenden',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: _endSelection,
+                  ),
+                  title: Text('${_selected.length} ausgewählt'),
+                  actions: [
+                    if (widget.onShare != null)
+                      IconButton(tooltip: 'Teilen', icon: const Icon(Icons.share_outlined), onPressed: _shareSelected),
+                    if (lib != null)
+                      IconButton(
+                        tooltip: 'In Ordner verschieben',
+                        icon: const Icon(Icons.drive_file_move_outlined),
+                        onPressed: () => _moveSelected(context),
+                      ),
+                    IconButton(
+                      tooltip: 'Löschen',
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => _deleteSelected(context),
+                    ),
+                  ],
+                )
+              else
+                SliverAppBar.large(
+                  title: const Text('Aufnahmen'),
+                  leadingWidth: 280,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(left: DictulaSpace.s4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: DevicePill(
+                        connection: conn,
+                        onTap: () => conn.state == LinkState.none ? widget.onPair() : s?.syncNow(),
+                      ),
                     ),
                   ),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Einstellungen',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => _settings(context),
+                    ),
+                  ],
                 ),
-                actions: [
-                  IconButton(
-                    tooltip: 'Einstellungen',
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: () => _settings(context),
-                  ),
-                ],
-              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, 0, DictulaSpace.s4, 96),
                 sliver: SliverList.list(
                   children: [
                     if (s?.deviceStorage != null) _StorageRow(storage: s!.deviceStorage!),
+                    if (lib != null && lib.folders.isNotEmpty) _folderChips(lib),
                     if (unreachable && !syncing) ...[
                       const SizedBox(height: DictulaSpace.s2),
                       const ErrorBanner(
@@ -213,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                     if (syncing) ...[const SizedBox(height: DictulaSpace.s2), _progress(s!)],
                     ..._sections(context, items),
-                    if (items.isEmpty && !syncing) const _Empty(),
+                    if (items.isEmpty && !syncing) _filter == _all ? const _Empty() : const _EmptyFolder(),
                   ],
                 ),
               ),
@@ -282,14 +442,55 @@ class _HomeScreenState extends State<HomeScreen> {
     return out;
   }
 
-  Widget _tile(_Item it) => RecordingTile(
-    title: formatClock(it.start),
-    meta: formatSize(it.bytes),
-    duration: formatDuration(it.durationS),
-    chip: it.chip,
-    estimated: it.estimated,
-    onTap: it.recording != null && widget.onOpen != null ? () => widget.onOpen!(it.recording!) : null,
-  );
+  Widget _tile(_Item it) {
+    final r = it.recording;
+    final title = r == null ? null : widget.library?.titleOf(r.recId);
+    final folder = r == null || _filter != _all ? null : widget.library?.folderOf(r.recId);
+    return RecordingTile(
+      title: title ?? formatClock(it.start),
+      meta: [if (title != null) formatClock(it.start), formatSize(it.bytes), ?folder].join(' · '),
+      duration: formatDuration(it.durationS),
+      chip: it.chip,
+      estimated: it.estimated,
+      selected: r != null && _selected.contains(r.recId),
+      onTap: r == null
+          ? null
+          : _selecting
+          ? () => _toggle(r)
+          : widget.onOpen != null
+          ? () => widget.onOpen!(r)
+          : null,
+      onLongPress: r == null ? null : () => _toggle(r),
+    );
+  }
+
+  Widget _folderChips(LibraryController lib) {
+    Widget chip(String label, String? value) => Padding(
+      padding: const EdgeInsets.only(right: DictulaSpace.s2),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _filter == value,
+        onSelected: (_) => setState(() => _filter = value),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: DictulaSpace.s2),
+      child: Row(
+        children: [
+          chip('Alle', _all),
+          chip('Unsortiert', null),
+          for (final f in lib.folders) chip(f.name, f.name),
+          if (widget.onFolders != null)
+            ActionChip(
+              avatar: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Ordner'),
+              onPressed: widget.onFolders,
+            ),
+        ],
+      ),
+    );
+  }
 
   void _settings(BuildContext context) {
     showModalBottomSheet<void>(
@@ -309,15 +510,42 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: const Text('Spracherkennung'),
                     subtitle: Text(
                       tr.modelReady
-                          ? 'Modell geladen (Parakeet, Deutsch, offline)'
+                          ? 'Modell geladen (Deutsch, offline)${widget.onSpeech != null ? ' · Modell wählen' : ''}'
                           : p != null
                           ? 'Modell wird geladen … ${(p * 100).round()} %'
                           : tr.downloadError != null
-                          ? 'Laden fehlgeschlagen – tippen zum Fortsetzen'
+                          ? 'Laden fehlgeschlagen (${downloadErrorText(tr.downloadError!)}) – tippen zum Fortsetzen'
                           : 'Modell laden (ca. 670 MB, WLAN empfohlen)',
                     ),
-                    onTap: tr.modelReady || p != null ? null : widget.onDownloadModel,
+                    onTap: widget.onSpeech != null
+                        ? () {
+                            Navigator.pop(ctx);
+                            widget.onSpeech!();
+                          }
+                        : tr.modelReady || p != null
+                        ? null
+                        : widget.onDownloadModel,
                   );
+                },
+              ),
+            if (widget.onAssistant != null)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('KI-Assistent'),
+                subtitle: const Text('Titel und Sortierung auf dem Handy'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onAssistant!();
+                },
+              ),
+            if (widget.onFolders != null)
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('Ordner'),
+                subtitle: const Text('Sortieren, Anweisungen an Claude'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onFolders!();
                 },
               ),
             if (widget.onDevice != null && widget.connection.state != LinkState.none)
@@ -385,6 +613,24 @@ class _StorageRow extends StatelessWidget {
           const SizedBox(width: DictulaSpace.s2),
           Expanded(child: Text('${storage.usedPercent} % belegt · ${storage.freeMinutes} min frei', style: style)),
         ],
+      ),
+    );
+  }
+}
+
+class _EmptyFolder extends StatelessWidget {
+  const _EmptyFolder();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final s = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, 64, DictulaSpace.s4, DictulaSpace.s8),
+      child: Text(
+        'Keine Aufnahmen in diesem Ordner. Lange auf eine Aufnahme drücken, um sie zu verschieben.',
+        style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant),
+        textAlign: TextAlign.center,
       ),
     );
   }
