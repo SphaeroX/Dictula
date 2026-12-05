@@ -67,7 +67,7 @@ bool note_segment_done(note_fsm_t *n, uint32_t *last_rec)
 
 bool note_expired(const note_fsm_t *n, uint32_t now_ms)
 {
-    return n->open && (uint32_t)(now_ms - n->last_ms) >= n->timeout_ms;
+    return n->open && n->timeout_ms != 0u && (uint32_t)(now_ms - n->last_ms) >= n->timeout_ms;
 }
 
 bool note_hides(const note_fsm_t *n, uint32_t rec_note_id)

@@ -47,7 +47,7 @@ uint8_t dcfg_set(dconfig_t *c, uint16_t key, int32_t *value)
         c->awake_window_s = (uint16_t)clamp(v, 15, 600);
         break;
     case DCFG_KEY_NOTE_TIMEOUT_MIN:
-        c->note_timeout_min = (uint8_t)clamp(v, 1, 60);
+        c->note_timeout_min = (uint8_t)(v <= 0 ? 0 : clamp(v, 1, 60)); /* 0 = aus */
         break;
     default:
         return ST_BAD_ARG;

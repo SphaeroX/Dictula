@@ -37,6 +37,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
   double? _hold; // Slider während des Ziehens
   double? _window;
   double? _noteTimeout;
+  int _lastNoteTimeout = 10; // Zeitfenster beim Wiedereinschalten
 
   @override
   void initState() {
@@ -168,22 +169,51 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                         _set(cfgHoldMsKey, (v * 1000).round());
                       },
                     ),
-                    // Task_26: mehrmals halten = eine Notiz; Kurzklick oder dieses Zeitfenster schließt sie ab
-                    if (s.values.containsKey(cfgNoteTimeoutKey))
-                      _Slider(
-                        title: 'Notiz automatisch abschließen nach',
-                        value: _noteTimeout ?? s.values[cfgNoteTimeoutKey]!.toDouble(),
-                        min: 1,
-                        max: 60,
-                        divisions: 59,
-                        label: (v) => '${v.round()} min',
-                        ends: ('1 min', '60 min'),
-                        onChanged: (v) => setState(() => _noteTimeout = v),
-                        onChangeEnd: (v) {
-                          setState(() => _noteTimeout = null);
-                          _set(cfgNoteTimeoutKey, v.round());
-                        },
-                      ),
+                    // Task_26: mehrmals halten = eine Notiz; Tipp, Sync oder dieses Zeitfenster schließt sie ab.
+                    // 0 = automatischer Abschluss aus, die Notiz bleibt offen bis Tipp oder Synchronisieren.
+                    if (s.values.containsKey(cfgNoteTimeoutKey)) ...[
+                      if ((s.firmware ?? 0) >= noteOffMinFirmware)
+                        _Block(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text('Notiz automatisch abschließen', style: t.bodyLarge)),
+                                Switch(
+                                  key: const Key('note-auto-close'),
+                                  value: s.values[cfgNoteTimeoutKey]! > 0,
+                                  onChanged: s.saving == cfgNoteTimeoutKey
+                                      ? null
+                                      : (on) {
+                                          final cur = s.values[cfgNoteTimeoutKey]!;
+                                          if (cur > 0) _lastNoteTimeout = cur;
+                                          _set(cfgNoteTimeoutKey, on ? _lastNoteTimeout : 0);
+                                        },
+                                ),
+                              ],
+                            ),
+                            if (s.values[cfgNoteTimeoutKey] == 0)
+                              Text(
+                                'Aus: Die Notiz wird nur per Tipp oder „Synchronisieren“ abgeschlossen.',
+                                style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              ),
+                          ],
+                        ),
+                      if (s.values[cfgNoteTimeoutKey]! > 0)
+                        _Slider(
+                          title: 'Abschließen nach',
+                          value: _noteTimeout ?? s.values[cfgNoteTimeoutKey]!.toDouble(),
+                          min: 1,
+                          max: 60,
+                          divisions: 59,
+                          label: (v) => '${v.round()} min',
+                          ends: ('1 min', '60 min'),
+                          onChanged: (v) => setState(() => _noteTimeout = v),
+                          onChangeEnd: (v) {
+                            setState(() => _noteTimeout = null);
+                            _set(cfgNoteTimeoutKey, v.round());
+                          },
+                        ),
+                    ],
                   ],
                 ),
               ),

@@ -11,7 +11,7 @@ Ergebnisse bitte kurz notieren (z. B. in einer Nachricht an den Agenten); er tr�
    ```powershell
    cd app; flutter build apk --release --split-per-abi --target-platform android-arm64; adb install -r build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
    ```
-3. Gerät aufladen (USB). Firmware-Stand prüfen: `uv run dictula status --port COM5` → „Firmware-Build 14“.
+3. Gerät aufladen (USB). Firmware-Stand prüfen: `uv run dictula status --port COM5` → „Firmware-Build 15“.
 
 ## 1. Gerät allein (Tasks 03–11)
 
@@ -38,6 +38,7 @@ Danach wieder `uv run dictula config --port COM5 set sleep_mode=LIGHT_BUTTON`, f
 | 1.12 | Abschnitte anhängen | 3× nacheinander halten und sprechen (je ein paar Sekunden Pause), `uv run dictula status --port COM5` | nach jedem Loslassen kurz grün (60 ms); Status zeigt „Notiz offen“, Liste noch leer |
 | 1.13 | Abschließen per Kurzklick | danach kurz drücken, `uv run dictula pull --port COM5 --out recordings` | grün 300 ms; eine `.opus` mit „3 Segmente“; beim Abspielen vor Abschnitt 2 und 3 je ein kurzer Piepton, Abschnitt 1 ohne |
 | 1.14 | Automatisch abschließen | in der App „Notiz automatisch abschließen nach“ auf 1 min, einmal halten, Gerät abgesteckt liegen lassen, nach ~2 min die App öffnen | Notiz kommt ohne Klick in der App an (Gerät war nach dem Abschluss 60 s sichtbar) |
+| 1.15 | Nur manuell abschließen | in der App den Schalter „Notiz automatisch abschließen“ ausschalten (ab Firmware-Build 15), einmal halten, Gerät abgesteckt 15 min liegen lassen, dann `uv run dictula status --port COM5` | Status zeigt weiter „Notiz offen“; erst ein Tipp oder „Synchronisieren“ schließt sie ab. Danach Schalter wieder an, falls gewünscht |
 | 1.15 | App fügt zusammen | wie 1.12–1.13, aber mit der App synchronisieren | ein Eintrag in der Liste, Dauer = Summe, ein Transkript; Pieptöne an den Grenzen hörbar |
 | 1.16 | Abschluss per Sync am Handy | 2× halten, **nicht** klicken, innerhalb von 60 s in der App „Synchronisieren“ tippen | die Notiz (2 Abschnitte) kommt sofort in der App an; der automatische Sync direkt nach jedem Abschnitt holt sie noch nicht |
 | 1.17 | Gemächlicher Tipp | nach einem Abschnitt etwa eine halbe Sekunde drücken (länger als ein Kurzklick, kürzer als die Haltezeit) | grün 300 ms, Notiz abgeschlossen; auch ein Tipp direkt nach dem Loslassen schließt die Notiz inkl. des letzten Abschnitts |

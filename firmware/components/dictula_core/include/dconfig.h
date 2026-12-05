@@ -19,7 +19,7 @@ typedef struct {
     uint8_t imu_threshold; /* 0..2 */
     uint8_t imu_source;    /* 0 = Bewegung */
     uint16_t awake_window_s;
-    uint8_t note_timeout_min; /* 1..60 */
+    uint8_t note_timeout_min; /* 1..60, 0 = nur manuell abschließen */
 } dconfig_t;
 
 void dcfg_defaults(dconfig_t *c);

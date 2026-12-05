@@ -76,6 +76,15 @@ static void test_timeout_change_applies(void)
     TEST_ASSERT_TRUE(note_expired(&n, 60000));
 }
 
+static void test_timeout_zero_never_expires(void)
+{
+    note_set_timeout_ms(&n, 0); /* automatischer Abschluss aus: nur Tipp, Sync, USB, voll */
+    note_saved(&n, 7, 0);
+    TEST_ASSERT_FALSE(note_expired(&n, 0));
+    TEST_ASSERT_FALSE(note_expired(&n, 0xFFFFFFF0u));
+    TEST_ASSERT_TRUE(note_is_open(&n));
+}
+
 static void test_hides_only_segments_of_open_note(void)
 {
     TEST_ASSERT_FALSE(note_hides(&n, 7));
@@ -146,6 +155,7 @@ int main(void)
     RUN_TEST(test_closed_note_never_expires);
     RUN_TEST(test_expiry_survives_timer_wrap);
     RUN_TEST(test_timeout_change_applies);
+    RUN_TEST(test_timeout_zero_never_expires);
     RUN_TEST(test_hides_only_segments_of_open_note);
     RUN_TEST(test_close_request_while_segment_pending_waits_for_segment);
     RUN_TEST(test_close_request_without_pending_segment_closes_now);

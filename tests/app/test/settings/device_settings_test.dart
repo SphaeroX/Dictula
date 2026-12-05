@@ -111,8 +111,10 @@ void main() {
     expect(standbyText(1), contains('52–74 Tage'));
   });
 
-  test('Notiz-Zeitfenster (Task_26): 1–60 min, wird geladen', () async {
-    expect(clampConfig(cfgNoteTimeoutKey, 0), 1);
+  test('Notiz-Zeitfenster (Task_26): 0 = aus, sonst 1–60 min, wird geladen', () async {
+    expect(clampConfig(cfgNoteTimeoutKey, 0), 0);
+    expect(clampConfig(cfgNoteTimeoutKey, -3), 0);
+    expect(clampConfig(cfgNoteTimeoutKey, 1), 1);
     expect(clampConfig(cfgNoteTimeoutKey, 90), 60);
     final (_, conn, s) = await make();
     await s.load();

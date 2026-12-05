@@ -90,7 +90,7 @@ Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und mar
 | 3 | imu_wake_threshold | 0 = empfindlich (62,5 mg), 1 = mittel (156 mg), 2 = unempfindlich (312 mg) | 1 | beim nächsten Deep Sleep |
 | 4 | imu_wake_source | 0 = Bewegung (Tap reserviert, siehe `docs/research/Task_10-deep-sleep-imu.md`) | 0 | – |
 | 5 | awake_window_s | 15 … 600 (begrenzt) | 60 | Wachfenster nach Wake im DEEP_IMU-Modus |
-| 6 | note_timeout_min | 1 … 60 (begrenzt) | 10 | offene Notiz nach so vielen Minuten ohne Aktivität abschließen (Task_26) |
+| 6 | note_timeout_min | 0 = aus, 1 … 60 (begrenzt, negativ → 0) | 10 | offene Notiz nach so vielen Minuten ohne Aktivität abschließen (Task_26); 0 = nie automatisch, nur Tipp, `NOTE_CLOSE`, USB, Speicher voll oder Neustart |
 
 Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_source) → BAD_ARG; Bereichswerte werden begrenzt und der gespeicherte Wert zurückgegeben. Alle Werte liegen in NVS und überleben Resets.
 

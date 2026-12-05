@@ -19,6 +19,9 @@ const int cfgImuSourceKey = cfgImuWakeSource;
 const int cfgAwakeWindowKey = cfgAwakeWindowS;
 const int cfgNoteTimeoutKey = cfgNoteTimeoutMin;
 
+/// Ab diesem Firmware-Build heißt note_timeout_min 0 „aus“; ältere begrenzen 0 auf 1 min.
+const int noteOffMinFirmware = 15;
+
 /// Bereiche begrenzen, Aufzählungen prüfen (wie die Firmware, docs/protocol.md).
 int clampConfig(int key, int value) {
   switch (key) {
@@ -27,7 +30,7 @@ int clampConfig(int key, int value) {
     case cfgAwakeWindowKey:
       return value.clamp(15, 600);
     case cfgNoteTimeoutKey:
-      return value.clamp(1, 60);
+      return value <= 0 ? 0 : value.clamp(1, 60); // 0 = nur manuell abschließen
     case cfgSleepModeKey:
       if (value < 0 || value > 1) throw ArgumentError.value(value, 'sleep_mode');
       return value;

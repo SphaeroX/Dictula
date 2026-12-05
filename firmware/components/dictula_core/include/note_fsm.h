@@ -30,6 +30,7 @@ bool note_close(note_fsm_t *n, uint32_t *last_rec);
 bool note_request_close(note_fsm_t *n, bool segment_pending, uint32_t *last_rec);
 /* Nach Speichern/Verwerfen eines Segments: führt einen vorgemerkten Abschluss aus. */
 bool note_segment_done(note_fsm_t *n, uint32_t *last_rec);
+/* timeout_ms 0 = automatischer Abschluss aus: läuft nie ab. */
 bool note_expired(const note_fsm_t *n, uint32_t now_ms);
 /* true = Segment gehört zur offenen Notiz und wird in LIST noch nicht gemeldet. */
 bool note_hides(const note_fsm_t *n, uint32_t rec_note_id);

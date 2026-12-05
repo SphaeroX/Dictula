@@ -483,25 +483,33 @@
    "key": 6,
    "value": 0,
    "status": 0,
-   "stored": 1,
+   "stored": 0,
    "request": "d1c7010974000600060000000000fd7ba974",
-   "response": "d1c701897400070000060001000000b602f36b"
+   "response": "d1c701897400070000060000000000d3654fd3"
+  },
+  {
+   "key": 6,
+   "value": -5,
+   "status": 0,
+   "stored": 0,
+   "request": "d1c70109750006000600fbffffff77a7b2ca",
+   "response": "d1c70189750007000006000000000013bac112"
   },
   {
    "key": 6,
    "value": 999,
    "status": 0,
    "stored": 60,
-   "request": "d1c70109750006000600e70300001bd785d2",
-   "response": "d1c70189750007000006003c0000000afd3ca8"
+   "request": "d1c70109760006000600e7030000186cb239",
+   "response": "d1c70189760007000006003c0000000b9bde31"
   },
   {
    "key": 99,
    "value": 1,
    "status": 2,
    "stored": 0,
-   "request": "d1c70109760006006300010000004c52d990",
-   "response": "d1c701897600010002ae8ffa9b"
+   "request": "d1c701097700060063000100000072391b7f",
+   "response": "d1c7018977000100021ea69aa6"
   }
  ]
 }

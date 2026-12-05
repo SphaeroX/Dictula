@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_central.dart';
+import '../support/fake_device.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -24,11 +25,12 @@ void main() {
   Future<(FakeCentral, DeviceConnection, DeviceSettings, List<String>)> pump(
     WidgetTester t, {
     bool reachable = true,
+    int fw = 8,
   }) async {
     t.view.physicalSize = const Size(390, 2000) * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final c = FakeCentral()
+    final c = FakeCentral(devices: {'AA:BB': FakeDevice(fw: fw)})
       ..bonded.add('AA:BB')
       ..advertising = reachable;
     await t.runAsync(() => DeviceRegistry().save('AA:BB', 'Dictula-4892'));
@@ -66,6 +68,31 @@ void main() {
     expect(c.devices['AA:BB']!.config[2], 1);
     expect(find.text('Empfindlichkeit'), findsOneWidget);
     expect(find.textContaining('52–74 Tage'), findsOneWidget);
+    conn.dispose();
+  });
+
+  testWidgets('Notiz automatisch abschließen lässt sich ausschalten (0 = aus)', (t) async {
+    final (c, conn, _, _) = await pump(t, fw: noteOffMinFirmware);
+    final sw = find.byKey(const Key('note-auto-close'));
+    expect(tester(t, sw), isTrue);
+    expect(find.text('10 min'), findsOneWidget);
+    await t.tap(sw);
+    await settle(t);
+    expect(c.devices['AA:BB']!.config[6], 0);
+    expect(tester(t, sw), isFalse);
+    expect(find.text('10 min'), findsNothing);
+    expect(find.textContaining('nur per Tipp'), findsOneWidget);
+    await t.tap(sw);
+    await settle(t);
+    expect(c.devices['AA:BB']!.config[6], 10); // zuletzt gewähltes Zeitfenster
+    expect(find.text('10 min'), findsOneWidget);
+    conn.dispose();
+  });
+
+  testWidgets('ältere Firmware: kein Aus-Schalter (sie würde 0 auf 1 min begrenzen)', (t) async {
+    final (_, conn, _, _) = await pump(t, fw: noteOffMinFirmware - 1);
+    expect(find.byKey(const Key('note-auto-close')), findsNothing);
+    expect(find.text('10 min'), findsOneWidget);
     conn.dispose();
   });
 
@@ -109,3 +136,5 @@ void main() {
     conn.dispose();
   });
 }
+
+bool tester(WidgetTester t, Finder f) => t.widget<Switch>(f).value;
