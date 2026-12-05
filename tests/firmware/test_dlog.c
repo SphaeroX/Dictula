@@ -496,6 +496,122 @@ static void test_mount_full_size_flash(void)
     TEST_ASSERT_EQUAL_UINT32(4096 - st.used, st.erased);
 }
 
+/* ---------- Notizen aus Segmenten (Task_26, Flash-Format Version 2) ---------- */
+
+static uint32_t write_seg(uint32_t note_id, uint32_t tag, uint32_t n)
+{
+    dlog_meta_t m = META;
+    m.note_id = note_id;
+    uint32_t id = 0;
+    TEST_ASSERT_EQUAL_INT(DLOG_OK, dlog_rec_begin(&d, &m, &id));
+    TEST_ASSERT_EQUAL_UINT32(n, append_frames(tag, n, NULL));
+    TEST_ASSERT_EQUAL_INT(DLOG_OK, dlog_rec_end(&d));
+    return id;
+}
+
+static dlog_rec_info_t info_of(uint32_t rec_id)
+{
+    dlog_rec_info_t info;
+    TEST_ASSERT_EQUAL_INT(DLOG_OK, dlog_rec_find(&d, rec_id, &info));
+    return info;
+}
+
+static void test_new_recording_starts_own_open_note(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t id = write_rec(1, 5);
+    dlog_rec_info_t info = info_of(id);
+    TEST_ASSERT_EQUAL_UINT32(id, info.note_id);
+    TEST_ASSERT_FALSE(info.note_end);
+    TEST_ASSERT_EQUAL_UINT8(2, sim.mem[4]); /* Version 2 */
+}
+
+static void test_segments_point_to_first_recording_after_remount(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t a = write_seg(0, 1, 5);
+    uint32_t other = write_rec(9, 3); /* dazwischen ein verworfenes oder fremdes Stück */
+    dlog_mark_discarded(&d, other);
+    uint32_t b = write_seg(a, 2, 300); /* mehrere Chunks */
+    mount();
+    TEST_ASSERT_EQUAL_UINT32(a, info_of(a).note_id);
+    TEST_ASSERT_EQUAL_UINT32(a, info_of(b).note_id);
+    TEST_ASSERT_EQUAL_UINT32(300, verify_prefix(b, 2));
+}
+
+static void test_note_end_marker_persists(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t a = write_seg(0, 1, 5);
+    uint32_t b = write_seg(a, 2, 5);
+    TEST_ASSERT_EQUAL_INT(DLOG_OK, dlog_mark_note_end(&d, b));
+    TEST_ASSERT_TRUE(info_of(b).note_end);
+    TEST_ASSERT_FALSE(info_of(a).note_end);
+    mount();
+    TEST_ASSERT_TRUE(info_of(b).note_end);
+    TEST_ASSERT_FALSE(info_of(a).note_end);
+    TEST_ASSERT_EQUAL_UINT32(5, verify_prefix(b, 2)); /* Commit/CRC unberührt */
+}
+
+static void test_note_end_on_unknown_recording_is_not_found(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t a = write_rec(1, 5);
+    dlog_mark_synced(&d, a);
+    TEST_ASSERT_EQUAL_INT(DLOG_ERR_NOT_FOUND, dlog_mark_note_end(&d, a));
+    TEST_ASSERT_EQUAL_INT(DLOG_ERR_NOT_FOUND, dlog_mark_note_end(&d, 999));
+}
+
+static void test_close_dangling_notes_marks_last_kept_segment(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t a1 = write_seg(0, 1, 5);
+    uint32_t a2 = write_seg(a1, 2, 5);
+    uint32_t a3 = write_seg(a1, 3, 5);
+    dlog_mark_discarded(&d, a3); /* zu kurz verworfen */
+    uint32_t b1 = write_seg(0, 4, 5);
+    dlog_mark_note_end(&d, b1);
+    uint32_t c1 = write_seg(0, 5, 5);
+    TEST_ASSERT_EQUAL_INT(2, dlog_close_dangling_notes(&d)); /* a und c */
+    TEST_ASSERT_FALSE(info_of(a1).note_end);
+    TEST_ASSERT_TRUE(info_of(a2).note_end);
+    TEST_ASSERT_TRUE(info_of(b1).note_end);
+    TEST_ASSERT_TRUE(info_of(c1).note_end);
+    TEST_ASSERT_EQUAL_INT(0, dlog_close_dangling_notes(&d));
+}
+
+static void test_version1_recording_is_closed_single_note(void)
+{
+    mount();
+    dlog_maintain(&d, SECTORS);
+    uint32_t id = write_rec(1, 5);
+    /* Sektor wie Firmware vor Task_26 umschreiben: Version 1, Bytes 18-19 = 0xFFFF */
+    uint32_t s = 0;
+    while (sim.mem[s * DLOG_SECTOR_SIZE + 4] != 2) {
+        s++;
+    }
+    uint8_t *h = &sim.mem[s * DLOG_SECTOR_SIZE];
+    h[4] = 1;
+    h[18] = 0xFF;
+    h[19] = 0xFF;
+    uint32_t c = crc32_compute(h, 36);
+    h[36] = (uint8_t)c;
+    h[37] = (uint8_t)(c >> 8);
+    h[38] = (uint8_t)(c >> 16);
+    h[39] = (uint8_t)(c >> 24);
+    mount();
+    dlog_rec_info_t info = info_of(id);
+    TEST_ASSERT_EQUAL_UINT32(id, info.note_id);
+    TEST_ASSERT_TRUE(info.note_end);
+    TEST_ASSERT_EQUAL_UINT32(5, verify_prefix(id, 1));
+    TEST_ASSERT_EQUAL_INT(0, dlog_close_dangling_notes(&d));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -516,5 +632,11 @@ int main(void)
     RUN_TEST(test_power_cut_at_every_operation);
     RUN_TEST(test_power_cut_during_mount_repair);
     RUN_TEST(test_mount_full_size_flash);
+    RUN_TEST(test_new_recording_starts_own_open_note);
+    RUN_TEST(test_segments_point_to_first_recording_after_remount);
+    RUN_TEST(test_note_end_marker_persists);
+    RUN_TEST(test_note_end_on_unknown_recording_is_not_found);
+    RUN_TEST(test_close_dangling_notes_marks_last_kept_segment);
+    RUN_TEST(test_version1_recording_is_closed_single_note);
     return UNITY_END();
 }

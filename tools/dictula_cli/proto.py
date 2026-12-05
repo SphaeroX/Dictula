@@ -89,6 +89,7 @@ CONFIG_KEYS = {
     "imu_wake_threshold": 3,
     "imu_wake_source": 4,
     "awake_window_s": 5,
+    "note_timeout_min": 6,
 }
 SLEEP_MODES = {"LIGHT_BUTTON": 0, "DEEP_IMU": 1}
 
@@ -139,15 +140,20 @@ class ListEntry:
     time_flags: int
     preskip: int
     chunks: int
+    note_off: int = 0  # Task_26: Notiz = rec_id - note_off
 
     SIZE = 32
 
+    @property
+    def note_id(self) -> int:
+        return self.rec_id - self.note_off
+
     @classmethod
     def from_bytes(cls, b: bytes) -> "ListEntry":
-        return cls(*_ENTRY.unpack_from(b)[:10])
+        return cls(*_ENTRY.unpack_from(b))
 
     def to_bytes(self) -> bytes:
-        return _ENTRY.pack(*self.__dict__.values(), 0)
+        return _ENTRY.pack(*self.__dict__.values())
 
 
 @dataclass
@@ -180,6 +186,7 @@ class Status:
     FLAG_IMU_FALLBACK = 0x01
     FLAG_BATTERY_LOW = 0x02
     FLAG_TIME_SYNCED = 0x04
+    FLAG_NOTE_OPEN = 0x08
 
     @classmethod
     def from_payload(cls, p: bytes) -> "Status":

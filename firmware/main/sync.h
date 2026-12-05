@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #ifndef FW_BUILD
-#define FW_BUILD 12 /* bei jedem Firmware-Task erhöhen, den die Gegenseite kennen muss */
+#define FW_BUILD 13 /* bei jedem Firmware-Task erhöhen, den die Gegenseite kennen muss */
 #endif
 
 typedef void (*sync_write_fn)(const uint8_t *data, size_t len);
@@ -20,6 +20,8 @@ bool sync_ble_feed(uint8_t b, sync_write_fn write);
 void sync_handle_frame(const uint8_t *frame, size_t len, sync_write_fn write);
 /* Aktuelle Haltezeit (CONFIG key 1). */
 uint32_t sync_hold_ms(void);
+/* Zeitfenster für offene Notizen (CONFIG key 6), Minuten. */
+uint32_t sync_note_timeout_min(void);
 /* Aktuelle Konfiguration (CONFIG_GET/SET, NVS). */
 #include "dconfig.h"
 const dconfig_t *sync_config(void);

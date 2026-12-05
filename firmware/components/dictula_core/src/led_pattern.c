@@ -27,6 +27,7 @@ static const step_t s_full[] = {{R, 100}, {0, 150}, {R, 100}, {0, 150}, {R, 100}
 static const step_t s_battery[] = {{R, 50}, {0, 200}, {R, 50}};
 static const step_t s_adv[] = {{G, 20}, {0, 1980}};
 static const step_t s_sync[] = {{G, 40}, {0, 460}};
+static const step_t s_segment[] = {{G, 60}};
 static const step_t s_error[] = {{R | G, 500}, {0, 500}, {R | G, 500}, {0, 500}, {R | G, 500}};
 
 static const pattern_t k_patterns[LED_PAT_COUNT] = {
@@ -41,6 +42,7 @@ static const pattern_t k_patterns[LED_PAT_COUNT] = {
     [LED_PAT_ADVERTISING] = {s_adv, N(s_adv), true},
     [LED_PAT_SYNC] = {s_sync, N(s_sync), true},
     [LED_PAT_ERROR] = {s_error, N(s_error), false},
+    [LED_PAT_SEGMENT] = {s_segment, N(s_segment), false},
 };
 
 static uint32_t total_ms(const pattern_t *p)

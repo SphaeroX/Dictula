@@ -122,6 +122,8 @@ def cmd_ble_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    from dictula_cli.proto import Status
+
     with open_device(args) as dev:
         h = dev.hello()
         s = dev.status()
@@ -135,11 +137,13 @@ def cmd_status(args: argparse.Namespace) -> int:
             f"Laufzeit {s.uptime_s} s, Schlafmodus {['LIGHT_BUTTON', 'DEEP_IMU'][s.sleep_mode]}"
             f"{' (IMU-Fallback aktiv)' if s.flags & 1 else ''}, Akku "
             f"{'unbekannt' if s.battery_pct == 255 else str(s.battery_pct) + ' % (geschätzt)'}"
+            f"{', Notiz offen (Kurzklick schließt ab)' if s.flags & Status.FLAG_NOTE_OPEN else ''}"
         )
         for e in dev.list_all() if args.list else []:
             print(
                 f"  rec {e.rec_id}: {e.frames * 0.02:.1f} s, {e.bytes} B, boot {e.boot_id}, "
                 f"unix {e.unix_s} (flags {e.time_flags})"
+                f"{f', Notiz {e.note_id}' if e.note_off else ''}"
             )
     return 0
 

@@ -20,6 +20,7 @@ typedef enum {
     LED_PAT_ADVERTISING,  /* Schleife: BLE sichtbar */
     LED_PAT_SYNC,         /* Schleife: Übertragung läuft */
     LED_PAT_ERROR,        /* einmal */
+    LED_PAT_SEGMENT,      /* einmal: Segment gespeichert, Notiz bleibt offen (Task_26) */
     LED_PAT_COUNT
 } led_pattern_id_t;
 

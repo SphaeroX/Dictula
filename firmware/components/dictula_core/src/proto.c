@@ -128,7 +128,7 @@ void proto_put_list_entry(uint8_t *o, const proto_list_entry_t *e)
     o[25] = e->time_flags;
     put16(o + 26, e->preskip);
     put16(o + 28, e->chunks);
-    put16(o + 30, 0);
+    put16(o + 30, e->note_off);
 }
 
 void proto_get_list_entry(const uint8_t *i, proto_list_entry_t *e)
@@ -144,6 +144,7 @@ void proto_get_list_entry(const uint8_t *i, proto_list_entry_t *e)
     e->time_flags = i[25];
     e->preskip = get16(i + 26);
     e->chunks = get16(i + 28);
+    e->note_off = get16(i + 30);
 }
 
 size_t proto_put_hello(uint8_t *o, const proto_hello_t *h)

@@ -12,13 +12,14 @@
 #define O_SEQ 8
 #define O_REC 12
 #define O_CHUNK 16
-#define O_RES18 18
+#define O_NOTE_OFF 18 /* Version 2: rec_id - note_id, 0xFFFF = keine Notiz-Angabe */
 #define O_BOOT 20
 #define O_RTC 24
 #define O_UNIX 28
 #define O_TFLAGS 32
 #define O_HCRC 36
 #define O_CLOSED 40
+#define O_NOTE_END 41
 #define O_SYNCED 42
 #define O_DISC 43
 #define O_PBYTES 44
@@ -221,7 +222,8 @@ int dlog_mount(dlog_t *d, const dlog_flash_t *flash, dlog_sector_t *idx)
             e->state = h[O_ERASE_OK] == 0x00 ? DLOG_S_ERASED : DLOG_S_DIRTY;
             continue;
         }
-        if (rd32(&h[O_MAGIC]) != DLOG_MAGIC || h[O_VERSION] != DLOG_VERSION ||
+        if (rd32(&h[O_MAGIC]) != DLOG_MAGIC ||
+            (h[O_VERSION] != 1u && h[O_VERSION] != DLOG_VERSION) ||
             rd32(&h[O_HCRC]) != crc32_compute(h, O_HCRC)) {
             continue; /* DIRTY: zerrissener Header oder Müll */
         }
@@ -402,6 +404,9 @@ static int open_chunk(dlog_t *d, uint32_t rtc_ms)
     wr32(&h[O_SEQ], seq);
     wr32(&h[O_REC], d->cur_rec);
     wr16(&h[O_CHUNK], d->cur_chunk);
+    uint32_t note = d->cur_meta.note_id;
+    uint32_t off = (note == 0u || note > d->cur_rec) ? 0u : d->cur_rec - note;
+    wr16(&h[O_NOTE_OFF], (uint16_t)(off >= DLOG_NOTE_OFF_NONE ? 0u : off));
     wr32(&h[O_BOOT], d->cur_meta.boot_id);
     wr32(&h[O_RTC], rtc_ms);
     wr32(&h[O_UNIX], d->cur_meta.unix_est);
@@ -588,28 +593,37 @@ int dlog_rec_get(dlog_t *d, uint32_t i, dlog_rec_info_t *info)
     }
 }
 
-int dlog_rec_find(dlog_t *d, uint32_t rec_id, dlog_rec_info_t *info)
+/* Sektor mit dem kleinsten vorhandenen chunk_idx der Aufnahme (UINT32_MAX = keine). */
+static uint32_t first_sector(const dlog_t *d, uint32_t rec_id, dlog_rec_info_t *info)
 {
-    memset(info, 0, sizeof *info);
     uint32_t first = UINT32_MAX;
     uint16_t first_chunk = 0xFFFF;
     for (uint32_t s = 0; s < d->flash.sectors; s++) {
         const dlog_sector_t *e = &d->idx[s];
         if (e->state == DLOG_S_CLOSED && e->rec_id == rec_id) {
-            info->chunks++;
-            info->bytes += e->bytes;
-            info->frames += e->frames;
+            if (info) {
+                info->chunks++;
+                info->bytes += e->bytes;
+                info->frames += e->frames;
+            }
             if (e->chunk < first_chunk) {
                 first_chunk = e->chunk;
                 first = s;
             }
         }
     }
-    if (info->chunks == 0) {
+    return first;
+}
+
+int dlog_rec_find(dlog_t *d, uint32_t rec_id, dlog_rec_info_t *info)
+{
+    memset(info, 0, sizeof *info);
+    uint32_t first = first_sector(d, rec_id, info);
+    if (first == UINT32_MAX) {
         return DLOG_ERR_NOT_FOUND;
     }
     info->rec_id = rec_id;
-    uint8_t h[HDR_WRITTEN];
+    uint8_t h[O_NOTE_END + 1];
     if (fread_(d, sec_addr(first), h, sizeof h) != DLOG_OK) {
         return DLOG_ERR_IO;
     }
@@ -618,7 +632,57 @@ int dlog_rec_find(dlog_t *d, uint32_t rec_id, dlog_rec_info_t *info)
     info->meta.boot_id = rd32(&h[O_BOOT]);
     info->meta.rtc_ms = rd32(&h[O_RTC]);
     info->meta.unix_est = rd32(&h[O_UNIX]);
+    uint16_t off = rd16(&h[O_NOTE_OFF]);
+    if (h[O_VERSION] < 2u || off == DLOG_NOTE_OFF_NONE || off > rec_id) {
+        info->note_id = rec_id; /* ältere Aufnahme: eigene, abgeschlossene Notiz */
+        info->note_end = true;
+    } else {
+        info->note_id = rec_id - off;
+        info->note_end = h[O_NOTE_END] == 0x00;
+    }
+    info->meta.note_id = info->note_id;
     return DLOG_OK;
+}
+
+int dlog_mark_note_end(dlog_t *d, uint32_t rec_id)
+{
+    uint32_t s = first_sector(d, rec_id, NULL);
+    if (s == UINT32_MAX) {
+        return DLOG_ERR_NOT_FOUND;
+    }
+    return set_marker(d, s, O_NOTE_END);
+}
+
+int dlog_close_dangling_notes(dlog_t *d)
+{
+    int closed = 0;
+    uint32_t note = 0, last = 0, after = 0;
+    bool ended = true;
+    dlog_rec_info_t info;
+    for (;;) {
+        int err = dlog_rec_next(d, after, &info);
+        bool more = err == DLOG_OK;
+        if (err != DLOG_OK && err != DLOG_ERR_NOT_FOUND) {
+            return err;
+        }
+        if (!more || info.note_id != note) {
+            if (!ended) {
+                err = dlog_mark_note_end(d, last);
+                if (err != DLOG_OK) {
+                    return err;
+                }
+                closed++;
+            }
+            if (!more) {
+                return closed;
+            }
+            note = info.note_id;
+            ended = false;
+        }
+        ended = ended || info.note_end;
+        last = info.rec_id;
+        after = info.rec_id;
+    }
 }
 
 /* Sektor des nächsten vorhandenen Chunks >= chunk der Aufnahme (Lücken werden übersprungen). */

@@ -111,3 +111,12 @@ def test_maintenance_commands_match_vectors() -> None:
     assert (proto.BATTERY_FULL, proto.UNPAIR) == (0x0A, 0x0B)
     assert v["battery_full_req"]["type"] == proto.BATTERY_FULL
     assert proto.parse_battery_full(bytes.fromhex(v["battery_full_resp"]["payload"])) == (0, 100)
+
+
+def test_note_fields_task26() -> None:
+    from dictula_cli.proto import CONFIG_KEYS, Status
+
+    assert CONFIG_KEYS["note_timeout_min"] == 6
+    assert Status.FLAG_NOTE_OPEN == 0x08
+    c = ListEntry.from_bytes(bytes.fromhex(VEC["list_entries"][2]["bytes"]))
+    assert c.note_off == 3 and c.note_id == 18

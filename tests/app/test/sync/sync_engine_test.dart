@@ -139,4 +139,44 @@ void main() {
     expect(all.map((e) => e.recId), [1, 2, 3, 4, 5]);
     expect(d.commands.where((x) => x == cmdList).length, 4); // 2 + 2 + 1 + leere Seite
   });
+
+  test('Notiz aus Segmenten → eine Datei, jedes Segment bestätigt (Task_26)', () async {
+    final d = FakeDevice();
+    final a = d.addRecording(packets(50, 1), unixS: 1796284800, timeFlags: 2);
+    final b = d.addRecording(packets(20, 2))..noteOff = 1;
+    d.addRecording(packets(5, 3)).synced = true; // verworfen, Lücke in der rec_id
+    final c = d.addRecording(packets(30, 4))..noteOff = 3;
+    final solo = d.addRecording(packets(10, 5));
+    final r = await engine(d).run();
+    expect(r.pulled, 2);
+    expect(r.committed, 4);
+    expect([a, b, c, solo].every((x) => x.synced), isTrue);
+    final recs = await store.list();
+    expect(recs.map((x) => x.recId), [1, 5]);
+    final note = recs.first;
+    final joined = Uint8List.fromList([...a.data, ...b.data, ...c.data]);
+    expect(note.file, 'dictula_r000001.opus');
+    expect(note.frames, 100);
+    expect(note.durationS, 2.0);
+    expect(note.bytes, joined.length);
+    expect(note.crc32, crc32(joined));
+    expect(note.segments.map((s) => s.recId), [1, 2, 4]);
+    expect(note.segments[1].crc32, crc32(b.data));
+    expect(splitFrameStream(joined).length, 100);
+    expect(recs[1].segments.map((s) => s.recId), [5]);
+  });
+
+  test('Notiz: nur Teil bestätigt → Rest bestätigen, nichts neu lesen (Task_26)', () async {
+    final d = FakeDevice();
+    d.addRecording(packets(30, 1));
+    final b = d.addRecording(packets(20, 2))..noteOff = 1;
+    await engine(d).run();
+    b.synced = false; // COMMIT für Segment 2 ging verloren
+    d.readOffsets.clear();
+    final r = await engine(d).run();
+    expect(d.readOffsets, isEmpty);
+    expect(r.committed, 1);
+    expect(b.synced, isTrue);
+    expect((await store.list()).single.segments.length, 2);
+  });
 }

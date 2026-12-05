@@ -11,14 +11,14 @@ Ergebnisse bitte kurz notieren (z. B. in einer Nachricht an den Agenten); er tr�
    ```powershell
    cd app; flutter build apk --release --split-per-abi --target-platform android-arm64; adb install -r build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
    ```
-3. Gerät aufladen (USB). Firmware-Stand prüfen: `uv run dictula status --port COM5` → „Firmware-Build 12“.
+3. Gerät aufladen (USB). Firmware-Stand prüfen: `uv run dictula status --port COM5` → „Firmware-Build 13“.
 
 ## 1. Gerät allein (Tasks 03–11)
 
 | # | Prüfung | So geht's | Erwartet |
 |---|---|---|---|
 | 1.1 | LEDs | Kurz drücken | grün kurz-lang-kurz (80/120/80 ms) |
-| 1.2 | Aufnahme | 1 s halten, sprechen, loslassen | während Halten grün flackernd, dann rot 1×/s; nach Loslassen grün 300 ms |
+| 1.2 | Aufnahme | 1 s halten, sprechen, loslassen, dann kurz drücken | während Halten grün flackernd, dann rot 1×/s; nach Loslassen kurz grün (60 ms, Notiz offen); nach dem Kurzklick grün 300 ms (Notiz abgeschlossen) |
 | 1.3 | Zu kurz | Haltezeit kürzer als 1 s stellen (`uv run dictula config --port COM5 set hold_ms=500`), 0,7 s drücken | rot kurz-lang-kurz (verworfen); danach `set hold_ms=1000` |
 | 1.4 | Hörprobe | `uv run dictula dump-pcm --port COM5 --seconds 10 --out probe.wav`, dabei sprechen, `probe.wav` anhören | Sprache verständlich, kein Brummen/Knacken |
 | 1.5 | Links/Rechts | `uv run dictula dump-pcm --port COM5 --seconds 10 --stereo --out lr.wav`, nacheinander linkes und rechtes Mikro antippen | Antippen links im linken Kanal, rechts im rechten |
@@ -30,6 +30,15 @@ Ergebnisse bitte kurz notieren (z. B. in einer Nachricht an den Agenten); er tr�
 | 1.11 | Dreifachklick | 3× kurz innerhalb 1,5 s drücken | grün blinkt alle 2 s für 2 min (Pairing-Fenster) |
 
 Danach wieder `uv run dictula config --port COM5 set sleep_mode=LIGHT_BUTTON`, falls gewünscht.
+
+### Notizen aus mehreren Abschnitten (Task_26)
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 1.12 | Abschnitte anhängen | 3× nacheinander halten und sprechen (je ein paar Sekunden Pause), `uv run dictula status --port COM5` | nach jedem Loslassen kurz grün (60 ms); Status zeigt „Notiz offen“, Liste noch leer |
+| 1.13 | Abschließen per Kurzklick | danach kurz drücken, `uv run dictula pull --port COM5 --out recordings` | grün 300 ms; eine `.opus` mit „3 Segmente“; beim Abspielen vor Abschnitt 2 und 3 je ein kurzer Piepton, Abschnitt 1 ohne |
+| 1.14 | Automatisch abschließen | in der App „Notiz automatisch abschließen nach“ auf 1 min, einmal halten, Gerät abgesteckt liegen lassen, nach ~2 min die App öffnen | Notiz kommt ohne Klick in der App an (Gerät war nach dem Abschluss 60 s sichtbar) |
+| 1.15 | App fügt zusammen | wie 1.12–1.13, aber mit der App synchronisieren | ein Eintrag in der Liste, Dauer = Summe, ein Transkript; Pieptöne an den Grenzen hörbar |
 
 ## 2. App (Tasks 12–19)
 

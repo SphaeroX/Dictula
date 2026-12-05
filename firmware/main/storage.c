@@ -126,6 +126,11 @@ bool storage_init(void)
         nvs_get_u32(s_nvs, "next_seq", &next_seq);
         dlog_set_id_floor(&s_log, next_rec, next_seq);
     }
+    if (err == DLOG_OK) {
+        /* Notizen, die vor dem Neustart/Deep Sleep offen waren, gelten als abgeschlossen. */
+        int n = dlog_close_dangling_notes(&s_log);
+        ESP_LOGI(TAG, "notes closed after boot: %d", n);
+    }
     ESP_LOGI(TAG, "boot_id=%lu next_rec=%lu", (unsigned long)s_boot_id,
              (unsigned long)s_log.next_rec);
     log_stats(err == DLOG_OK ? "MOUNT ok" : "MOUNT FAIL", esp_timer_get_time() - t0);

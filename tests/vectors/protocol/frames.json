@@ -260,7 +260,8 @@
     "codec": 0,
     "time_flags": 2,
     "preskip": 312,
-    "chunks": 30
+    "chunks": 30,
+    "note_off": 0
    },
    "bytes": "07000000b6a90100f10b00000300000032ef0000c078106b000238011e000000"
   },
@@ -275,9 +276,26 @@
     "codec": 1,
     "time_flags": 0,
     "preskip": 0,
-    "chunks": 1
+    "chunks": 1,
+    "note_off": 0
    },
    "bytes": "0c00000028000000010000000400000000000000000000000100000001000000"
+  },
+  {
+   "fields": {
+    "rec_id": 21,
+    "bytes": 5000,
+    "frames": 180,
+    "boot_id": 5,
+    "rtc_ms": 90000,
+    "unix_s": 1796241700,
+    "codec": 0,
+    "time_flags": 2,
+    "preskip": 312,
+    "chunks": 2,
+    "note_off": 3
+   },
+   "bytes": "1500000088130000b400000005000000905f01002479106b0002380102000300"
   }
  ],
  "hello": {
@@ -430,12 +448,36 @@
    "response": "d1c7018972000700000500580200001d2e53b0"
   },
   {
+   "key": 6,
+   "value": 10,
+   "status": 0,
+   "stored": 10,
+   "request": "d1c701097300060006000a000000e080c8f9",
+   "response": "d1c70189730007000006000a0000003490c995"
+  },
+  {
+   "key": 6,
+   "value": 0,
+   "status": 0,
+   "stored": 1,
+   "request": "d1c7010974000600060000000000fd7ba974",
+   "response": "d1c701897400070000060001000000b602f36b"
+  },
+  {
+   "key": 6,
+   "value": 999,
+   "status": 0,
+   "stored": 60,
+   "request": "d1c70109750006000600e70300001bd785d2",
+   "response": "d1c70189750007000006003c0000000afd3ca8"
+  },
+  {
    "key": 99,
    "value": 1,
    "status": 2,
    "stored": 0,
-   "request": "d1c70109730006006300010000000899f076",
-   "response": "d1c701897300010002de001a53"
+   "request": "d1c70109760006006300010000004c52d990",
+   "response": "d1c701897600010002ae8ffa9b"
   }
  ]
 }

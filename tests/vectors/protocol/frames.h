@@ -100,9 +100,11 @@ static const proto_vec_t proto_vectors[] = {
 static const uint8_t pv_stream[] = {73,32,40,49,50,41,32,100,105,99,116,117,108,97,58,32,82,69,65,68,89,13,10,209,199,1,5,10,0,10,0,7,0,0,0,0,0,0,0,64,0,201,2,241,90,209,110,111,105,115,101,209,199,209,199,1,3,42,0,0,0,140,71,177,242,87,32,40,49,41,32,120,10};
 #define PV_STREAM_FRAME_SEQ 42
 static const uint8_t pv_entry0[] = {7,0,0,0,182,169,1,0,241,11,0,0,3,0,0,0,50,239,0,0,192,120,16,107,0,2,56,1,30,0,0,0};
-#define PV_ENTRY0_INIT {.rec_id = 7u, .bytes = 108982u, .frames = 3057u, .boot_id = 3u, .rtc_ms = 61234u, .unix_s = 1796241600u, .codec = 0u, .time_flags = 2u, .preskip = 312u, .chunks = 30u}
+#define PV_ENTRY0_INIT {.rec_id = 7u, .bytes = 108982u, .frames = 3057u, .boot_id = 3u, .rtc_ms = 61234u, .unix_s = 1796241600u, .codec = 0u, .time_flags = 2u, .preskip = 312u, .chunks = 30u, .note_off = 0u}
 static const uint8_t pv_entry1[] = {12,0,0,0,40,0,0,0,1,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0};
-#define PV_ENTRY1_INIT {.rec_id = 12u, .bytes = 40u, .frames = 1u, .boot_id = 4u, .rtc_ms = 0u, .unix_s = 0u, .codec = 1u, .time_flags = 0u, .preskip = 0u, .chunks = 1u}
+#define PV_ENTRY1_INIT {.rec_id = 12u, .bytes = 40u, .frames = 1u, .boot_id = 4u, .rtc_ms = 0u, .unix_s = 0u, .codec = 1u, .time_flags = 0u, .preskip = 0u, .chunks = 1u, .note_off = 0u}
+static const uint8_t pv_entry2[] = {21,0,0,0,136,19,0,0,180,0,0,0,5,0,0,0,144,95,1,0,36,121,16,107,0,2,56,1,2,0,3,0};
+#define PV_ENTRY2_INIT {.rec_id = 21u, .bytes = 5000u, .frames = 180u, .boot_id = 5u, .rtc_ms = 90000u, .unix_s = 1796241700u, .codec = 0u, .time_flags = 2u, .preskip = 312u, .chunks = 2u, .note_off = 3u}
 static const uint8_t pv_hello[] = {0,1,8,0,0,0,4,0,0,0,64,226,1,0,2,0,0,16};
 static const uint8_t pv_status[] = {0,0,16,171,0,85,15,15,0,0,255,16,14,0,0,5,1};
 typedef struct { uint16_t key; int32_t value; uint8_t status; int32_t stored; } pv_config_t;
@@ -122,6 +124,9 @@ static const pv_config_t pv_config[] = {
  {5, 60, 0, 60},
  {5, 5, 0, 15},
  {5, 3600, 0, 600},
+ {6, 10, 0, 10},
+ {6, 0, 0, 1},
+ {6, 999, 0, 60},
  {99, 1, 2, 0},
 };
 #define PV_CONFIG_COUNT (sizeof pv_config / sizeof pv_config[0])

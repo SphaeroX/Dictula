@@ -106,6 +106,23 @@ static void test_list_entry_layout(void)
     TEST_ASSERT_EQUAL_MEMORY(&a, &back, sizeof a);
 }
 
+/* Task_26: das frühere Reservefeld trägt note_off (Notiz = rec_id - note_off). */
+static void test_list_entry_note_off(void)
+{
+    proto_list_entry_t c = PV_ENTRY2_INIT, back;
+    uint8_t out[PROTO_LIST_ENTRY_SIZE];
+    proto_put_list_entry(out, &c);
+    TEST_ASSERT_EQUAL_MEMORY(pv_entry2, out, sizeof out);
+    proto_get_list_entry(pv_entry2, &back);
+    TEST_ASSERT_EQUAL_UINT16(3, back.note_off);
+    TEST_ASSERT_EQUAL_MEMORY(&c, &back, sizeof c);
+}
+
+static void test_status_flag_note_open(void)
+{
+    TEST_ASSERT_EQUAL_HEX8(0x08, PROTO_STATUS_F_NOTE_OPEN);
+}
+
 static void test_hello_and_status_layout(void)
 {
     uint8_t out[64];
@@ -450,6 +467,8 @@ int main(void)
     RUN_TEST(test_text_bytes_are_reported_as_text);
     RUN_TEST(test_encode_rejects_oversize);
     RUN_TEST(test_list_entry_layout);
+    RUN_TEST(test_list_entry_note_off);
+    RUN_TEST(test_status_flag_note_open);
     RUN_TEST(test_hello_and_status_layout);
     RUN_TEST(test_dispatch_hello_matches_vector);
     RUN_TEST(test_dispatch_set_time);

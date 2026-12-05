@@ -150,4 +150,12 @@ void main() {
   test('zu lange Nutzdaten werden abgelehnt', () {
     expect(() => encodeFrame(cmdStatus, 1, Uint8List(maxPayload + 1)), throwsArgumentError);
   });
+
+  test('LIST-Eintrag mit note_off (Task_26)', () {
+    final e = (v['list_entries'] as List).cast<Map<String, dynamic>>()[2];
+    final r = ListEntry.fromBytes(hex(e['bytes'] as String), 0);
+    expect(r.noteOff, (e['fields'] as Map)['note_off']);
+    expect(r.noteId, 18);
+    expect(cfgNoteTimeoutMin, 6);
+  });
 }

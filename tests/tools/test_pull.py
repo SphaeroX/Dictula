@@ -155,3 +155,73 @@ def test_test_pattern_is_exported_raw(tmp_path) -> None:
     dev = FakeDevice({5: stream(10, 1)}, codec=0xEE)
     pull(dev, tmp_path, now_ms=0)
     assert (tmp_path / "dictula_r000005.bin").read_bytes() == dev.recs[5]
+
+
+# ---------- Task_26: Notiz aus mehreren Segmenten ----------
+
+
+class NoteDevice(FakeDevice):
+    """Wie FakeDevice, meldet aber note_off je Aufnahme (Notiz = rec_id - note_off)."""
+
+    def __init__(self, recs: dict[int, bytes], note_off: dict[int, int], **kw):
+        super().__init__(recs, **kw)
+        self.note_off = note_off
+
+    def list_all(self) -> list[ListEntry]:
+        out = super().list_all()
+        for e in out:
+            e.note_off = self.note_off.get(e.rec_id, 0)
+        return out
+
+
+def note_device(**kw) -> NoteDevice:
+    recs = {5: stream(100, 1), 6: stream(40, 2), 8: stream(60, 3), 9: stream(20, 4)}
+    return NoteDevice(recs, {5: 0, 6: 1, 8: 3, 9: 0}, **kw)
+
+
+def test_note_segments_become_one_file(tmp_path) -> None:
+    dev = note_device()
+    res = pull(dev, tmp_path, now_ms=0)
+    assert dev.synced == {5, 6, 8, 9}
+    assert res.pulled == 2 and res.committed == 4
+    files = sorted(p.name for p in tmp_path.iterdir())
+    assert files == [
+        "dictula_r000005.json",
+        "dictula_r000005.opus",
+        "dictula_r000009.json",
+        "dictula_r000009.opus",
+    ]
+    meta = json.loads((tmp_path / "dictula_r000005.json").read_text("utf-8"))
+    joined = dev.recs[5] + dev.recs[6] + dev.recs[8]
+    assert meta["rec_id"] == 5
+    assert meta["bytes"] == len(joined)
+    assert meta["crc32"] == zlib.crc32(joined)
+    assert meta["frames"] == 200
+    assert [s["rec_id"] for s in meta["segments"]] == [5, 6, 8]
+    assert meta["segments"][1]["crc32"] == zlib.crc32(dev.recs[6])
+    length = OggOpus(str(tmp_path / "dictula_r000005.opus")).info.length
+    assert abs(length - (200 * 960 - 312) / 48000) < 1e-6
+
+
+def test_note_resumes_across_segments(tmp_path) -> None:
+    dev = note_device(fail_after_reads=2)
+    with pytest.raises(Abort):
+        pull(dev, tmp_path, now_ms=0, chunk=1024)
+    dev.fail_after_reads = -1
+    res = pull(dev, tmp_path, now_ms=0, chunk=1024)
+    assert res.committed == 4
+    assert len(dev.read_log) == len(set(dev.read_log))  # kein Block doppelt
+    meta = json.loads((tmp_path / "dictula_r000005.json").read_text("utf-8"))
+    assert meta["crc32"] == zlib.crc32(dev.recs[5] + dev.recs[6] + dev.recs[8])
+
+
+def test_note_partially_committed_only_commits_rest(tmp_path) -> None:
+    dev = note_device()
+    pull(dev, tmp_path, now_ms=0)
+    before = (tmp_path / "dictula_r000005.opus").read_bytes()
+    dev.synced = {5, 9}  # COMMIT für 6 und 8 ging verloren
+    reads = dev.reads
+    res = pull(dev, tmp_path, now_ms=0)
+    assert dev.reads == reads
+    assert dev.synced == {5, 6, 8, 9} and res.committed == 2
+    assert (tmp_path / "dictula_r000005.opus").read_bytes() == before

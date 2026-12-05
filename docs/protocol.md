@@ -56,7 +56,9 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 
 ### LIST-Eintrag (32 B)
 
-`rec_id` u32, `bytes` u32 (Länge Frame-Strom), `frames` u32, `boot_id` u32, `rtc_ms` u32, `unix_s` u32 (0 = unbekannt), `codec` u8, `time_flags` u8 (0 = unbekannt, 1 = geschätzt, 2 = synchronisiert), `preskip` u16 (48-kHz-Samples), `chunks` u16, reserviert u16.
+`rec_id` u32, `bytes` u32 (Länge Frame-Strom), `frames` u32, `boot_id` u32, `rtc_ms` u32, `unix_s` u32 (0 = unbekannt), `codec` u8, `time_flags` u8 (0 = unbekannt, 1 = geschätzt, 2 = synchronisiert), `preskip` u16 (48-kHz-Samples), `chunks` u16, `note_off` u16 (Task_26; bis Firmware-Build 12 immer 0).
+
+**Notizen (Task_26):** Segmente mit gleicher `note_id` = `rec_id` − `note_off` gehören zu einer Notiz und werden vom Host in `rec_id`-Reihenfolge zu einer Datei verkettet (Zeit, Codec und `preskip` vom ersten gelisteten Segment). Segmente der **offenen** Notiz meldet LIST erst nach ihrem Abschluss (STATUS-Bit 3). `READ` und `COMMIT` bleiben je Segment; der Host bestätigt jedes Segment mit dessen eigener CRC. Ein Folgesegment beginnt mit einem 150-ms-Piepton (880 Hz), den die Firmware vor das Audio legt, damit die Grenze in der Datei hörbar ist. Ein Host, der `note_off` ignoriert, sieht jedes Segment als eigene Aufnahme.
 
 Aufsteigend nach `rec_id`; der Host blättert mit `after_id` = letzte erhaltene ID, bis `count` = 0.
 
@@ -87,6 +89,7 @@ Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und mar
 | 3 | imu_wake_threshold | 0 = empfindlich (62,5 mg), 1 = mittel (156 mg), 2 = unempfindlich (312 mg) | 1 | beim nächsten Deep Sleep |
 | 4 | imu_wake_source | 0 = Bewegung (Tap reserviert, siehe `docs/research/Task_10-deep-sleep-imu.md`) | 0 | – |
 | 5 | awake_window_s | 15 … 600 (begrenzt) | 60 | Wachfenster nach Wake im DEEP_IMU-Modus |
+| 6 | note_timeout_min | 1 … 60 (begrenzt) | 10 | offene Notiz nach so vielen Minuten ohne Aktivität abschließen (Task_26) |
 
 Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_source) → BAD_ARG; Bereichswerte werden begrenzt und der gespeicherte Wert zurückgegeben. Alle Werte liegen in NVS und überleben Resets.
 
@@ -97,6 +100,7 @@ Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_sou
 | 0 | IMU-Fallback aktiv: DEEP_IMU gewählt, aber IMU stumm oder INT1 dauerhaft aktiv → Gerät nutzt LIGHT_BUTTON |
 | 1 | Akku niedrig (Schätzung) |
 | 2 | Uhr in dieser Boot-Sitzung synchronisiert |
+| 3 | Notiz offen: ihre Segmente fehlen in LIST, bis Kurzklick, Zeitfenster, USB oder Neustart sie abschließt (Task_26) |
 
 ## Zeitbasis
 
@@ -121,14 +125,14 @@ Rahmen laufen über die USB-Serial-JTAG-Konsole des Geräts, zwischen den Logzei
 - **Verbindung:** ATT-MTU 247 angefragt, Data Length Extension 251 B, 2M-PHY bevorzugt.
 - **Sicherheit:** LE Secure Connections, Bonding, „Just Works“ (das Gerät hat keine Anzeige). Ein Gerät, das nicht gebondet ist, darf nur während des **Pairing-Fensters** koppeln; außerhalb trennt das Gerät neue Peers nach der Verschlüsselung. Befehle werden nur von verschlüsselten Verbindungen mit gebondetem Peer angenommen.
 - **Pairing-Geste:** **Dreifachklick** (drei Kurzklicks innerhalb von 1,5 s) öffnet das Pairing-Fenster für 120 s (LED „Advertising“). Der Entwicklungsbefehl `BLEPAIR` auf USB tut dasselbe, `BLEUNPAIR` löscht alle Bonds.
-- **Advertising nur bei Bedarf:** 60 s nach einem Aufnahmeende, 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
+- **Advertising nur bei Bedarf:** 60 s nach dem automatischen Abschluss einer Notiz (Zeitfenster, USB, Speicher voll; ein gespeichertes Segment allein öffnet kein Fenster mehr, Task_26), 60 s nach einem Kurzklick, 120 s im Pairing-Fenster, dauerhaft solange USB verbunden ist; während einer Verbindung kein Advertising. Außerhalb dieser Fenster ist der Bluetooth-Controller ausgeschaltet (Light Sleep möglich). Gerätename `Dictula-XXXX` (letzte zwei Bytes der BLE-Adresse).
 
 ## Ablauf `dictula pull` (App: gleicher Ablauf, `app/lib/sync/sync_engine.dart`)
 
 1. `HELLO`, `SET_TIME` (Uhr des PCs).
-2. `LIST` blättern.
-3. Pro Aufnahme: `READ` in Blöcken (2048 B) in `<ziel>/<name>.part` (Fortsetzen ab Dateigröße), CRC lokal berechnen, als Ogg-Opus (`.opus`) bzw. WAV (ADPCM) plus JSON-Metadaten schreiben, dann `COMMIT(rec_id, crc)` und `.part` löschen.
-4. Existiert die fertige Datei schon (Abbruch nach dem Schreiben, vor dem COMMIT), wird nur noch der COMMIT geschickt.
+2. `LIST` blättern, Einträge nach `note_id` gruppieren (Task_26).
+3. Pro Notiz (alle Segmente verkettet in eine `.part`, fortsetzbar über die Segmente hinweg): `READ` in Blöcken (2048 B) in `<ziel>/<name>.part` (Fortsetzen ab Dateigröße), CRC lokal berechnen, als Ogg-Opus (`.opus`) bzw. WAV (ADPCM) plus JSON-Metadaten schreiben, dann `COMMIT(rec_id, crc)` **je Segment** und `.part` löschen. Das JSON enthält `segments` (`rec_id`, `bytes`, `frames`, `crc32` je Segment); `rec_id` der Datei ist die `note_id`.
+4. Existiert die fertige Datei schon (Abbruch nach dem Schreiben, vor dem COMMIT), wird nur noch der COMMIT geschickt – auch wenn nur noch ein Teil der Segmente gelistet ist (die übrigen waren schon bestätigt).
 
 ---
 Pflege: Jede Protokolländerung erhöht `version`, wird hier zuerst beschrieben und mit Testvektoren in C, Python und Dart abgesichert.

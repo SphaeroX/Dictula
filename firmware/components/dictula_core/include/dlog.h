@@ -13,7 +13,8 @@
 #define DLOG_SECTOR_DATA (DLOG_PAGE0_DATA + 15u * DLOG_PAGE_DATA) /* 3904 */
 #define DLOG_MAX_FRAME 1024u
 #define DLOG_MAGIC 0x31474C44u
-#define DLOG_VERSION 1u
+#define DLOG_VERSION 2u /* 2 = Notiz-Felder (Task_26); Version 1 wird weiter gelesen */
+#define DLOG_NOTE_OFF_NONE 0xFFFFu
 #define DLOG_POOL_TARGET 64u
 
 typedef enum {
@@ -65,6 +66,7 @@ typedef struct {
     uint32_t boot_id;
     uint32_t rtc_ms;
     uint32_t unix_est;
+    uint32_t note_id; /* beim Schreiben: 0 = neue Notiz, sonst rec_id ihres ersten Segments */
 } dlog_meta_t;
 
 typedef struct {
@@ -73,6 +75,8 @@ typedef struct {
     uint32_t frames;
     uint16_t chunks;
     dlog_meta_t meta; /* aus Chunk 0 */
+    uint32_t note_id; /* Notiz = rec_id ihres ersten Segments (Version 1: eigene rec_id) */
+    bool note_end;    /* Abschlussmarke gesetzt (Version 1: immer) */
 } dlog_rec_info_t;
 
 typedef struct {
@@ -130,6 +134,11 @@ int dlog_rec_find(dlog_t *d, uint32_t rec_id, dlog_rec_info_t *info);
 int dlog_read(dlog_t *d, uint32_t rec_id, uint32_t offset, uint8_t *buf, uint32_t n, uint32_t *got);
 
 int dlog_mark_synced(dlog_t *d, uint32_t rec_id);
+/* Abschlussmarke der Notiz auf das Segment rec_id setzen (Byte 41 in dessen erstem Chunk). */
+int dlog_mark_note_end(dlog_t *d, uint32_t rec_id);
+/* Nach dem Mount: jede Notiz ohne Abschlussmarke an ihrem letzten Segment schließen
+ * (Neustart, Stromausfall, Deep Sleep). Rückgabe: Anzahl geschlossener Notizen oder Fehler. */
+int dlog_close_dangling_notes(dlog_t *d);
 int dlog_mark_discarded(dlog_t *d, uint32_t rec_id);
 
 /* Löscht bis zu max_erases freie Sektoren in den Pool (Leerlauf). Rückgabe: Anzahl gelöscht. */

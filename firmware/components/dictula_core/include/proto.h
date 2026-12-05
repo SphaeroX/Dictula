@@ -78,6 +78,7 @@ typedef struct {
     uint32_t rec_id, bytes, frames, boot_id, rtc_ms, unix_s;
     uint8_t codec, time_flags;
     uint16_t preskip, chunks;
+    uint16_t note_off; /* Task_26: Notiz = rec_id - note_off (0 = erstes Segment) */
 } proto_list_entry_t;
 
 typedef struct {
@@ -98,6 +99,7 @@ typedef struct {
 #define PROTO_STATUS_F_IMU_FALLBACK 0x01u
 #define PROTO_STATUS_F_BATTERY_LOW 0x02u
 #define PROTO_STATUS_F_TIME_SYNCED 0x04u
+#define PROTO_STATUS_F_NOTE_OPEN 0x08u /* Notiz offen, ihre Segmente fehlen in LIST */
 
 void proto_put_list_entry(uint8_t *out, const proto_list_entry_t *e);
 void proto_get_list_entry(const uint8_t *in, proto_list_entry_t *e);

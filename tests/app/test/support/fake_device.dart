@@ -18,6 +18,9 @@ class FakeRecording {
   int rtcMs = 5000;
   int bootId = 3;
   bool synced = false;
+
+  /// Task_26: Segment einer Notiz (Notiz = recId - noteOff).
+  int noteOff = 0;
 }
 
 class FakeDevice implements ByteLink {
@@ -52,7 +55,7 @@ class FakeDevice implements ByteLink {
   int batteryPct = 255;
   bool closed = false;
   final List<FakeRecording> recordings;
-  final Map<int, int> config = {1: 1000, 2: 0, 3: 1, 4: 0, 5: 60};
+  final Map<int, int> config = {1: 1000, 2: 0, 3: 1, 4: 0, 5: 60, 6: 10};
 
   /// Antworten auf die nächsten n Befehle verschlucken (verlorene Notification).
   int dropNext = 0;
@@ -225,7 +228,8 @@ class FakeDevice implements ByteLink {
             ..setUint8(o + 24, r.codec)
             ..setUint8(o + 25, r.timeFlags)
             ..setUint16(o + 26, 312, le)
-            ..setUint16(o + 28, 1, le);
+            ..setUint16(o + 28, 1, le)
+            ..setUint16(o + 30, r.noteOff, le);
         }
         return b.buffer.asUint8List();
       case cmdRead:

@@ -17,6 +17,7 @@ const int cfgSleepModeKey = cfgSleepMode;
 const int cfgImuThresholdKey = cfgImuWakeThreshold;
 const int cfgImuSourceKey = cfgImuWakeSource;
 const int cfgAwakeWindowKey = cfgAwakeWindowS;
+const int cfgNoteTimeoutKey = cfgNoteTimeoutMin;
 
 /// Bereiche begrenzen, Aufzählungen prüfen (wie die Firmware, docs/protocol.md).
 int clampConfig(int key, int value) {
@@ -25,6 +26,8 @@ int clampConfig(int key, int value) {
       return value.clamp(500, 2000);
     case cfgAwakeWindowKey:
       return value.clamp(15, 600);
+    case cfgNoteTimeoutKey:
+      return value.clamp(1, 60);
     case cfgSleepModeKey:
       if (value < 0 || value > 1) throw ArgumentError.value(value, 'sleep_mode');
       return value;
@@ -80,6 +83,11 @@ class DeviceSettings extends ChangeNotifier {
     try {
       for (final k in [cfgHoldMsKey, cfgSleepModeKey, cfgImuThresholdKey, cfgImuSourceKey, cfgAwakeWindowKey]) {
         values[k] = await c.config(k);
+      }
+      try {
+        values[cfgNoteTimeoutKey] = await c.config(cfgNoteTimeoutKey);
+      } catch (_) {
+        values.remove(cfgNoteTimeoutKey); // Firmware vor Task_26 kennt den Schlüssel nicht
       }
       firmware = (await c.hello()).fw;
       final st = await c.status();

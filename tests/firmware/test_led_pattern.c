@@ -129,6 +129,18 @@ static void test_indicator_background(void)
     TEST_ASSERT_EQUAL(LED_PAT_OFF, e.bg);
 }
 
+/* Task_26: Segment gespeichert, Notiz bleibt offen -> kurzes Grün, deutlich kürzer als SAVED. */
+static void test_segment_is_short_green_one_shot(void)
+{
+    led_engine_t e;
+    led_engine_init(&e);
+    led_engine_play(&e, LED_PAT_SEGMENT, 1000);
+    TEST_ASSERT_FALSE(led_pattern_loops(LED_PAT_SEGMENT));
+    TEST_ASSERT_EQUAL_HEX8(LED_GREEN, led_engine_output(&e, 1010));
+    TEST_ASSERT_EQUAL_HEX8(0, led_engine_output(&e, 1100));
+    TEST_ASSERT_FALSE(led_engine_busy(&e, 1200));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -141,5 +153,6 @@ int main(void)
     RUN_TEST(test_stop_background);
     RUN_TEST(test_one_shot_patterns_end);
     RUN_TEST(test_indicator_background);
+    RUN_TEST(test_segment_is_short_green_one_shot);
     return UNITY_END();
 }

@@ -1,4 +1,4 @@
-"""Erzeugt die gemeinsamen Protokoll-Testvektoren (docs/protocol.md, Version 1).
+"""Erzeugt die gemeinsamen Protokoll-Testvektoren (docs/protocol.md, Version 1; note_off: Task_26).
 
 Bewusst unabhängig von tools/dictula_cli: Bytes werden direkt nach der Spezifikation mit
 struct und zlib gebaut. Aufruf: uv run python tools/scripts/gen_proto_vectors.py
@@ -32,7 +32,7 @@ def list_entry(f: dict) -> bytes:
         f["time_flags"],
         f["preskip"],
         f["chunks"],
-        0,
+        f["note_off"],
     )
 
 
@@ -47,6 +47,7 @@ ENTRY_A = dict(
     time_flags=2,
     preskip=312,
     chunks=30,
+    note_off=0,
 )
 ENTRY_B = dict(
     rec_id=12,
@@ -59,6 +60,21 @@ ENTRY_B = dict(
     time_flags=0,
     preskip=0,
     chunks=1,
+    note_off=0,
+)
+# Task_26: Segment 3 einer Notiz, die mit rec_id 18 begann (note_id = rec_id - note_off)
+ENTRY_C = dict(
+    rec_id=21,
+    bytes=5000,
+    frames=180,
+    boot_id=5,
+    rtc_ms=90000,
+    unix_s=1796241700,
+    codec=0,
+    time_flags=2,
+    preskip=312,
+    chunks=2,
+    note_off=3,
 )
 HELLO = dict(
     status=0, proto=1, fw=8, boot_id=4, rtc_ms=123456, time_state=2, codec=0, max_payload=4096
@@ -94,6 +110,9 @@ CONFIG_CASES = [
     (5, 60, 0, 60),
     (5, 5, 0, 15),
     (5, 3600, 0, 600),
+    (6, 10, 0, 10),
+    (6, 0, 0, 1),
+    (6, 999, 0, 60),
     (99, 1, 2, 0),
 ]
 
@@ -178,6 +197,7 @@ def main() -> None:
         list_entries=[
             dict(fields=ENTRY_A, bytes=list_entry(ENTRY_A).hex()),
             dict(fields=ENTRY_B, bytes=list_entry(ENTRY_B).hex()),
+            dict(fields=ENTRY_C, bytes=list_entry(ENTRY_C).hex()),
         ],
         hello=dict(fields=HELLO, bytes=hello_resp.hex()),
         status=dict(fields=STATUS, bytes=status_resp.hex()),
@@ -224,7 +244,7 @@ def main() -> None:
     h.append("};\n#define PROTO_VECTOR_COUNT (sizeof proto_vectors / sizeof proto_vectors[0])\n")
     h.append(carr("pv_stream", stream))
     h.append("#define PV_STREAM_FRAME_SEQ 42\n")
-    for i, e in enumerate([ENTRY_A, ENTRY_B]):
+    for i, e in enumerate([ENTRY_A, ENTRY_B, ENTRY_C]):
         h.append(carr(f"pv_entry{i}", list_entry(e)))
         h.append(
             f"#define PV_ENTRY{i}_INIT {{" + ", ".join(f".{k} = {v}u" for k, v in e.items()) + "}\n"

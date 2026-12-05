@@ -8,6 +8,7 @@ enum {
     DCFG_KEY_IMU_THRESHOLD = 3,
     DCFG_KEY_IMU_SOURCE = 4,
     DCFG_KEY_AWAKE_WINDOW_S = 5,
+    DCFG_KEY_NOTE_TIMEOUT_MIN = 6, /* Task_26: offene Notiz nach n min schließen */
 };
 
 enum { DCFG_SLEEP_LIGHT_BUTTON = 0, DCFG_SLEEP_DEEP_IMU = 1 };
@@ -18,6 +19,7 @@ typedef struct {
     uint8_t imu_threshold; /* 0..2 */
     uint8_t imu_source;    /* 0 = Bewegung */
     uint16_t awake_window_s;
+    uint8_t note_timeout_min; /* 1..60 */
 } dconfig_t;
 
 void dcfg_defaults(dconfig_t *c);

@@ -46,6 +46,9 @@ const int cfgImuWakeThreshold = 3;
 const int cfgImuWakeSource = 4;
 const int cfgAwakeWindowS = 5;
 
+/// Task_26: offene Notiz nach n Minuten automatisch abschließen (1–60).
+const int cfgNoteTimeoutMin = 6;
+
 ByteData _bd(Uint8List b) => ByteData.sublistView(b);
 const _le = Endian.little;
 
@@ -157,6 +160,9 @@ class DeviceStatus {
   bool get imuFallback => flags & 0x01 != 0;
   bool get batteryLow => flags & 0x02 != 0;
   bool get timeSynced => flags & 0x04 != 0;
+
+  /// Task_26: Notiz offen, ihre Segmente kommen erst nach dem Abschluss in LIST.
+  bool get noteOpen => flags & 0x08 != 0;
   bool get batteryKnown => batteryPct != 255;
 }
 
@@ -171,12 +177,19 @@ class ListEntry {
       codec = b[o + 24],
       timeFlags = b[o + 25],
       preskip = _bd(b).getUint16(o + 26, _le),
-      chunks = _bd(b).getUint16(o + 28, _le);
+      chunks = _bd(b).getUint16(o + 28, _le),
+      noteOff = _bd(b).getUint16(o + 30, _le);
 
   static const int size = 32;
 
   final int recId, bytes, frames, bootId, rtcMs, unixS;
   final int codec, timeFlags, preskip, chunks;
+
+  /// Task_26: Abstand zum ersten Segment der Notiz (0 = erstes oder einziges Segment).
+  final int noteOff;
+
+  /// Notiz, zu der dieses Segment gehört (rec_id ihres ersten Segments).
+  int get noteId => recId - noteOff;
 }
 
 class ConfigResult {

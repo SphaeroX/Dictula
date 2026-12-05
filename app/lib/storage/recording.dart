@@ -16,7 +16,8 @@ class Recording {
     required this.bytes,
     required this.crc32,
     required this.syncedAtMs,
-  });
+    List<RecordingSegment>? segments,
+  }) : segments = segments ?? [RecordingSegment(recId: recId, bytes: bytes, frames: frames, crc32: crc32)];
 
   factory Recording.fromJson(Map<String, dynamic> j) => Recording(
     recId: j['rec_id'] as int,
@@ -31,6 +32,7 @@ class Recording {
     bytes: j['bytes'] as int,
     crc32: j['crc32'] as int,
     syncedAtMs: (j['synced_at_ms'] as int?) ?? 0,
+    segments: (j['segments'] as List?)?.cast<Map<String, dynamic>>().map(RecordingSegment.fromJson).toList(),
   );
 
   final int recId;
@@ -50,6 +52,9 @@ class Recording {
   final int crc32;
   final int syncedAtMs;
 
+  /// Task_26: Aufnahme-Segmente der Notiz in Reihenfolge (eine Aufnahme = ein Segment).
+  final List<RecordingSegment> segments;
+
   String get baseName => 'dictula_r${recId.toString().padLeft(6, '0')}';
 
   Map<String, dynamic> toJson() => {
@@ -66,7 +71,24 @@ class Recording {
     'bytes': bytes,
     'crc32': crc32,
     'synced_at_ms': syncedAtMs,
+    'segments': [for (final s in segments) s.toJson()],
   };
+}
+
+/// Ein Segment einer Notiz, wie es auf dem Gerät liegt (COMMIT je Segment).
+class RecordingSegment {
+  const RecordingSegment({required this.recId, required this.bytes, required this.frames, required this.crc32});
+
+  factory RecordingSegment.fromJson(Map<String, dynamic> j) => RecordingSegment(
+    recId: j['rec_id'] as int,
+    bytes: j['bytes'] as int,
+    frames: j['frames'] as int,
+    crc32: j['crc32'] as int,
+  );
+
+  final int recId, bytes, frames, crc32;
+
+  Map<String, dynamic> toJson() => {'rec_id': recId, 'bytes': bytes, 'frames': frames, 'crc32': crc32};
 }
 
 /// `2026-12-03T08:00:00+00:00` wie Pythons `datetime.isoformat()`.

@@ -10,6 +10,7 @@ void dcfg_defaults(dconfig_t *c)
     c->imu_threshold = 1;
     c->imu_source = 0;
     c->awake_window_s = 60;
+    c->note_timeout_min = 10;
 }
 
 static int32_t clamp(int32_t v, int32_t lo, int32_t hi)
@@ -45,6 +46,9 @@ uint8_t dcfg_set(dconfig_t *c, uint16_t key, int32_t *value)
     case DCFG_KEY_AWAKE_WINDOW_S:
         c->awake_window_s = (uint16_t)clamp(v, 15, 600);
         break;
+    case DCFG_KEY_NOTE_TIMEOUT_MIN:
+        c->note_timeout_min = (uint8_t)clamp(v, 1, 60);
+        break;
     default:
         return ST_BAD_ARG;
     }
@@ -68,6 +72,9 @@ uint8_t dcfg_get(const dconfig_t *c, uint16_t key, int32_t *value)
         return ST_OK;
     case DCFG_KEY_AWAKE_WINDOW_S:
         *value = c->awake_window_s;
+        return ST_OK;
+    case DCFG_KEY_NOTE_TIMEOUT_MIN:
+        *value = c->note_timeout_min;
         return ST_OK;
     default:
         return ST_BAD_ARG;

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "audio_dsp.h"
+#include "beep.h"
 #include "codec.h"
 #include "devtime.h"
 #include "esp_log.h"
@@ -13,6 +14,7 @@
 #include "freertos/ringbuf.h"
 #include "freertos/task.h"
 #include "hal_mic.h"
+#include "notes.h"
 #include "power.h"
 #include "storage.h"
 
@@ -62,6 +64,18 @@ static void capture_task(void *arg)
             size_t got;
             for (int i = 0; i < SETTLE_BLOCKS; i++) {
                 hal_mic_read(s_lr, CODEC_FRAME_SAMPLES, &got, 100);
+            }
+            if (notes_current() != 0) {
+                /* Task_26: Folgesegment einer offenen Notiz -> kurzer Piepton vor dem Audio,
+                 * damit die Grenze in der zusammengefügten Datei hörbar ist. */
+                uint32_t total = beep_samples(AUDIO_SAMPLE_RATE_HZ);
+                for (uint32_t off = 0; off < total; off += CODEC_FRAME_SAMPLES) {
+                    beep_fill(s_cap_frame.s, CODEC_FRAME_SAMPLES, off, AUDIO_SAMPLE_RATE_HZ);
+                    s_cap_frame.seq = seq++;
+                    if (xQueueSend(s_pcm_q, &s_cap_frame, pdMS_TO_TICKS(20)) != pdTRUE) {
+                        s_drop_pcm++;
+                    }
+                }
             }
             bool first = true;
             while (s_capture) {
@@ -164,6 +178,7 @@ static void writer_task(void *arg)
                     .boot_id = storage_boot_id(),
                     .rtc_ms = s_press_ms,
                     .unix_est = 0,
+                    .note_id = notes_current(), /* Task_26: an offene Notiz anhängen */
                 };
                 storage_lock();
                 int err = dlog_rec_begin(storage_log(), &meta, &rec_id);

@@ -29,12 +29,14 @@ const _names = {
   cfgImuThresholdKey: 'Empfindlichkeit',
   cfgImuSourceKey: 'Wecken durch',
   cfgAwakeWindowKey: 'Wachfenster',
+  cfgNoteTimeoutKey: 'Notiz abschließen',
 };
 
 class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
   DeviceSettings get s => widget.settings;
   double? _hold; // Slider während des Ziehens
   double? _window;
+  double? _noteTimeout;
 
   @override
   void initState() {
@@ -166,6 +168,22 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                         _set(cfgHoldMsKey, (v * 1000).round());
                       },
                     ),
+                    // Task_26: mehrmals halten = eine Notiz; Kurzklick oder dieses Zeitfenster schließt sie ab
+                    if (s.values.containsKey(cfgNoteTimeoutKey))
+                      _Slider(
+                        title: 'Notiz automatisch abschließen nach',
+                        value: _noteTimeout ?? s.values[cfgNoteTimeoutKey]!.toDouble(),
+                        min: 1,
+                        max: 60,
+                        divisions: 59,
+                        label: (v) => '${v.round()} min',
+                        ends: ('1 min', '60 min'),
+                        onChanged: (v) => setState(() => _noteTimeout = v),
+                        onChangeEnd: (v) {
+                          setState(() => _noteTimeout = null);
+                          _set(cfgNoteTimeoutKey, v.round());
+                        },
+                      ),
                   ],
                 ),
               ),

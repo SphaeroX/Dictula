@@ -12,6 +12,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "notes.h"
 #include "nvs.h"
 #include "ota.h"
 #include "power.h"
@@ -105,7 +106,8 @@ static uint8_t be_status(void *c, proto_status_t *s)
         .uptime_s = (uint32_t)(esp_timer_get_time() / 1000000),
         .flags = (uint8_t)((power_imu_fallback() ? PROTO_STATUS_F_IMU_FALLBACK : 0) |
                            (power_battery_low() ? PROTO_STATUS_F_BATTERY_LOW : 0) |
-                           (tb_state(&s_tb, storage_boot_id()) ? PROTO_STATUS_F_TIME_SYNCED : 0)),
+                           (tb_state(&s_tb, storage_boot_id()) ? PROTO_STATUS_F_TIME_SYNCED : 0) |
+                           (notes_open() ? PROTO_STATUS_F_NOTE_OPEN : 0)),
         .sleep_mode = s_cfg.sleep_mode,
     };
     return PROTO_ST_OK;
@@ -119,6 +121,10 @@ static uint8_t be_list(void *c, uint32_t after, uint8_t max, proto_list_entry_t 
     storage_lock();
     dlog_rec_info_t info;
     while (*count < max && dlog_rec_next(storage_log(), after, &info) == DLOG_OK) {
+        if (notes_hides(info.note_id)) {
+            after = info.rec_id; /* Segment der offenen Notiz: erst nach dem Abschluss melden */
+            continue;
+        }
         uint64_t unix_ms = 0;
         uint8_t flags = tb_estimate(&s_tb, info.meta.boot_id, info.meta.rtc_ms, &unix_ms);
         out[*count] = (proto_list_entry_t){
@@ -132,6 +138,7 @@ static uint8_t be_list(void *c, uint32_t after, uint8_t max, proto_list_entry_t 
             .time_flags = flags,
             .preskip = info.meta.codec == CODEC_OPUS ? codec_opus_preskip_48k() : 0,
             .chunks = info.chunks,
+            .note_off = (uint16_t)(info.rec_id - info.note_id),
         };
         after = info.rec_id;
         (*count)++;
@@ -324,6 +331,11 @@ uint32_t sync_hold_ms(void)
     return s_cfg.hold_ms;
 }
 
+uint32_t sync_note_timeout_min(void)
+{
+    return s_cfg.note_timeout_min;
+}
+
 const dconfig_t *sync_config(void)
 {
     return &s_cfg;
@@ -348,7 +360,7 @@ void sync_init(void)
         if (nvs_get_blob(h, "timebase", blob, &len) == ESP_OK) {
             tb_load(&s_tb, blob, len);
         }
-        for (uint16_t key = DCFG_KEY_HOLD_MS; key <= DCFG_KEY_AWAKE_WINDOW_S; key++) {
+        for (uint16_t key = DCFG_KEY_HOLD_MS; key <= DCFG_KEY_NOTE_TIMEOUT_MIN; key++) {
             char name[8] = {'c', 'f', 'g', (char)('0' + key), 0};
             int32_t v;
             if (nvs_get_i32(h, name, &v) == ESP_OK) {

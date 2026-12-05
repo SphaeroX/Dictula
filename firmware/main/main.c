@@ -15,6 +15,7 @@
 #include "hal_led.h"
 #include "hal_nor.h"
 #include "led_pattern.h"
+#include "notes.h"
 #include "ota.h"
 #include "pcm_dump.h"
 #include "power.h"
@@ -25,8 +26,9 @@
 static const char *TAG = "dictula";
 
 static led_engine_t s_leds;
-volatile uint32_t g_main_loop_ms; /* Lebenszeichen der Hauptschleife (BLESTAT) */
-static QueueHandle_t s_led_q;     /* LED-Wünsche aus anderen Tasks */
+volatile uint32_t g_main_loop_ms;  /* Lebenszeichen der Hauptschleife (BLESTAT) */
+static QueueHandle_t s_led_q;      /* LED-Wünsche aus anderen Tasks */
+static volatile bool s_close_note; /* Speicher voll: Notiz in der Hauptschleife schließen */
 
 static uint32_t now_ms(void)
 {
@@ -69,8 +71,9 @@ static void on_recorder(rec_event_t ev, uint32_t rec_id)
 {
     switch (ev) {
     case REC_EV_SAVED:
-        led_request(LED_PAT_SAVED);
-        ble_event(BLEP_EV_RECORD_DONE, devtime_ms()); /* 60 s Advertising zum Abholen */
+        /* Task_26: Segment an die offene Notiz gehängt; abgeholt wird erst nach dem Abschluss */
+        notes_saved(rec_id, devtime_ms());
+        led_request(LED_PAT_SEGMENT);
         break;
     case REC_EV_DISCARDED:
         led_request(LED_PAT_DISCARDED);
@@ -78,6 +81,7 @@ static void on_recorder(rec_event_t ev, uint32_t rec_id)
     case REC_EV_FULL:
         ESP_LOGW(TAG, "Speicher voll (rec=%lu)", (unsigned long)rec_id);
         led_request(LED_PAT_STORAGE_FULL);
+        s_close_note = true;
         break;
     case REC_EV_ERROR:
         led_request(LED_PAT_ERROR);
@@ -95,16 +99,21 @@ static void on_button(void *ctx, button_event_t ev, uint32_t t, uint32_t dur)
     }
     switch (ev) {
     case BUTTON_EV_ARM:
+        notes_activity(t); /* Zeitfenster der offenen Notiz neu starten */
         recorder_arm(t);
         led_request(LED_PAT_ARMED);
         break;
-    case BUTTON_EV_SHORT_CLICK:
+    case BUTTON_EV_SHORT_CLICK: {
         ESP_LOGI(TAG, "EV short click dur=%lu -> status", (unsigned long)dur);
         recorder_cancel();
+        /* Task_26: Kurzklick schließt die offene Notiz ab (Datei fertig zum Abholen) */
+        bool closed = notes_close("click");
         ble_event(BLEP_EV_CLICK, devtime_ms()); /* Advertising; Dreifachklick = Pairing */
         led_request(LED_PAT_OFF);
-        led_request(power_battery_low() ? LED_PAT_BATTERY_LOW : LED_PAT_STATUS_OK);
+        led_request(power_battery_low() ? LED_PAT_BATTERY_LOW
+                                        : (closed ? LED_PAT_SAVED : LED_PAT_STATUS_OK));
         break;
+    }
     case BUTTON_EV_CANCEL:
         recorder_cancel();
         led_request(LED_PAT_OFF);
@@ -142,6 +151,7 @@ void app_main(void)
     sync_init();
     power_set_imu_ok(hal_imu_read(LSM6DSL_REG_WHO_AM_I, (uint8_t[1]){0}, 1) == ESP_OK);
     power_init();
+    notes_init(sync_note_timeout_min());
     recorder_init(on_recorder);
     ble_init();
     pcm_dump_init();
@@ -160,6 +170,7 @@ void app_main(void)
     power_mark_ready();
 
     uint8_t last_out = 0xFF;
+    bool last_usb = power_usb_connected();
     for (;;) {
         uint32_t now = now_ms();
         g_main_loop_ms = now;
@@ -179,6 +190,21 @@ void app_main(void)
             last_out = out;
         }
         bool fsm_idle = button_fsm_state(&fsm) == BUTTON_STATE_IDLE;
+        /* Task_26: offene Notiz automatisch schließen (Zeitfenster, USB angesteckt, Speicher
+         * voll); danach 60 s sichtbar, damit das Handy sie abholt. */
+        notes_set_timeout_min(sync_note_timeout_min());
+        bool usb = power_usb_connected();
+        if (fsm_idle && !recorder_busy()) {
+            bool closed = notes_close_if_expired(now);
+            if ((usb && !last_usb) || s_close_note) {
+                closed = notes_close(s_close_note ? "full" : "usb") || closed;
+                s_close_note = false;
+            }
+            if (closed) {
+                ble_event(BLEP_EV_RECORD_DONE, now);
+            }
+            last_usb = usb;
+        }
         if (fsm_idle) {
             power_rearm_button();
         }

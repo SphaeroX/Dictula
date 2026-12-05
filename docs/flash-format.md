@@ -2,7 +2,7 @@
 
 > Wann lesen: bevor du `dictula_core/dlog`, den NOR-Simulator, das Auslesen über das Protokoll oder Testvektoren unter `tests/vectors/flash/` anfasst. Begründung: `docs/research/Task_06-nor-log-ring.md`.
 
-Version 1. Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (`crc32_compute`, Check-Wert `0xCBF43926`). „Gesetzt“ heißt bei Markerbytes genau `0x00`; jeder andere Wert gilt als nicht gesetzt.
+Version 2 (Notiz-Felder, Task_26; Sektoren mit Version 1 werden weiter gelesen und gelten als abgeschlossene Ein-Segment-Notizen). Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (`crc32_compute`, Check-Wert `0xCBF43926`). „Gesetzt“ heißt bei Markerbytes genau `0x00`; jeder andere Wert gilt als nicht gesetzt.
 
 ## Aufteilung
 
@@ -19,7 +19,7 @@ Version 1. Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (`crc32_compute`, Ch
 | 8 | 4 | `sector_seq`, global monoton | beim Öffnen |
 | 12 | 4 | `rec_id` | beim Öffnen |
 | 16 | 2 | `chunk_idx` | beim Öffnen |
-| 18 | 2 | reserviert `0xFFFF` | beim Öffnen |
+| 18 | 2 | `note_off`: `rec_id` − `note_id` (0 = erstes Segment einer Notiz; Version 1: `0xFFFF`) | beim Öffnen |
 | 20 | 4 | `boot_id` | beim Öffnen |
 | 24 | 4 | `rtc_ms` (ms seit Boot bei Chunk-Beginn) | beim Öffnen |
 | 28 | 4 | `unix_est` (s, 0 = unbekannt) | beim Öffnen |
@@ -27,7 +27,7 @@ Version 1. Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (`crc32_compute`, Ch
 | 33 | 3 | reserviert `0xFF` | beim Öffnen |
 | 36 | 4 | `hdr_crc` = CRC über Bytes 0–35 | beim Öffnen |
 | 40 | 1 | `closed` | beim Schließen, nach dem Commit |
-| 41 | 1 | reserviert | – |
+| 41 | 1 | `note_end`: Abschlussmarke der Notiz (nur im ersten Chunk ihres letzten Segments) | beim Abschließen der Notiz |
 | 42 | 1 | `synced` | bei COMMIT durch den Host |
 | 43 | 1 | `discarded` | beim Verwerfen |
 | 44 | 4 | `payload_bytes` (Länge des Frame-Stroms im Chunk) | Commit |
@@ -55,6 +55,14 @@ Jede Page wird **genau einmal** mit Daten und Trailer programmiert (ein Program-
 ### Frame-Strom
 
 Der Frame-Strom eines Chunks ist die Verkettung der Page-Daten: `[len u16][payload len B]` …, `len` 1 … 1 024. Frames dürfen Page-Grenzen, aber **keine Sektorgrenzen** überschreiten. Der Strom einer Aufnahme ist die Verkettung der Chunks nach `chunk_idx`.
+
+## Notizen aus Segmenten (Task_26)
+
+Eine Notiz besteht aus einer oder mehreren Aufnahmen („Segmenten“), je eine pro Halten des Tasters. `note_id` ist die `rec_id` ihres ersten Segments; jedes Segment trägt `note_off` = `rec_id` − `note_id`. Dazwischen dürfen verworfene oder fremde `rec_id` liegen. Ist das erste Segment verworfen, bleibt `note_id` trotzdem gleich.
+
+- **Abschluss:** `note_end` (Byte 41) wird im ersten vorhandenen Chunk des **letzten behaltenen** Segments gesetzt (Kurzklick, Zeitfenster, USB, Speicher voll). Byte 41 liegt außerhalb der Header-CRC und wird erst nach `closed` programmiert.
+- **Mount:** Jede Notiz ohne `note_end` in einem ihrer Segmente wird an ihrem letzten Segment geschlossen (`dlog_close_dangling_notes`): Ein Neustart, Stromausfall, OTA-Neustart oder Deep Sleep schließt die offene Notiz also immer ab.
+- Sektoren mit `version` 1 oder `note_off` = `0xFFFF` gelten als eigene, abgeschlossene Notiz.
 
 ## Zustände eines Sektors
 
