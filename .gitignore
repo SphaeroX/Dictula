@@ -59,3 +59,11 @@ Thumbs.db
 desktop.ini
 *.bak
 firmware/build_*/
+
+# --- KiCad (docs/hardware/kicad/) ---
+*-backups/
+fp-info-cache
+*.kicad_prl
+*.lck
+_autosave-*
+\#auto_saved_files\#

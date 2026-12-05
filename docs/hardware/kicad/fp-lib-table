@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "Dictula")(type "KiCad")(uri "${KIPRJMOD}/Dictula.pretty")(options "")(descr "Dictula project footprints"))
+)

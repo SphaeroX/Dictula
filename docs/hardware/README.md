@@ -2,11 +2,12 @@
 
 > Wann lesen: wenn du Pins, Bauteile, Gehäuse oder Platinenmaße brauchst. Pinout und Eigenheiten stehen in `docs/architecture.md`.
 
-Die Platine ist gefertigt und final (Diktiergerät V3, EasyEDA-Projekt). Nichts hier wird geändert.
+Die Platine ist gefertigt und final (Diktiergerät V3, EasyEDA-Projekt, Originaldateien verloren). Nichts hier wird geändert; `kicad/` ist eine Rekonstruktion für Dokumentation und eine spätere Revision.
 
 | Datei | Inhalt |
 |---|---|
 | `schematic.png` | Schaltplan „Diktiergerät V3“: ESP32-C3-MINI-1-N4, 2× ICS-43434, LSM6DSL, W25Q128JV, 2 LEDs, USB-C, TP4054 + LDO |
+| `kicad/` | **KiCad-10-Projekt**, rekonstruiert (Original-EasyEDA-Dateien verloren): Schaltplan, Platine 37,0 × 22,8 mm passend zum Gehäuse V2, Fertigungsdaten in `kicad/fab/`, Elektronik-Review in `kicad/REVIEW.md`. Details: `kicad/README.md` |
 | `mechanics/platine.stl` | 3D-Scan der bestückten Platine inkl. Akku (~40 × 27 × 24 mm) |
 | `mechanics/platine.stl.scanruler` | ScanRuler-Projekt: Platinen-Scan gegen die alte Gehäuseschale (Abweichungsanalyse) |
 | `mechanics/TS6-THT_H-5.0.step` | Taster TS6 (THT, 6 × 6 mm, Höhe 5,0 mm) als Originalteil |

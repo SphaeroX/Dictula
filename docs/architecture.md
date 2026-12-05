@@ -212,6 +212,8 @@ Schleifenmuster bleiben unter 10 % Einschaltdauer (Test `test_every_pattern_has_
 | DEEP_IMU, 8 h/Tag getragen | ~136 µA | ~52 Tage |
 | BLE-Sync 1 h Audio (~7,6 MB) | ~40 mA | ~2–3 min |
 
+Die Ruhestromwerte sind gerechnet. Laut Elektronik-Review (`docs/hardware/kicad/REVIEW.md`, C1) fehlen darin vermutlich ~33 µA durch den internen LR-Pulldown des rechten Mikrofons (LR an 3V3): dann ~248 µA (~29 Tage) bzw. ~129 µA (~64 Tage). Erst nach einer µA-Messung am Gerät anpassen.
+
 ## Monorepo
 
 ```
@@ -219,7 +221,7 @@ firmware/          ESP-IDF: main/, components/{dictula_core,dictula_hal,audio,tr
 app/               Flutter (Android)
 .github/workflows/ app-release.yml (signierte APKs, GitHub-Release)
 tools/dictula_cli/ Python: pull, dump-pcm, flash-inspect, ota, bench (Referenz-Client bis die App steht)
-docs/hardware/     schematic.png, mechanics/ (STLs, ScanRuler), Bring-up-Checkliste, Strommessungen
+docs/hardware/     schematic.png, kicad/ (rekonstruiertes KiCad-Projekt), mechanics/ (STLs, ScanRuler), Bring-up-Checkliste, Strommessungen
 docs/              architecture.md, protocol.md, flash-format.md, adr/
 ```
 

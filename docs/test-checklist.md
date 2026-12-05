@@ -84,5 +84,19 @@ Dateien und Montagefolge: `docs/hardware/README.md`, Abschnitt „Gehäuse V2“
 
 Erst nach 4.1–4.4 den Deckel verkleben.
 
+## 5. Platine nachmessen (Elektronik-Review, Task_25)
+
+Hintergrund: `docs/hardware/kicad/REVIEW.md`. Die Ergebnisse fließen in das KiCad-Projekt (`tools/scripts/kicad_build.py`) und in die Kennzahlen (`docs/architecture.md`) ein. Mit 5.1 anfangen, das ist sicherheitsrelevant.
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 5.1 | Ladestrom-Widerstand R9 | Aufdruck des 0603-Widerstands neben dem Lader (SOT-23-5 an der USB-Seite) ablesen oder stromlos zwischen Lader-Pin 5 und GND messen | Wert notieren; 10 k ergibt 100 mA. Unter 5 k (über 200 mA, also mehr als 1 C) bitte melden |
+| 5.2 | Akku-Schutzplatine | Kapton am Zellenkopf ansehen | kleine Platine (PCM) vorhanden ja/nein; ohne PCM das Gerät nicht wochenlang leer liegen lassen |
+| 5.3 | LDO-Typ | Aufdruck des zweiten SOT-23-5 ablesen | AP2112K-3.3 oder ME6211C33 |
+| 5.4 | Ruhestrom | µA-Meter in die Akku-Plus-Litze, je 5 min LIGHT_BUTTON und DEEP_IMU | Werte notieren; gerechnet ~215–248 bzw. ~96–129 µA |
+| 5.5 | Taster beim Einschalten | Akku ab- und wieder anlöten oder Labornetzteil an BAT, dabei den Taster halten | startet das Gerät normal? Wenn nicht: Download-Modus, Ausweg EN kurz gegen GND (C11) |
+| 5.6 | Ladeende | > 3 h an USB, danach Akkuspannung messen | 4,20 V ± 1 % |
+| 5.7 | BLE-Reichweite | RSSI in der App oder mit nRF Connect bei 1, 3 und 5 m | Werte notieren (Antenne liegt dicht an der USB-Buchse) |
+
 ---
 Pflege: Erledigte Prüfungen in den Task-Notizen festhalten und hier abhaken oder entfernen; neue Hardware-Prüfungen hier ergänzen.
