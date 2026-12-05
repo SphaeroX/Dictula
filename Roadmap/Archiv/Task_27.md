@@ -62,7 +62,7 @@ Die per Firmware umsetzbaren Hinweise aus `docs/hardware/kicad/REVIEW.md`, Absch
 - **Reihenfolge (2026-12-05):** Von einer anderen Session gezielt beauftragt, vor Task_24 umgesetzt (keine gemeinsamen Dateien, Task_24 ist App/Android).
 - **Host-Tests:** `test_brownout_guard` (8 Fälle) und `test_sleep_pins` (4 Fälle, inkl. LSM6DSL-Konstanten) zuerst rot (Header fehlten), dann grün; alle 17 ctest-Suiten grün.
 - **Build:** `tools/scripts/idf.ps1 build` ohne Fehler, `dictula.bin` 0xc93a0 Bytes (58 % frei). `build/config/sdkconfig.h`: `CONFIG_ESP_BROWNOUT_DET_LVL 4`.
-- **Gerät nicht geflasht:** COM5 war während der Umsetzung von einer anderen Session belegt (`dictula ota` aus `Dictula_fw`). Flashen und alle Geräteprüfungen stehen in `docs/test-checklist.md` 5.8–5.14.
+- **Gerätetest (2026-12-05, COM5, nach Commit e3fd9d3 geflasht):** Boot ok, `SELFTEST imu who_am_i=0x6a OK` (mit `PULL_UP_EN`), `SELFTEST nor … OK`. `DEEPTEST 5` → Wake per Timer nach 5431 ms, `ready_after_wake=434 ms`. Danach `REC 3` → rec 61, 4,1 s, keine Drops: Mikrofon und Flash arbeiten nach dem Lösen der Holds. Offen für den Nutzer: Ruhestrom und Brownout (`docs/test-checklist.md` 5.10–5.14).
 - **Entscheidungen:** Prüfintervall 5 min, USB-Fenster 1,5 s, nach 72 Prüfungen (6 h) ein normaler Startversuch. Der Wächter läuft nach `power_init` (Akkumodell bucht den Brownout, RTC-Zustand wird beim Einschlafen versiegelt, damit der nächste Wake die Zeit korrekt als Deep Sleep bucht) und vor `ble_init`.
 
 ## Abschluss-Checkliste
