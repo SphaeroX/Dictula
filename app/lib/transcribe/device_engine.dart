@@ -15,7 +15,10 @@ import 'sherpa_engine.dart';
 import 'transcription_queue.dart';
 
 class DeviceSpeechEngine implements SpeechEngine {
-  DeviceSpeechEngine(this.models, {this.asr, this.numThreads = 4});
+  DeviceSpeechEngine(this.models, {this.asr, this.numThreads = 4, this.denoiseModel});
+
+  /// Pfad zum Entrauschungsmodell, wenn eingeschaltet und geladen (Task_28); sonst null.
+  final Future<String?> Function()? denoiseModel;
 
   final ModelManager models;
 
@@ -46,6 +49,12 @@ class DeviceSpeechEngine implements SpeechEngine {
       final s48 = pcm16ToFloat(Int16List.sublistView(Uint8List.fromList(pcm!)));
       samples = resample48kTo16k(s48);
     }
-    return transcribeWithSpec(spec, models.dirOf(spec).path, samples, numThreads: numThreads);
+    return transcribeWithSpec(
+      spec,
+      models.dirOf(spec).path,
+      samples,
+      numThreads: numThreads,
+      denoiseModel: await denoiseModel?.call(),
+    );
   }
 }

@@ -8,7 +8,9 @@ import 'dart:typed_data';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
 
 import 'audio_prep.dart';
+import 'denoise.dart';
 import 'model_manager.dart';
+import 'sherpa_denoiser.dart';
 
 /// sherpa-onnx-Konfiguration je Modelltyp; Dateien liegen in [dir] (Namen wie im Katalog).
 so.OfflineModelConfig modelConfigFor(AsrModelSpec spec, String dir, {int numThreads = 4}) => switch (spec.kind) {
@@ -53,8 +55,26 @@ String transcribeWithSpecSync(
   );
 }
 
-Future<String> transcribeWithSpec(AsrModelSpec spec, String dir, Float32List samples, {int numThreads = 4}) =>
-    Isolate.run(() => transcribeWithSpecSync(spec, dir, samples, numThreads: numThreads));
+/// [denoiseModel]: Pfad zum DPDFNet-Modell, wenn „Rauschen entfernen“ an ist (Task_28); entrauscht
+/// wird im selben Isolate vor dem Zerlegen in Segmente, nur bei lautem Hintergrund.
+Future<String> transcribeWithSpec(
+  AsrModelSpec spec,
+  String dir,
+  Float32List samples, {
+  int numThreads = 4,
+  String? denoiseModel,
+}) => Isolate.run(() async {
+  var input = samples;
+  if (denoiseModel != null) {
+    final d = SherpaDenoiser(denoiseModel);
+    try {
+      input = (await prepareSamples(samples, 16000, denoiser: d, enabled: true)).samples;
+    } finally {
+      d.free();
+    }
+  }
+  return transcribeWithSpecSync(spec, dir, input, numThreads: numThreads);
+});
 
 String _decodeAll(so.OfflineRecognizer rec, Float32List samples) {
   try {

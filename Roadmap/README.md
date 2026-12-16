@@ -23,7 +23,7 @@ Dictula ist ein kleines Diktiergerät für die Hosentasche: Button 1 s halten st
 
 ## Aktueller Status
 
-Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die Notizverwaltung: Ordner mit Anweisung an Claude, Mehrfachauswahl, wählbare Spracherkennung (Parakeet, Canary) und ein KI-Assistent für Titel und Sortierung (Qwen3.5 über llamadart). Neu (Task_26): Mehrmals halten ergibt eine Notiz aus Segmenten mit Piepton an den Grenzen, Kurzklick oder Zeitfenster schließt sie ab (Flash-Format 2, Firmware-Build 13). Neu (Task_25, vorgezogen): KiCad-Rekonstruktion der Platine mit Fertigungsdaten (`docs/hardware/kicad/`) und Elektronik-Review (`REVIEW.md`); dessen Firmware-Hinweise C2–C5 setzt Task_27 um (Brownout Stufe 4 mit Schutzschlaf bis USB, definierte I2S-/Flash-Pins im Schlaf, `PULL_UP_EN` am LSM6DSL); die Ruhestrom-Kennzahlen (C1) warten auf die µA-Messung. Offen ist Task_24 (Sync per Knopf bei geschlossener App). Handy-Prüfungen: `docs/test-checklist.md`. Diese Cloud-Umgebung „Dictula“ erlaubt huggingface.co, damit Modelle geprüft werden können.
+Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die Notizverwaltung: Ordner mit Anweisung an Claude, Mehrfachauswahl, wählbare Spracherkennung (Parakeet, Canary) und ein KI-Assistent für Titel und Sortierung (Qwen3.5 über llamadart). Neu (Task_26): Mehrmals halten ergibt eine Notiz aus Segmenten mit Piepton an den Grenzen, Kurzklick oder Zeitfenster schließt sie ab (Flash-Format 2, Firmware-Build 13). Neu (Task_25, vorgezogen): KiCad-Rekonstruktion der Platine mit Fertigungsdaten (`docs/hardware/kicad/`) und Elektronik-Review (`REVIEW.md`); dessen Firmware-Hinweise C2–C5 setzt Task_27 um (Brownout Stufe 4 mit Schutzschlaf bis USB, definierte I2S-/Flash-Pins im Schlaf, `PULL_UP_EN` am LSM6DSL); die Ruhestrom-Kennzahlen (C1) warten auf die µA-Messung. Neu (2026-12-16, Task_24): Sync per Kurzklick auch bei geschlossener App (CompanionDeviceManager, ab Android 16, Schalter „Automatisch synchronisieren“). Neu (Task_28): Entrauschen vor der Erkennung (DPDFNet über sherpa-onnx, Standard aus, nur bei lautem Hintergrund und gedämpft, weil volles Entrauschen die Erkennung verschlechtert). Beides wartet auf den Test am Pixel. Handy-Prüfungen: `docs/test-checklist.md`. Diese Cloud-Umgebung „Dictula“ erlaubt huggingface.co, damit Modelle geprüft werden können.
 
 | Task | Titel | Status |
 |---|---|---|
@@ -50,11 +50,11 @@ Stand: 2026-12-05 – Tasks 01–23 erledigt (Task_20 entfallen). Neu ist die No
 | 21 | App: Mehrfachauswahl, Teilen, Löschen und Ordner | erledigt (Bedienung am Handy durch Nutzer offen) |
 | 22 | Spracherkennung: Modell wählbar (Research) | erledigt (Canary am Handy durch Nutzer offen) |
 | 23 | KI-Assistent: automatischer Titel und Ordner-Sortierung (Research) | erledigt (Praxistest am Handy durch Nutzer offen) |
-| 24 | Sync per Knopf am Gerät auch bei geschlossener App (Research) | offen |
+| 24 | Sync per Knopf am Gerät auch bei geschlossener App (Research) | erledigt (Test am Pixel durch Nutzer offen) |
 | 25 | KiCad-Projekt der Platine rekonstruieren mit Elektronik-Review | erledigt, vorgezogen (Platine nachmessen, `docs/test-checklist.md` Abschnitt 5, durch Nutzer offen) |
 | 26 | Notiz aus mehreren Aufnahme-Segmenten, Abschluss per Kurzklick (Research) | erledigt, vorgezogen (Taster, Piepton, App am Handy durch Nutzer offen) |
 | 27 | Firmware-Hinweise aus dem Elektronik-Review (Schlaf-Pins, IMU-Pullups, Brownout) | erledigt, vorgezogen (Flashen und Prüfungen `docs/test-checklist.md` 5.8–5.14 durch Nutzer offen) |
-| 28 | Stimme isolieren und Rauschen entfernen vor der Transkription (Research) | offen |
+| 28 | Stimme isolieren und Rauschen entfernen vor der Transkription (Research) | erledigt (Test am Pixel durch Nutzer offen) |
 
 Status ist `offen`, `läuft` (Datei trägt das Präfix `RUN_`) oder `erledigt` (Datei liegt in `Archiv/`). Die Tabelle wird beim Archivieren eines Tasks aktualisiert.
 
@@ -114,3 +114,5 @@ Dinge, die global noch zu beachten sind: Besonderheiten, bekannte Einschränkung
 - GPIO9 (Button) ist BOOT-Strap: Button gedrückt beim Reset → Download-Modus. Gewollt, aber bei Brownout-Resets beachten.
 - Kein µA-Messgerät vorhanden (Stand Planung): Stromwerte sind bis auf Weiteres Rechnungen aus Datenblättern.
 - Deep Sleep kann beim ESP32-C3 nur über GPIO0–5 geweckt werden → Button (GPIO9) weckt nur aus Light Sleep; Deep Sleep nutzt IMU INT1 (GPIO5).
+- **[Task_28]** Entrauschen schadet Parakeet/Canary, wenn es voll arbeitet; nur gedämpft (12 dB) und nur unter 10 dB geschätztem SNR (`transcribe/denoise.dart`). Modell-URLs auf Hugging Face immer auf einen Commit pinnen, nie `resolve/main` (Test `model_urls_pinned_test.dart`).
+- **[Task_24]** `main()` läuft auch ohne Oberfläche (eine Flutter-Engine je Prozess, `EngineHolder.kt`); die Kette Sync → Erkennung → Assistent → Upload ist `lib/pipeline/pipeline.dart`. Android weckt die App über den CompanionDeviceManager, wenn das Gerät advertised (`lib/wake/`, nur ab Android 16, Schalter „Automatisch synchronisieren“).

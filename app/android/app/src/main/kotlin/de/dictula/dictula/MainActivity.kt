@@ -1,94 +1,81 @@
 package de.dictula.dictula
 
-import android.media.MediaCodec
-import android.media.MediaFormat
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.concurrent.Executors
 
 /**
- * Opus-Dekoder für die Spracherkennung (Task_17): Die App liest die eigenen Ogg-Opus-Dateien in
- * Dart und reicht OpusHead + Pakete hierher; MediaCodec ("audio/opus", ab Android 5) liefert
- * PCM16 mono 48 kHz. Pre-Skip übernimmt der Decoder über csd-1.
+ * Oberfläche auf der gemeinsamen Engine (Task_24, EngineHolder); nimmt den Systemdialog für die
+ * Zuordnung des Geräts entgegen (CompanionDeviceManager).
  */
 class MainActivity : FlutterActivity() {
-    private val worker = Executors.newSingleThreadExecutor()
+    private var pendingAssociate: ((String) -> Unit)? = null
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "de.dictula/opus").setMethodCallHandler { call, result ->
-            if (call.method != "decode") {
-                result.notImplemented()
-                return@setMethodCallHandler
-            }
-            val head = call.argument<ByteArray>("head")!!
-            val packets = call.argument<List<ByteArray>>("packets")!!
-            val preskip = call.argument<Int>("preskip") ?: 0
-            worker.execute {
-                try {
-                    val pcm = decodeOpus(head, packets, preskip)
-                    runOnUiThread { result.success(pcm) }
-                } catch (e: Exception) {
-                    runOnUiThread { result.error("OPUS", e.message, null) }
-                }
-            }
-        }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        EngineHolder.activity = this
+        super.onCreate(savedInstanceState)
     }
 
-    private fun longLe(v: Long): ByteBuffer =
-        ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(v).also { it.flip() }
+    override fun provideFlutterEngine(context: Context): FlutterEngine = EngineHolder.ensure(context)
 
-    private fun decodeOpus(head: ByteArray, packets: List<ByteArray>, preskip: Int): ByteArray {
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48000, 1)
-        format.setByteBuffer("csd-0", ByteBuffer.wrap(head))
-        format.setByteBuffer("csd-1", longLe(preskip * 1_000_000_000L / 48000))
-        format.setByteBuffer("csd-2", longLe(80_000_000L))
-        val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
-        val out = ByteArrayOutputStream()
-        try {
-            codec.configure(format, null, null, 0)
-            codec.start()
-            val info = MediaCodec.BufferInfo()
-            var next = 0
-            var inputDone = false
-            var outputDone = false
-            var ptsUs = 0L
-            while (!outputDone) {
-                if (!inputDone) {
-                    val i = codec.dequeueInputBuffer(10_000)
-                    if (i >= 0) {
-                        val buf = codec.getInputBuffer(i)!!
-                        if (next < packets.size) {
-                            val p = packets[next++]
-                            buf.clear()
-                            buf.put(p)
-                            codec.queueInputBuffer(i, 0, p.size, ptsUs, 0)
-                            ptsUs += 20_000
-                        } else {
-                            codec.queueInputBuffer(i, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        }
-                    }
-                }
-                val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o >= 0) {
-                    val buf = codec.getOutputBuffer(o)!!
-                    val chunk = ByteArray(info.size)
-                    buf.position(info.offset)
-                    buf.get(chunk)
-                    out.write(chunk)
-                    codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
-                }
-            }
-        } finally {
-            codec.stop()
-            codec.release()
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onDestroy() {
+        super.onDestroy()
+        EngineHolder.activityGone(this)
+    }
+
+    /** Gerät zuordnen und beobachten; Ergebnis "ok", "rejected", "notFound" oder "unsupported". */
+    fun associate(address: String, done: (String) -> Unit) {
+        if (!CompanionLink.isSupported(this)) return done("unsupported")
+        val existing = CompanionLink.existing(this, address)
+        if (existing != null) {
+            CompanionLink.observe(this, existing.id)
+            return done("ok")
         }
-        return out.toByteArray()
+        pendingAssociate?.invoke("rejected")
+        pendingAssociate = done
+        CompanionLink.associate(
+            this,
+            address,
+            onPending = { sender ->
+                try {
+                    startIntentSenderForResult(sender, REQUEST_ASSOCIATE, null, 0, 0, 0)
+                } catch (e: IntentSender.SendIntentException) {
+                    finishAssociate("rejected")
+                }
+            },
+            onCreated = { info ->
+                try {
+                    CompanionLink.observe(this, info.id)
+                    finishAssociate("ok")
+                } catch (e: Exception) {
+                    finishAssociate("rejected")
+                }
+            },
+            onFailure = { finishAssociate("notFound") },
+        )
+    }
+
+    private fun finishAssociate(result: String) {
+        val d = pendingAssociate ?: return
+        pendingAssociate = null
+        d(result)
+    }
+
+    @Deprecated("startIntentSenderForResult ist der Weg für den CDM-Dialog")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_ASSOCIATE || resultCode == RESULT_OK) return
+        // Bei RESULT_OK meldet onAssociationCreated das Ergebnis
+        finishAssociate(if (resultCode == RESULT_DISCOVERY_TIMEOUT) "notFound" else "rejected")
+    }
+
+    private companion object {
+        const val REQUEST_ASSOCIATE = 4711
+        const val RESULT_DISCOVERY_TIMEOUT = 2 // CompanionDeviceManager.RESULT_DISCOVERY_TIMEOUT
     }
 }

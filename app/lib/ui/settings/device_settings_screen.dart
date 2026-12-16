@@ -2,6 +2,9 @@
 /// Wartung; Zustände verbunden, nicht verbunden, wird übertragen, Fehler, Kopplung löschen.
 library;
 
+import '../../wake/auto_sync.dart';
+import '../../wake/wake_source.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../settings/device_settings.dart';
@@ -11,7 +14,16 @@ import '../widgets/banner.dart';
 import '../widgets/section_label.dart';
 
 class DeviceSettingsScreen extends StatefulWidget {
-  const DeviceSettingsScreen({super.key, required this.settings, required this.onUnpaired, this.firmwareUpdate});
+  const DeviceSettingsScreen({
+    super.key,
+    required this.settings,
+    required this.onUnpaired,
+    this.firmwareUpdate,
+    this.autoSync,
+  });
+
+  /// Automatisch synchronisieren, wenn das Gerät sichtbar wird (Task_24); null = ausgeblendet.
+  final AutoSync? autoSync;
 
   final DeviceSettings settings;
   final VoidCallback onUnpaired;
@@ -303,6 +315,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                   ],
                 ),
               ),
+              if (widget.autoSync != null) _AutoSyncCard(auto: widget.autoSync!, deviceId: s.connection.deviceId),
               const SectionLabel('WARTUNG'),
               _Card(
                 children: [
@@ -568,4 +581,51 @@ class _Segments extends StatelessWidget {
     selected: {selected},
     onSelectionChanged: (s) => onSelect(s.first),
   );
+}
+
+/// Task_24: Schalter für den Sync bei geschlossener App (nur ab Android 16).
+class _AutoSyncCard extends StatelessWidget {
+  const _AutoSyncCard({required this.auto, required this.deviceId});
+  final AutoSync auto;
+  final String? deviceId;
+
+  static String? _problem(WakeEnableResult? r) => switch (r) {
+    WakeEnableResult.notFound => 'Gerät nicht gefunden. Erst einen Kurzklick am Gerät machen, dann einschalten.',
+    WakeEnableResult.rejected =>
+      'Nicht erlaubt. Zum Einschalten im Android-Dialog zustimmen (Kurzklick am Gerät vorher).',
+    WakeEnableResult.unsupported => 'Auf diesem Handy nicht verfügbar.',
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: auto,
+      builder: (context, _) {
+        if (!auto.supported) return const SizedBox.shrink();
+        final t = Theme.of(context).textTheme;
+        final c = Theme.of(context).colorScheme;
+        final problem = auto.enabled ? null : _problem(auto.lastResult);
+        return _Card(
+          children: [
+            SwitchListTile(
+              title: const Text('Automatisch synchronisieren'),
+              subtitle: const Text('Wenn das Gerät sichtbar wird, auch bei geschlossener App'),
+              value: auto.enabled,
+              onChanged: auto.busy ? null : (v) => auto.setEnabled(v, deviceId: deviceId),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(DictulaSpace.s4, 0, DictulaSpace.s4, DictulaSpace.s3),
+              child: Text(
+                problem ??
+                    'Das Handy sucht dafür dauerhaft stromsparend nach dem Gerät. Der Mehrverbrauch ist gering. '
+                        'Zum Einschalten einen Kurzklick am Gerät machen und im Android-Dialog zustimmen.',
+                style: t.bodySmall?.copyWith(color: problem != null ? c.error : c.onSurfaceVariant),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

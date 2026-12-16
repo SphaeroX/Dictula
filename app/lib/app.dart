@@ -13,6 +13,10 @@ import 'ble/device_connection.dart';
 
 import 'package:share_plus/share_plus.dart';
 
+import 'pipeline/pipeline.dart';
+import 'wake/auto_sync.dart';
+import 'transcribe/denoise_settings.dart';
+import 'ui/settings/denoise_tile.dart';
 import 'player/audio_backend.dart';
 import 'player/player_controller.dart';
 import 'storage/library.dart';
@@ -52,7 +56,20 @@ class DictulaApp extends StatefulWidget {
     this.assistant,
     this.llm,
     this.assistantSettings,
+    this.pipeline,
+    this.autoSync,
+    this.denoise,
   });
+
+  /// Rauschen vor dem Transkript entfernen (Task_28); null = Schalter ausgeblendet.
+  final DenoiseSettings? denoise;
+
+  /// Sync bei geschlossener App (Task_24); null = Schalter ausgeblendet.
+  final AutoSync? autoSync;
+
+  /// Kette Sync → Erkennung → Assistent → Upload (Task_24). Kommt sie von außen (`main`), hängt
+  /// und startet sie dort, auch ohne Oberfläche; sonst baut die App sie selbst.
+  final Pipeline? pipeline;
 
   /// KI-Assistent: Titel und Ordner nach der Transkription, vor dem Upload (Task_23).
   final AssistantRunner? assistant;
@@ -98,26 +115,25 @@ class DictulaApp extends StatefulWidget {
 class _DictulaAppState extends State<DictulaApp> {
   final _nav = GlobalKey<NavigatorState>();
   bool _started = false;
-  int _syncRuns = 0;
-
-  void _afterSync() {
-    final s = widget.sync!;
-    if (s.completedRuns != _syncRuns) {
-      _syncRuns = s.completedRuns;
-      widget.transcription?.run();
-    }
-  }
+  late final Pipeline _pipeline =
+      widget.pipeline ??
+      Pipeline(
+        sync: widget.sync,
+        transcription: widget.transcription,
+        assist: widget.assistant == null ? null : () async => widget.assistant!.run(),
+        upload: widget.upload == null ? null : () async => widget.upload!.run(),
+        uploadInit: widget.upload?.init,
+      );
 
   @override
   void initState() {
     super.initState();
-    widget.sync?.addListener(_afterSync);
-    final tr = widget.transcription;
-    final up = widget.upload;
-    if (tr != null) tr.addListener(_afterTranscription);
     widget.library?.init();
     widget.asr?.init();
-    _startPipeline(tr, up);
+    if (widget.pipeline == null) {
+      _pipeline.attach();
+      _pipeline.start();
+    }
     // Startscreen erscheint, sobald Liste und gekoppeltes Gerät geladen sind; der
     // Verbindungsversuch läuft im Hintergrund (Gerät schläft meist, Timeout dauert).
     (widget.sync?.init() ?? Future<void>.value()).then((_) => widget.connection.loadPaired()).whenComplete(() {
@@ -144,37 +160,7 @@ class _DictulaAppState extends State<DictulaApp> {
     );
   }
 
-  /// Beim Start: Stand laden, offene Erkennungen abarbeiten, dann offene Uploads.
-  Future<void> _startPipeline(TranscriptionController? tr, UploadController? up) async {
-    await up?.init();
-    if (tr != null) {
-      await tr.init();
-      await tr.run();
-    }
-    await widget.assistant?.run();
-    await up?.run();
-  }
-
-  int? _lastTranscribing;
-
-  /// Nach jeder fertigen Erkennung hochladen; mit KI-Assistent erst, wenn die Warteschlange leer
-  /// ist (Spracherkennung und Sprachmodell nicht gleichzeitig im Speicher), dann Assistent → Upload.
-  void _afterTranscription() {
-    final now = widget.transcription!.current;
-    if (_lastTranscribing != null && now != _lastTranscribing) {
-      if (widget.assistant == null) {
-        widget.upload?.run();
-      } else if (now == null) {
-        _assistThenUpload();
-      }
-    }
-    _lastTranscribing = now;
-  }
-
-  Future<void> _assistThenUpload() async {
-    await widget.assistant?.run();
-    await widget.upload?.run();
-  }
+  Future<void> _assistThenUpload() => _pipeline.assistThenUpload();
 
   void _openAssistant() {
     final llm = widget.llm;
@@ -195,7 +181,9 @@ class _DictulaAppState extends State<DictulaApp> {
           firmwareUpdate: FirmwareUpdateTile(
             update: FirmwareUpdate(widget.connection, pick: widget.pickFirmware ?? _pickFirmware),
           ),
+          autoSync: widget.autoSync,
           onUnpaired: () {
+            widget.autoSync?.onUnpaired();
             Navigator.of(ctx).popUntil((r) => r.isFirst);
             _openPairing();
           },
@@ -229,8 +217,7 @@ class _DictulaAppState extends State<DictulaApp> {
 
   @override
   void dispose() {
-    widget.transcription?.removeListener(_afterTranscription);
-    widget.sync?.removeListener(_afterSync);
+    if (widget.pipeline == null) _pipeline.detach();
     super.dispose();
   }
 
@@ -295,6 +282,7 @@ class _DictulaAppState extends State<DictulaApp> {
       MaterialPageRoute<void>(
         builder: (ctx) => SpeechSettingsScreen(
           models: asr,
+          footer: widget.denoise == null ? null : DenoiseTile(settings: widget.denoise!),
           onChanged: () async {
             final tr = widget.transcription;
             if (tr == null) return;

@@ -36,7 +36,7 @@ Vor der Transkription in der App wird das Audio einer Notiz aufbereitet: Hinterg
 - **Testorakel ableiten:** Referenzsatz + synthetisches Rauschen, SNR vorher/nachher bzw. WER-Vergleich als Fixture unter `tests/app/`.
 - **Freigabe durch den Nutzer vor der Umsetzung:** nein (Modellwahl dokumentieren; Nutzer prüft am Handy).
 
-Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/research/Task_28-entrauschen.md`. **Aufarbeitung:** (offen)
+Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/research/Task_28-entrauschen.md`. **Aufarbeitung:** [docs/research/Task_28-entrauschen.md](../../docs/research/Task_28-entrauschen.md)
 
 ## Umsetzungsschritte
 
@@ -65,16 +65,29 @@ Vorgehen wie in `Roadmap/AGENTS.md`, Abschnitt 3, Punkt 4: aufarbeiten in `docs/
 
 Taskspezifische Informationen während der Arbeit hier festhalten. Taskübergreifendes gehört in `Roadmap/README.md`.
 
+- 2026-12-16: Research durch einen Fable-Subagenten (Messung auf dem Host mit `diktat_tts_de.wav` und synthetischem Rauschen, Parakeet v3 und Canary). Ergebnis: volle Entrauschung (GTCRN, DPDFNet) verschlechtert die WER deutlich (Parakeet 15,8 → 29,0 % mit GTCRN), gedämpft auf 12 dB leicht besser (14,1 %). Gewählt: DPDFNet baseline, 12 dB, nur bei geschätztem SNR < 10 dB, Standard aus. Keine neue Abhängigkeit (sherpa_onnx 2.0.3 hat `OfflineSpeechDenoiser`).
+- Umsetzung (TDD): `denoise.dart` (Schnittstelle, SNR-Schätzung, Schwelle, 60-s-Blöcke mit 2 s Vorlauf, Länge immer wie das Original, Ausfall → Original), `sherpa_denoiser.dart`, `denoise_settings.dart`, `dpdfnetBaseline` im `model_manager.dart` (nicht in `asrCatalog`), `DenoiseTile` im Screen „Spracherkennung“, Anbindung über `DeviceSpeechEngine(denoiseModel:)` → `transcribeWithSpec` (im Isolate, vor `splitForAsr`).
+- Integrationstest mit echtem Modell auf dem Host: SI-SDR −0,0 → 8,3 dB (Orakel ≥ 5 dB), Länge gleich.
+- Piepton (Task_26): wird vom Modell stark gedämpft und taucht weder mit noch ohne Entrauschen im Transkript auf; keine Sonderbehandlung.
+- Abspielen der bereinigten Fassung nicht umgesetzt (laut Research nicht billig und für Erkennung, nicht zum Hören abgestimmt).
+- Nebenbefund behoben (TDD, `model_urls_pinned_test.dart`): Hugging Face hat den Parakeet-Encoder auf `main` am 2026-12-14 ersetzt; neue Downloads wären an der Prüfsumme gescheitert. URLs auf Commit `ed5d7456…` (Parakeet) bzw. `9077164e…` (Canary) gepinnt; Größe und Hash aller Dateien gegen diese Commits geprüft.
+- Prüfung: flutter test 322 grün (16 übersprungen, davon der neue Integrationstest ohne Modell), analyze/format sauber.
+- Offen: Vergleich im Lärm am Pixel durch den Nutzer (`docs/test-checklist.md` 2.14–2.15). Die Schwelle 10 dB stammt aus synthetischen Daten und ist am Handy zu bestätigen.
+
 ## Abschluss-Checkliste
 
 Reihenfolge und Details stehen in `AGENTS.md`, Abschnitt "Abschluss- und Archivierungs-Workflow".
 
-- [ ] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
-- [ ] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün
-- [ ] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
-- [ ] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
-- [ ] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
+- [x] Falls vorhanden: "Research vorab" abgeschlossen und verlinkt
+- [x] Alle Akzeptanzkriterien erfüllt, Tests liegen permanent in `tests/` und laufen grün (Bestätigung im Lärm am Pixel durch den Nutzer offen)
+- [x] Abschnitt "Erkenntnisse für Folge-Agenten" unten ausgefüllt
+- [x] Folge-Tasks und `Roadmap/README.md` geprüft und bei Bedarf angepasst
+- [x] Datei ohne `RUN_` nach `Roadmap/Archiv/` verschoben
 
 ## Erkenntnisse für Folge-Agenten
 
-*(wird beim Abschluss ausgefüllt)*
+- **Umgesetzt (und Abweichungen vom Plan):** Entrauschen mit DPDFNet über sherpa-onnx, Standard aus, nur bei lautem Hintergrund und gedämpft. Keine Wiedergabe der bereinigten Fassung.
+- **Learnings & Stolpersteine:** Mehr Entrauschung ist nicht besser: moderne ASR-Modelle sind robust gegen Rauschen, die Artefakte des Entrauschers schaden mehr. DPDFNet liefert bei sehr kurzen Eingaben 640 Samples, GTCRN kürzt auf Vielfache von 256 – Länge immer selbst angleichen. `debug` ist im sherpa-Config standardmäßig an.
+- **Wichtige Entscheidungen und ihre Gründe:** Schwelle statt immer an, damit ruhige Aufnahmen unverändert bleiben. DPDFNet baseline statt DPDFNet2/4, weil gleich gut und schneller. Modell nur aus dem sherpa-Release (Hugging-Face-Dateien haben andere Hashes).
+- **Auswirkungen auf Folge-Tasks:** Stimmengewirr löst das Modell nicht; VoxLock (Stimmabdruck, 79 MB) wäre ein eigener Task, falls der Nutzer das braucht.
+- **Hinweise zu Tests und Befehlen:** Integrationstest `DICTULA_DENOISE_MODEL=<pfad> flutter test test/transcribe/denoise_integration_test.dart`. Skripte und Messdaten des Research lagen nur im Scratchpad, nicht im Repo.

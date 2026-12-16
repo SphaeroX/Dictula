@@ -63,6 +63,21 @@ Danach wieder `uv run dictula config --port COM5 set sleep_mode=LIGHT_BUTTON`, f
 | 2.10 | Akku ist voll | nach vollem Laden „Akku ist voll“ | Akku 100 % |
 | 2.11 | Firmware-Update | Testbild `firmware\build_fw10\dictula.bin` (Build 13) und `firmware\build\dictula.bin` (Build 12) aufs Handy kopieren; Zahnrad → „Gerät & Energie“ → „Firmware-Update“ → „Datei wählen“ → Build 13, danach zurück auf Build 12 | Fortschritt mit KB/s, „Aktualisiert: Build 12 → 13“, danach „13 → 12“ (Fehlen die Dateien: `cd firmware; ..\tools\scripts\idf.ps1 -B build_fw10 -DDICTULA_FW_BUILD=13 build`) |
 | 2.12 | Kopplung löschen | „Kopplung löschen“ bestätigen, danach wie 2.1 neu koppeln | Einrichtung startet, neu koppeln klappt |
+| 2.13 | Sync per Kurzklick bei geschlossener App (Task_24, Android 16) | Neues APK installieren. „Gerät & Energie“ → Kurzklick am Gerät → „Automatisch synchronisieren“ einschalten → Android-Dialog bestätigen (Standortdienste an). Dann eine kurze Aufnahme machen und je Zeile prüfen; jeweils Zeit vom Klick bis zur Benachrichtigung „Aufnahmen werden synchronisiert“ stoppen | Dialog zeigt nur „Dictula-…“, Schalter bleibt an |
+| 2.13a | App offen | Kurzklick | Sync in wenigen Sekunden |
+| 2.13b | App weggewischt, Bildschirm an | App aus der Übersicht wischen, Kurzklick | Sync in unter 10 s, danach Transkript und Upload, Benachrichtigung verschwindet |
+| 2.13c | Weggewischt, Bildschirm aus und gesperrt | Kurzklick | Sync in unter 20 s |
+| 2.13d | Doze | Handy 30 min unbewegt liegen lassen, Kurzklick | Sync und Upload gelingen |
+| 2.13e | Nach Neustart | Handy neu starten, entsperren, App nicht öffnen, Kurzklick | Sync startet. Vor dem Entsperren: nichts (erwartet) |
+| 2.13f | Nach „Beenden erzwingen“ | App-Info → Beenden erzwingen, Kurzklick | vermutlich nichts, bis die App einmal geöffnet wird – Ergebnis notieren |
+| 2.13g | App während der Kette öffnen | Kurzklick bei geschlossener App, sofort App öffnen | Liste zeigt den laufenden Sync, kein zweiter Lauf; App schließen danach normal |
+| 2.13h | Schalter aus | Schalter aus, App wegwischen, Kurzklick | nichts passiert |
+| 2.13i | Akku | nach einem Tag mit Schalter an | Akku-Anteil der App (Einstellungen → Akku) notieren |
+| 2.14 | Rauschen entfernen (Task_28) | Einstellungen → Spracherkennung → „Rauschen vor dem Transkript entfernen“ einschalten | Modell (8,8 MB) lädt, Schalter bleibt an |
+| 2.14a | Lärm | Dieselben Sätze im Lärm (Straße, Lüfter, Wind) einmal mit Schalter aus, einmal an aufnehmen, Transkripte vergleichen; `asr_seconds` im Frontmatter notieren | Transkript mit Schalter an gleich gut oder besser, Rechenzeit höchstens wenig länger |
+| 2.14b | Ruhe | Ruhige Aufnahme mit Schalter an | Transkript wie ohne (ruhige Aufnahmen werden nicht verändert) |
+| 2.14c | Stimmengewirr | Aufnahme neben laufendem Fernseher oder Gespräch, Schalter an | Ergebnis notieren (das Modell hilft hier laut Research kaum) |
+| 2.15 | Neues Parakeet-Modell laden | Falls das Modell noch nicht auf dem Handy ist oder nach „Löschen“: in Spracherkennung laden | Download läuft durch (Prüfsumme passt) |
 
 ## 3. Cloud und Claude-Routine (Task_18)
 

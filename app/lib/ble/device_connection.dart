@@ -37,6 +37,7 @@ class DeviceConnection extends ChangeNotifier {
   Object? lastError;
   Timer? _retry;
   bool _disposed = false;
+  bool _suspended = false;
   Future<bool>? _connecting;
 
   LinkState get state => _state;
@@ -71,6 +72,7 @@ class DeviceConnection extends ChangeNotifier {
   Future<bool> _connect() async {
     final d = _device;
     if (d == null || _disposed) return false;
+    _suspended = false;
     if (_state == LinkState.connected) return true;
     _retry?.cancel();
     _set(LinkState.connecting);
@@ -124,8 +126,19 @@ class DeviceConnection extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Trennt und plant keinen neuen Versuch, bis [connect] wieder gerufen wird (Task_24: Ende der
+  /// Weck-Kette ohne Oberfläche, der Prozess darf danach beendet werden).
+  Future<void> suspend() async {
+    _suspended = true;
+    _retry?.cancel();
+    final c = _client;
+    _client = null;
+    await c?.close();
+    if (_device != null) _set(LinkState.disconnected);
+  }
+
   void _scheduleRetry() {
-    if (_disposed || _device == null) return;
+    if (_disposed || _suspended || _device == null) return;
     _retry?.cancel();
     _retry = Timer(retryInterval, () => connect());
   }

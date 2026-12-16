@@ -100,12 +100,32 @@ const canary180m = AsrModelSpec(
     ),
   ],
 );
-const _hfCanary = 'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main';
+const _hfCanary =
+    'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c';
 
 /// Wählbare Modelle; das erste ist der Standard.
 const asrCatalog = [parakeetV3, canary180m];
 
-const _hf = 'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main';
+/// Entrauschen vor der Erkennung (Task_28): DPDFNet baseline (Ceva, Apache-2.0), 16 kHz, nur aus
+/// dem sherpa-onnx-Release (die Dateien bei Hugging Face haben andere Hashes). Kein Erkennungsmodell.
+const dpdfnetBaseline = AsrModelSpec(
+  name: 'dpdfnet-baseline',
+  label: 'DPDFNet (Entrauschen)',
+  summary: 'Unterdrückt Hintergrundrauschen vor der Spracherkennung',
+  files: [
+    ModelFile(
+      'dpdfnet_baseline.onnx',
+      'https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/dpdfnet_baseline.onnx',
+      8791035,
+      'debaf0e8893479fca91b8b4c1eae8db195aa8980ccc9012f5809fde2b738151a',
+    ),
+  ],
+);
+
+// Fester Commit statt `main`: Hugging Face ersetzt Dateien dort (Parakeet-Encoder am 2026-12-14),
+// dann passt der SHA-256 im Katalog nicht mehr.
+const _hf =
+    'https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8';
 
 class ModelChecksumException implements Exception {
   ModelChecksumException(this.file);

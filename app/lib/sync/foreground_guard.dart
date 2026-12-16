@@ -2,6 +2,7 @@
 /// beim Wechsel in den Hintergrund nicht anhält. Nicht auf dem Host testbar.
 library;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'sync_controller.dart';
@@ -26,7 +27,9 @@ class ForegroundServiceGuard implements BackgroundGuard {
   Future<void> start() async {
     if (_users++ > 0) return;
     try {
-      if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
+      // Die Abfrage braucht eine Activity; geweckt ohne Oberfläche (Task_24) startet der Service
+      // trotzdem, ggf. ohne sichtbare Benachrichtigung.
+      if (uiAttached() && await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
         await FlutterForegroundTask.requestNotificationPermission();
       }
       await FlutterForegroundTask.startService(
@@ -46,4 +49,10 @@ class ForegroundServiceGuard implements BackgroundGuard {
       await FlutterForegroundTask.stopService();
     } catch (_) {}
   }
+}
+
+/// Oberfläche angehängt (Activity da, auch im Hintergrund); ohne: Prozess wurde nur geweckt.
+bool uiAttached() {
+  final s = WidgetsBinding.instance.lifecycleState;
+  return s != null && s != AppLifecycleState.detached;
 }
