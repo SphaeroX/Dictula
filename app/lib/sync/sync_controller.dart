@@ -37,6 +37,23 @@ class DeviceStorage {
   static const int bytesPerSecond = 2100;
   static const int sectorBytes = 4096;
 
+  /// Task_36: Hardware V2 zählt in 64-KB-Segmenten (Flash-Format 3, docs/protocol.md).
+  static const int segmentBytes = 65536;
+
+  /// Frame-Strom je Sekunde: Opus-Bitrate plus 2 B Längenfeld je 20-ms-Frame.
+  static int bytesPerSecondFor(int kbps) => kbps * 125 + 100;
+
+  /// Speicherstand aus STATUS; [hw] aus HELLO, [opusKbps] aus CONFIG-Schlüssel 7 (null = Standard).
+  factory DeviceStorage.fromStatus(DeviceStatus s, {int hw = Hello.hwV1, int? opusKbps}) {
+    final v2 = hw == Hello.hwV2;
+    final unit = v2 ? segmentBytes : sectorBytes;
+    final rate = bytesPerSecondFor(opusKbps ?? (v2 ? 24 : 16));
+    return DeviceStorage(
+      usedPercent: s.sectorsTotal == 0 ? 0 : (s.sectorsUsed * 100 / s.sectorsTotal).round(),
+      freeMinutes: s.sectorsFree * unit ~/ rate ~/ 60,
+    );
+  }
+
   final int usedPercent;
   final int freeMinutes;
 }
@@ -67,10 +84,7 @@ class SyncController extends ChangeNotifier {
   DeviceStorage? get deviceStorage {
     final s = connection.status;
     if (s == null || s.sectorsTotal == 0) return null;
-    return DeviceStorage(
-      usedPercent: (s.sectorsUsed * 100 / s.sectorsTotal).round(),
-      freeMinutes: s.sectorsFree * DeviceStorage.sectorBytes ~/ DeviceStorage.bytesPerSecond ~/ 60,
-    );
+    return DeviceStorage.fromStatus(s, hw: connection.hello?.hw ?? Hello.hwV1);
   }
 
   Future<void> init() async {

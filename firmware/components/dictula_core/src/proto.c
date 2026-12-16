@@ -147,6 +147,13 @@ void proto_get_list_entry(const uint8_t *i, proto_list_entry_t *e)
     e->note_off = get16(i + 30);
 }
 
+static uint8_t s_hw = PROTO_HW_V1;
+
+void proto_set_hardware(uint8_t hw)
+{
+    s_hw = hw;
+}
+
 size_t proto_put_hello(uint8_t *o, const proto_hello_t *h)
 {
     o[0] = h->proto;
@@ -156,7 +163,8 @@ size_t proto_put_hello(uint8_t *o, const proto_hello_t *h)
     o[13] = h->time_state;
     o[14] = h->codec;
     put16(o + 15, h->max_payload);
-    return 17;
+    o[17] = s_hw;
+    return 18;
 }
 
 size_t proto_put_status(uint8_t *o, const proto_status_t *s)

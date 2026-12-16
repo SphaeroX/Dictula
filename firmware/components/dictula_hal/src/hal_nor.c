@@ -1,5 +1,8 @@
 #include "hal_nor.h"
 
+#include "hal_pins.h"
+
+#if !HAL_HW_V2
 #include <string.h>
 
 #include "driver/spi_master.h"
@@ -169,3 +172,49 @@ esp_err_t hal_nor_power_up(void)
     esp_rom_delay_us(5); /* tRES1 max 3 µs */
     return err;
 }
+
+#else
+/* Hardware V2 hat kein NOR: Aufnahmespeicher auf SD-NAND folgt in Task_36. */
+esp_err_t hal_nor_init(void)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_read_jedec(uint8_t id[3])
+{
+    id[0] = id[1] = id[2] = 0;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_read(uint32_t addr, void *buf, size_t n)
+{
+    (void)addr;
+    (void)buf;
+    (void)n;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_program(uint32_t addr, const void *buf, size_t n)
+{
+    (void)addr;
+    (void)buf;
+    (void)n;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_erase_sector(uint32_t addr)
+{
+    (void)addr;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_power_down(void)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_nor_power_up(void)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+#endif

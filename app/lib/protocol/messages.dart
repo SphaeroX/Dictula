@@ -52,6 +52,9 @@ const int cfgAwakeWindowS = 5;
 /// Task_26: offene Notiz nach n Minuten automatisch abschließen (1–60).
 const int cfgNoteTimeoutMin = 6;
 
+/// Task_35: Opus-Bitrate in kbps (16, 24, 32).
+const int cfgOpusKbps = 7;
+
 ByteData _bd(Uint8List b) => ByteData.sublistView(b);
 const _le = Endian.little;
 
@@ -140,9 +143,14 @@ class Hello {
       rtcMs = _bd(p).getUint32(10, _le),
       timeState = p[14],
       codec = p[15],
-      maxPayload = _bd(p).getUint16(16, _le);
+      maxPayload = _bd(p).getUint16(16, _le),
+      hw = p.length > 18 ? p[18] : hwV1;
 
-  final int proto, fw, bootId, rtcMs, timeState, codec, maxPayload;
+  /// Task_35: Hardware-Version; ältere Firmware schickt sie nicht (dann V1).
+  static const hwV1 = 0, hwV2 = 1;
+
+  final int proto, fw, bootId, rtcMs, timeState, codec, maxPayload, hw;
+  bool get isV2 => hw == hwV2;
 }
 
 class DeviceStatus {
@@ -166,6 +174,9 @@ class DeviceStatus {
 
   /// Task_26: Notiz offen, ihre Segmente kommen erst nach dem Abschluss in LIST.
   bool get noteOpen => flags & 0x08 != 0;
+
+  /// Task_35: Hardware V2 lädt am USB.
+  bool get charging => flags & 0x10 != 0;
   bool get batteryKnown => batteryPct != 255;
 }
 

@@ -11,6 +11,16 @@ void dcfg_defaults(dconfig_t *c)
     c->imu_source = 0;
     c->awake_window_s = 60;
     c->note_timeout_min = 10;
+    c->opus_kbps = 16;
+}
+
+void dcfg_defaults_hw(dconfig_t *c, uint8_t hw)
+{
+    dcfg_defaults(c);
+    if (hw == 1) { /* PROTO_HW_V2 */
+        c->opus_kbps = 24;
+        c->sleep_mode = DCFG_SLEEP_DEEP_IMU; /* V2: Deep Sleep, Wecken über den Taster */
+    }
 }
 
 static int32_t clamp(int32_t v, int32_t lo, int32_t hi)
@@ -49,6 +59,12 @@ uint8_t dcfg_set(dconfig_t *c, uint16_t key, int32_t *value)
     case DCFG_KEY_NOTE_TIMEOUT_MIN:
         c->note_timeout_min = (uint8_t)(v <= 0 ? 0 : clamp(v, 1, 60)); /* 0 = aus */
         break;
+    case DCFG_KEY_OPUS_KBPS:
+        if (v != 16 && v != 24 && v != 32) {
+            return ST_BAD_ARG;
+        }
+        c->opus_kbps = (uint8_t)v;
+        break;
     default:
         return ST_BAD_ARG;
     }
@@ -75,6 +91,9 @@ uint8_t dcfg_get(const dconfig_t *c, uint16_t key, int32_t *value)
         return ST_OK;
     case DCFG_KEY_NOTE_TIMEOUT_MIN:
         *value = c->note_timeout_min;
+        return ST_OK;
+    case DCFG_KEY_OPUS_KBPS:
+        *value = c->opus_kbps;
         return ST_OK;
     default:
         return ST_BAD_ARG;

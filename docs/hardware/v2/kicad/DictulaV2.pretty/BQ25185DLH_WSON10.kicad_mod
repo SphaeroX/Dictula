@@ -1,0 +1,176 @@
+(footprint "BQ25185DLH_WSON10"
+	(version 20241229)
+	(generator "dictula_easyeda_import")
+	(layer "F.Cu")
+	(descr "BQ25185DLHR (C19725033), JLCPCB/EasyEDA land pattern WSON-10_L2.2-W2.0-P0.40-BL-EP_TI_DLH0010A, converted by tools/scripts/easyeda_import.py")
+	(property "Reference" "REF**"
+		(at 0 -2.25 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Value" "BQ25185DLH_WSON10"
+		(at 0 2.25 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "LCSC" "C19725033"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -1.1312 -1.1431)
+		(end -1.143 -1.1431)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.143 -1.1431)
+		(end -1.143 -0.0001)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.1311 1.1429)
+		(end 1.143 1.1429)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.143 1.1429)
+		(end 1.143 -1.1431)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.143 -1.1431)
+		(end 1.1311 -1.1431)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.143 -0.0001)
+		(end -1.143 1.1429)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.143 1.1429)
+		(end -1.1312 1.1429)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_rect
+		(start -1.1101 -1.0051)
+		(end 1.1099 1.0049)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+	)
+	(fp_rect
+		(start -1.26 -1.45)
+		(end 1.26 1.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(pad "1" smd rect
+		(at -0.8 1.0499)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd rect
+		(at -0.4001 1.0499)
+		(size 0.1999 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "3" smd rect
+		(at -0.0001 1.0499)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "4" smd rect
+		(at 0.3999 1.0499)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "5" smd rect
+		(at 0.7999 1.0499)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "6" smd rect
+		(at 0.7999 -1.0501)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "7" smd rect
+		(at 0.3999 -1.0501)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "8" smd rect
+		(at -0.0001 -1.0501)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "9" smd rect
+		(at -0.4001 -1.0501)
+		(size 0.1999 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "10" smd rect
+		(at -0.8 -1.0501)
+		(size 0.2 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "11" smd rect
+		(at 0 -0.0001)
+		(size 1.5 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+)

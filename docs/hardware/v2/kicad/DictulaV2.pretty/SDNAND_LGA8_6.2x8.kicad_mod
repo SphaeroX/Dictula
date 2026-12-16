@@ -1,0 +1,140 @@
+(footprint "SDNAND_LGA8_6.2x8"
+	(version 20241229)
+	(generator "dictula_easyeda_import")
+	(layer "F.Cu")
+	(descr "CSNP32GCR01-BOW (C5440134), JLCPCB/EasyEDA land pattern LGA-9_L8.0-W6.2-TL, converted by tools/scripts/easyeda_import.py")
+	(property "Reference" "REF**"
+		(at 0 -4.4 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Value" "SDNAND_LGA8_6.2x8"
+		(at 0 3.7 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "LCSC" "C5440134"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start 0.5756 2.7024)
+		(end 4.0781 2.7024)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.0499 2.7024)
+		(end -0.5756 2.7024)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.0499 -3.3976)
+		(end 4.05 -3.3976)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -4.8999 -2.2474)
+		(end -4.6764 -2.2474)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+	)
+	(fp_rect
+		(start -4 -3.448)
+		(end 4 2.752)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+	)
+	(fp_rect
+		(start -4.35 -3.6)
+		(end 4.35 2.9)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(pad "1" smd rect
+		(at -3.5999 -2.2526)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd rect
+		(at -3.6 -0.9826)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "3" smd rect
+		(at -3.6 0.2874)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "4" smd rect
+		(at -3.6 1.5574)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "5" smd rect
+		(at 3.6 1.5574)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "6" smd rect
+		(at 3.6 0.2874)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "7" smd rect
+		(at 3.6 -0.9826)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "8" smd rect
+		(at 3.6 -2.2526)
+		(size 1.2 0.9)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "9" smd rect
+		(at 0 2.2525)
+		(size 0.7 0.8)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+)

@@ -11,6 +11,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "opus.h"
+#include "sync.h"
 
 static const char *TAG = "codec";
 
@@ -62,6 +63,8 @@ void codec_reset(void)
 {
     if (s_codec == CODEC_OPUS && s_opus) {
         opus_encoder_ctl(s_opus, OPUS_RESET_STATE);
+        /* CONFIG-Schlüssel 7 (Task_35): 16/24/32 kbps, gilt ab der nächsten Aufnahme */
+        opus_encoder_ctl(s_opus, OPUS_SET_BITRATE((opus_int32)sync_config()->opus_kbps * 1000));
     }
     s_adpcm = (adpcm_state_t){0, 0};
 }

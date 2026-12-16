@@ -1,5 +1,8 @@
 #include "hal_imu.h"
 
+#include "hal_pins.h"
+
+#if !HAL_HW_V2
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
@@ -124,3 +127,55 @@ esp_err_t hal_imu_selftest(bool on)
 {
     return hal_imu_write(R_CTRL5_C, on ? 0x01 : 0x00); /* ST_XL positiv */
 }
+
+#else
+/* Hardware V2 hat keine IMU (Task_35): alle Aufrufe melden ESP_ERR_NOT_SUPPORTED. */
+esp_err_t hal_imu_init(void)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_imu_read(uint8_t reg, uint8_t *buf, size_t len)
+{
+    (void)reg;
+    (void)buf;
+    (void)len;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_imu_write(uint8_t reg, uint8_t val)
+{
+    (void)reg;
+    (void)val;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_imu_power_down(void)
+{
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_imu_wake_config(uint8_t wk_ths, uint8_t wake_dur)
+{
+    (void)wk_ths;
+    (void)wake_dur;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t hal_imu_wake_ack(bool *wu)
+{
+    *wu = false;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+bool hal_imu_int1(void)
+{
+    return false;
+}
+
+esp_err_t hal_imu_selftest(bool on)
+{
+    (void)on;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+#endif

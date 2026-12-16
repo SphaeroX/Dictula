@@ -1,0 +1,104 @@
+(footprint "Crystal_SC-32S_3.2x1.5"
+	(version 20241229)
+	(generator "dictula_easyeda_import")
+	(layer "F.Cu")
+	(descr "SC-32S32.768kHz20PPM12.5pF (C97606), JLCPCB/EasyEDA land pattern OSC-SMD_L3.2-W1.5, converted by tools/scripts/easyeda_import.py")
+	(property "Reference" "REF**"
+		(at 0 -1.8 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Value" "Crystal_SC-32S_3.2x1.5"
+		(at 0 1.8 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "LCSC" "C97606"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -2.0286 1.0786)
+		(end -2.0286 -1.0786)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -2.0286 -1.0786)
+		(end 2.0286 -1.0786)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.0286 -1.0786)
+		(end 2.0286 1.0786)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.0286 1.0786)
+		(end -2.0286 1.0786)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_rect
+		(start -1.6 -0.75)
+		(end 1.6 0.75)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+	)
+	(fp_rect
+		(start -1.75 -1)
+		(end 1.75 1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(pad "1" smd rect
+		(at -1.155 0)
+		(size 0.85 1.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd rect
+		(at 1.155 0)
+		(size 0.85 1.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+)

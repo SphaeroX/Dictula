@@ -31,6 +31,8 @@ Taschen-Diktiergerät: Button 1 s halten → Aufnahme, solange gehalten. Aufnahm
 
 ## Hardware (final, nicht änderbar)
 
+> Gilt für die gefertigte Platine V1. Die zweite Generation (ESP32-C6, PDM-Mikrofone, SD-NAND, RGB-LED, Vibration) ist in Planung: `docs/hardware/v2/README.md`.
+
 | Funktion | Bauteil | GPIO |
 |---|---|---|
 | MCU | ESP32-C3-MINI-1-N4 (4 MB intern, RISC-V 160 MHz, Wi-Fi, BLE 5) | – |
@@ -221,6 +223,20 @@ Segmente der offenen Notiz fehlen in LIST (das Handy holt nur fertige Notizen); 
 | Fehler | einmal | rot+grün 3 × 500 ms |
 
 Schleifenmuster bleiben unter 10 % Einschaltdauer (Test `test_every_pattern_has_low_duty_cycle`), weil Dauerlicht ~4 mA kostet.
+
+## Hardware V2: Board-Unterstützung (Task_35)
+
+Eine Firmware, zwei Boards. Kconfig `DICTULA_BOARD` folgt dem Ziel: `esp32c3` → V1, `esp32c6` → V2; im Code `HAL_HW_V2` aus `hal_pins.h`. V1 bleibt der Standard-Build (`build/`), V2 baut nach `build_v2/` mit eigener `sdkconfig.v2` (Befehl in `docs/testing.md`). `sdkconfig.defaults.esp32c6` setzt den 32-kHz-Quarz, BLE-Light-Sleep und `ESP_PHY_MAC_BB_PD` (auf dem C6 Pflicht für BLE im Light Sleep). Pins und Begründungen: `docs/hardware/v2/README.md`.
+
+- **MCU bleibt ESP32-C6** (Nutzerfrage 2026-12-15 „MCU frei wählen“): nRF52840/nRF5340 schlafen mit ~2–3 µA besser, aber Lader, Regler und Teiler ziehen schon ~10 µA, und der Wechsel hieße Zephyr statt ESP-IDF, also Firmware neu. ESP32-S3 ist größer und schläft nicht besser. Mit dem C6 bleiben `dictula_core`, NimBLE, Opus und das Protokoll gleich.
+- **Mikrofone:** zwei PDM-Mikrofone an einer Leitung (L/R), I2S-PDM-RX roh mit 768 kHz Takt (Option 1,536 MHz), Dezimierung in Software (`pdm_decim`, Kern, host-getestet; Theorie in `docs/research/Task_35-pdm-dezimierung.md`). Ausgabe wie der V1-I2S-Pfad (`int32`, 24 bit links ausgerichtet, 16 kHz), sodass `audio_dsp` und Codec unverändert bleiben. Bitreihenfolge per Kconfig `DICTULA_PDM_LSB_FIRST` umschaltbar (Inbetriebnahme).
+- **Akku messbar:** Teiler 1 M/1 M an GPIO3 (ADC1 Kanal 3, `adc_oneshot` mit Kalibrierung), alle 5 s; `batt_meter` (Kern) glättet, rechnet über eine LiPo-Ruhespannungskurve in Prozent, entprellt STAT2 (lädt) 2 s und schaltet unter 3,45 V ab (Deep Sleep, Daten gesichert). Am USB wird der Wert eingefroren und nach Ladeende 100 %. STATUS-Bit 4 meldet „lädt“. Die V1-Schätzung aus der Nutzungszeit und „Akku ist voll“ entfallen auf V2.
+- **Deep Sleep:** Standard auf V2 (`sleep_mode` = 1). Der Taster (LP-GPIO2, interner Pull-up) weckt per EXT1; keine IMU. Schlafpins: `sleep_pins_deep_v2()` (SD stromlos, PDM-Takt LOW, Daten mit Pulldown, LED aus). Gerechnet ~17 µA, ~10 Monate Standby.
+- **RGB-LED:** LEDC Timer 0, 4 kHz, 10 bit, invertiert (gemeinsame Anode). V1 ignoriert Blau.
+- **Vibrationsmotor:** LEDC Timer 1, 25 kHz (unhörbar für die Mikrofone), Tastgrad 3,0 V / V_SYS. Muster und Regeln in `haptic` (Kern): gesperrt, solange die Mikrofone laufen (`hal_mic_active()`), damit kein Brummen in die Aufnahme gerät. Weil die Mikrofone schon beim Halten (Vorlauf) starten, gibt es keinen Start-Puls; Rückmeldung nach dem Loslassen (gespeichert, verworfen, Abschnitt, Fehler).
+- **Opus:** Bitrate über CONFIG-Schlüssel 7 (16/24/32 kbps), Standard V1 16, V2 24 (E7).
+- **Speicher (Task_36):** SD-NAND im SPI-Modus (`hal_sd`, `sdspi_host` mit 20 MHz, CS 18, CLK 19, MOSI 20, MISO 21) mit Flash-Format 3 (`sdlog` im Kern, `docs/flash-format.md`, Theorie `docs/research/Task_36-sd-nand-log.md`): strikter Ring aus 64-KB-Segmenten, Status-Blöcke A/B statt Bitmarken, Checkpoint A/B, Schreiben in Schüben zu 8 Blöcken. `main/rlog.h` wählt je Board `dlog` oder `sdlog` mit gleicher Schnittstelle; Recorder, Sync und Notizen sind boardfrei. Der Lastschalter schaltet das SD-NAND beim ersten Zugriff ein und nach 10 s ohne Zugriff (`storage_idle` aus der Hauptschleife) sowie vor dem Deep Sleep (`storage_power_off`) aus. RAM-Index für 512 nicht synchronisierte Aufnahmen (~14 KB). STATUS zählt auf V2 Segmente à 64 KB.
+- **Neue IDF-Komponenten:** `esp_driver_ledc` (PWM für RGB-LED und Motor), `esp_adc` (Akkuspannung), `esp_driver_sdspi` und `sdmmc` (SD-NAND, Task_36); alle gehören zu ESP-IDF, keine Fremdabhängigkeit.
 
 ## Kennzahlen (200 mAh, 85 % nutzbar)
 

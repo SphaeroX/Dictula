@@ -89,6 +89,9 @@ typedef struct {
     uint16_t max_payload;
 } proto_hello_t;
 
+#define PROTO_HW_V1 0u
+#define PROTO_HW_V2 1u
+
 typedef struct {
     uint16_t sectors_total, sectors_used, sectors_free, recs;
     uint8_t recording, battery_pct;
@@ -98,12 +101,16 @@ typedef struct {
 } proto_status_t;
 
 #define PROTO_STATUS_F_IMU_FALLBACK 0x01u
+#define PROTO_STATUS_F_CHARGING 0x10u /* Task_35: V2 lädt (USB) */
 #define PROTO_STATUS_F_BATTERY_LOW 0x02u
 #define PROTO_STATUS_F_TIME_SYNCED 0x04u
 #define PROTO_STATUS_F_NOTE_OPEN 0x08u /* Notiz offen, ihre Segmente fehlen in LIST */
 
 void proto_put_list_entry(uint8_t *out, const proto_list_entry_t *e);
 void proto_get_list_entry(const uint8_t *in, proto_list_entry_t *e);
+/* Task_35: Hardware dieses Firmware-Images (PROTO_HW_*), letztes Byte von HELLO.
+ * Einmal beim Start setzen; Standard PROTO_HW_V1. */
+void proto_set_hardware(uint8_t hw);
 size_t proto_put_hello(uint8_t *out, const proto_hello_t *h);   /* ohne Status-Byte */
 size_t proto_put_status(uint8_t *out, const proto_status_t *s); /* ohne Status-Byte */
 

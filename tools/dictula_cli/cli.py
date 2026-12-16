@@ -121,6 +121,20 @@ def cmd_ble_scan(args: argparse.Namespace) -> int:
     return 0 if found else 1
 
 
+def hardware_name(hw: int) -> str:
+    return "V2" if hw == 1 else "V1"
+
+
+def battery_text(s, hw: int) -> str:
+    """Akku aus STATUS: V1 schätzt aus der Nutzungszeit, V2 misst die Spannung (Task_35)."""
+    from dictula_cli.proto import Status
+
+    if s.battery_pct == 255:
+        return "unbekannt"
+    text = f"{s.battery_pct} % ({'gemessen' if hw == 1 else 'geschätzt'})"
+    return text + (", lädt" if s.flags & Status.FLAG_CHARGING else "")
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     from dictula_cli.proto import Status
 
@@ -128,15 +142,15 @@ def cmd_status(args: argparse.Namespace) -> int:
         h = dev.hello()
         s = dev.status()
         print(
-            f"Firmware-Build {h.fw}, Protokoll {h.proto}, boot_id {h.boot_id}, "
+            f"Hardware {hardware_name(h.hw)}, Firmware-Build {h.fw}, Protokoll {h.proto}, "
+            f"boot_id {h.boot_id}, "
             f"Uhr {['unbekannt', 'geschätzt', 'synchronisiert'][h.time_state]}"
         )
         print(
             f"Aufnahmen: {s.recs}, Sektoren belegt {s.sectors_used}/{s.sectors_total}, "
             f"frei {s.sectors_free}, nimmt auf: {'ja' if s.recording else 'nein'}, "
             f"Laufzeit {s.uptime_s} s, Schlafmodus {['LIGHT_BUTTON', 'DEEP_IMU'][s.sleep_mode]}"
-            f"{' (IMU-Fallback aktiv)' if s.flags & 1 else ''}, Akku "
-            f"{'unbekannt' if s.battery_pct == 255 else str(s.battery_pct) + ' % (geschätzt)'}"
+            f"{' (IMU-Fallback aktiv)' if s.flags & 1 else ''}, Akku {battery_text(s, h.hw)}"
             f"{', Notiz offen (Kurzklick schließt ab)' if s.flags & Status.FLAG_NOTE_OPEN else ''}"
         )
         for e in dev.list_all() if args.list else []:
@@ -178,12 +192,16 @@ def cmd_pull(args: argparse.Namespace) -> int:
 
 
 def cmd_config(args: argparse.Namespace) -> int:
+    from dictula_cli.client import ProtocolError
     from dictula_cli.proto import CONFIG_KEYS, SLEEP_MODES
 
     with open_device(args) as dev:
         if args.action == "get":
             for name, key in CONFIG_KEYS.items():
-                print(f"{name}={dev.config(key)}")
+                try:
+                    print(f"{name}={dev.config(key)}")
+                except ProtocolError:
+                    print(f"{name}=– (ältere Firmware)")
             return 0
         for item in args.items:
             name, _, raw = item.partition("=")
@@ -256,6 +274,32 @@ def cmd_r2(args: argparse.Namespace) -> int:
         b.put(args.key, Path(args.file).read_bytes(), ctype)
     elif args.action == "mark":
         r2.mark_processed(b, args.key, args.result)
+    return 0
+
+
+def cmd_flash_inspect(args: argparse.Namespace) -> int:
+    """Kartenabbild der Hardware V2 (Flash-Format 3) lesen, ohne etwas zu ändern."""
+    from dictula_cli import flash3
+
+    img = Path(args.image).read_bytes()
+    log = flash3.scan(img)
+    print(
+        f"Segmente {log.nseg}, next_seq {log.next_seq}, next_rec {log.next_rec}, "
+        f"{'Checkpoint' if log.from_checkpoint else 'ohne Checkpoint (Suche)'}"
+    )
+    for r in log.recordings:
+        state = ("synchronisiert" if r.synced else "verworfen" if r.discarded else "offen") + (
+            ", abgerissen" if r.open else ""
+        )
+        print(
+            f"  rec {r.rec_id}: {r.frames} Frames, {r.bytes} B, {r.chunks} Segment(e) ab "
+            f"{r.first_seq}, Notiz {r.note_id}{' (Ende)' if r.note_end else ''}, {state}"
+        )
+    if args.export:
+        out = Path(args.export)
+        out.mkdir(parents=True, exist_ok=True)
+        for r in log.pending():
+            (out / f"rec_{r.rec_id}.frames").write_bytes(flash3.read_stream(img, log, r.rec_id))
     return 0
 
 
@@ -346,6 +390,10 @@ def build_parser() -> argparse.ArgumentParser:
     mk.add_argument("key")
     mk.add_argument("--result", default=None, help="Schlüssel des Ergebnisses")
     rr.set_defaults(func=cmd_r2)
+    fi = sub.add_parser("flash-inspect", help="Kartenabbild der Hardware V2 lesen (Format 3)")
+    fi.add_argument("image", help="Abbild der SD-NAND-Karte (z. B. mit dd gezogen)")
+    fi.add_argument("--export", help="Ordner: Frame-Ströme offener Aufnahmen als .frames")
+    fi.set_defaults(func=cmd_flash_inspect)
     return p
 
 

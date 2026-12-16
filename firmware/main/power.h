@@ -21,6 +21,10 @@ uint8_t power_battery_percent(void);
 /* „Akku ist voll“ (Protokoll BATTERY_FULL): Schätzung auf 100 %, in NVS. */
 uint8_t power_battery_set_full(void);
 bool power_battery_low(void);
+/* Hardware V2 (Task_35): lädt am USB (STAT2 entprellt); V1 immer false. */
+bool power_charging(void);
+/* Hardware V2: gemessene Spannung an SYS in mV (0 = unbekannt bzw. V1). */
+uint32_t power_vsys_mv(void);
 /* Aufnahme/Sync: CPU auf Maximaltakt und kein Light Sleep (I2S braucht die PLL). */
 void power_busy_acquire(void);
 void power_busy_release(void);

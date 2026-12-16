@@ -51,7 +51,7 @@ static bool finish(bool had, uint32_t note, uint32_t last, const char *reason)
         return false;
     }
     storage_lock();
-    int err = dlog_mark_note_end(storage_log(), last);
+    int err = rlog_mark_note_end(storage_log(), last);
     storage_unlock();
     ESP_LOGI(TAG, "close note=%lu last=%lu (%s) err=%d", (unsigned long)note, (unsigned long)last,
              reason, err);

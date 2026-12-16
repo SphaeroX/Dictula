@@ -12,6 +12,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "hal_pins.h"
 #include "notes.h"
 #include "nvs.h"
 #include "ota.h"
@@ -93,8 +94,8 @@ static uint8_t be_status(void *c, proto_status_t *s)
     (void)c;
     dlog_stats_t st;
     storage_lock();
-    dlog_stats(storage_log(), &st);
-    uint32_t recs = dlog_rec_count(storage_log());
+    rlog_stats(storage_log(), &st);
+    uint32_t recs = rlog_rec_count(storage_log());
     storage_unlock();
     *s = (proto_status_t){
         .sectors_total = (uint16_t)st.total,
@@ -107,7 +108,8 @@ static uint8_t be_status(void *c, proto_status_t *s)
         .flags = (uint8_t)((power_imu_fallback() ? PROTO_STATUS_F_IMU_FALLBACK : 0) |
                            (power_battery_low() ? PROTO_STATUS_F_BATTERY_LOW : 0) |
                            (tb_state(&s_tb, storage_boot_id()) ? PROTO_STATUS_F_TIME_SYNCED : 0) |
-                           (notes_open() ? PROTO_STATUS_F_NOTE_OPEN : 0)),
+                           (notes_open() ? PROTO_STATUS_F_NOTE_OPEN : 0) |
+                           (power_charging() ? PROTO_STATUS_F_CHARGING : 0)),
         .sleep_mode = s_cfg.sleep_mode,
     };
     return PROTO_ST_OK;
@@ -120,7 +122,7 @@ static uint8_t be_list(void *c, uint32_t after, uint8_t max, proto_list_entry_t 
     *count = 0;
     storage_lock();
     dlog_rec_info_t info;
-    while (*count < max && dlog_rec_next(storage_log(), after, &info) == DLOG_OK) {
+    while (*count < max && rlog_rec_next(storage_log(), after, &info) == DLOG_OK) {
         if (notes_hides(info.note_id)) {
             after = info.rec_id; /* Segment der offenen Notiz: erst nach dem Abschluss melden */
             continue;
@@ -154,9 +156,9 @@ static uint8_t be_read(void *c, uint32_t rec, uint32_t off, uint8_t *buf, uint16
     uint32_t g = 0;
     storage_lock();
     dlog_rec_info_t info;
-    int err = dlog_rec_find(storage_log(), rec, &info);
+    int err = rlog_rec_find(storage_log(), rec, &info);
     if (err == DLOG_OK && off < info.bytes) {
-        err = dlog_read(storage_log(), rec, off, buf, len, &g);
+        err = rlog_read(storage_log(), rec, off, buf, len, &g);
     }
     storage_unlock();
     *got = (uint16_t)g;
@@ -168,10 +170,10 @@ static uint8_t be_commit(void *c, uint32_t rec, uint32_t crc)
     (void)c;
     storage_lock();
     dlog_rec_info_t info;
-    int err = dlog_rec_find(storage_log(), rec, &info);
+    int err = rlog_rec_find(storage_log(), rec, &info);
     uint32_t cc = CRC32_INIT, off = 0, g = 0;
     while (err == DLOG_OK && off < info.bytes) {
-        err = dlog_read(storage_log(), rec, off, s_crc_buf, sizeof s_crc_buf, &g);
+        err = rlog_read(storage_log(), rec, off, s_crc_buf, sizeof s_crc_buf, &g);
         if (g == 0) {
             break;
         }
@@ -183,7 +185,7 @@ static uint8_t be_commit(void *c, uint32_t rec, uint32_t crc)
         if (crc32_final(cc) != crc || off != info.bytes) {
             st = PROTO_ST_CRC_MISMATCH;
         } else {
-            st = map_err(dlog_mark_synced(storage_log(), rec));
+            st = map_err(rlog_mark_synced(storage_log(), rec));
         }
     }
     storage_unlock();
@@ -195,7 +197,7 @@ static uint8_t be_discard(void *c, uint32_t rec)
 {
     (void)c;
     storage_lock();
-    int err = dlog_mark_discarded(storage_log(), rec);
+    int err = rlog_mark_discarded(storage_log(), rec);
     storage_unlock();
     return map_err(err);
 }
@@ -364,7 +366,7 @@ void sync_init(void)
     proto_parser_init(&s_usb_parser, on_usb_frame, NULL);
     proto_parser_init(&s_ble_parser, on_ble_frame, NULL);
     tb_init(&s_tb);
-    dcfg_defaults(&s_cfg);
+    dcfg_defaults_hw(&s_cfg, HAL_HW_V2 ? PROTO_HW_V2 : PROTO_HW_V1);
     nvs_handle_t h = storage_nvs();
     if (h) {
         uint8_t blob[TB_BLOB_SIZE];
@@ -372,7 +374,7 @@ void sync_init(void)
         if (nvs_get_blob(h, "timebase", blob, &len) == ESP_OK) {
             tb_load(&s_tb, blob, len);
         }
-        for (uint16_t key = DCFG_KEY_HOLD_MS; key <= DCFG_KEY_NOTE_TIMEOUT_MIN; key++) {
+        for (uint16_t key = DCFG_KEY_HOLD_MS; key <= DCFG_KEY_OPUS_KBPS; key++) {
             char name[8] = {'c', 'f', 'g', (char)('0' + key), 0};
             int32_t v;
             if (nvs_get_i32(h, name, &v) == ESP_OK) {

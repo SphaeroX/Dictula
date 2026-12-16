@@ -18,6 +18,10 @@ const int cfgImuThresholdKey = cfgImuWakeThreshold;
 const int cfgImuSourceKey = cfgImuWakeSource;
 const int cfgAwakeWindowKey = cfgAwakeWindowS;
 const int cfgNoteTimeoutKey = cfgNoteTimeoutMin;
+const int cfgOpusKbpsKey = cfgOpusKbps;
+
+/// Task_35: erlaubte Opus-Bitraten.
+const opusKbpsChoices = [16, 24, 32];
 
 /// Ab diesem Firmware-Build heißt note_timeout_min 0 „aus“; ältere begrenzen 0 auf 1 min.
 const int noteOffMinFirmware = 15;
@@ -40,15 +44,26 @@ int clampConfig(int key, int value) {
     case cfgImuSourceKey:
       if (value != 0) throw ArgumentError.value(value, 'imu_wake_source', 'nur Bewegung unterstützt');
       return value;
+    case cfgOpusKbpsKey:
+      if (!opusKbpsChoices.contains(value)) throw ArgumentError.value(value, 'opus_kbps');
+      return value;
     default:
       throw ArgumentError.value(key, 'key');
   }
 }
 
-/// Standby-Schätzung je Schlafmodus (docs/architecture.md, Kennzahlen, 200 mAh).
-String standbyText(int sleepMode) => sleepMode == 1
-    ? 'Tiefschlaf, Bewegung weckt. Standby ca. 52–74 Tage (geschätzt).'
-    : 'Leichter Schlaf, der Knopf weckt. Standby ca. 33 Tage (geschätzt).';
+/// Standby-Schätzung je Schlafmodus (docs/architecture.md, Kennzahlen, 200 mAh; V2:
+/// docs/hardware/v2/README.md, 150 mAh). Auf V2 weckt im Tiefschlaf der Knopf (keine IMU).
+String standbyText(int sleepMode, {bool v2 = false}) {
+  if (v2) {
+    return sleepMode == 1
+        ? 'Tiefschlaf, der Knopf weckt. Standby ca. 10 Monate (geschätzt).'
+        : 'Leichter Schlaf, der Knopf weckt sofort. Standby ca. 4 Monate (geschätzt).';
+  }
+  return sleepMode == 1
+      ? 'Tiefschlaf, Bewegung weckt. Standby ca. 52–74 Tage (geschätzt).'
+      : 'Leichter Schlaf, der Knopf weckt. Standby ca. 33 Tage (geschätzt).';
+}
 
 class SettingsError {
   const SettingsError(this.key, this.value);
@@ -64,6 +79,13 @@ class DeviceSettings extends ChangeNotifier {
 
   Map<int, int> values = {};
   int? firmware;
+
+  /// Task_35: Hardware-Version aus HELLO (Hello.hwV1/hwV2), null = noch nie verbunden.
+  int? hw;
+  bool get isV2 => hw == Hello.hwV2;
+
+  /// Task_35: V2 lädt gerade am USB.
+  bool charging = false;
   int? batteryPct;
   bool batteryLow = false;
   DeviceStorage? storage;
@@ -92,14 +114,19 @@ class DeviceSettings extends ChangeNotifier {
       } catch (_) {
         values.remove(cfgNoteTimeoutKey); // Firmware vor Task_26 kennt den Schlüssel nicht
       }
-      firmware = (await c.hello()).fw;
+      try {
+        values[cfgOpusKbpsKey] = await c.config(cfgOpusKbpsKey);
+      } catch (_) {
+        values.remove(cfgOpusKbpsKey); // Firmware vor Task_35
+      }
+      final h = await c.hello();
+      firmware = h.fw;
+      hw = h.hw;
       final st = await c.status();
+      charging = st.charging;
       batteryPct = st.batteryKnown ? st.batteryPct : null;
       batteryLow = st.batteryLow;
-      storage = DeviceStorage(
-        usedPercent: (st.sectorsUsed * 100 / st.sectorsTotal).round(),
-        freeMinutes: st.sectorsFree * DeviceStorage.sectorBytes ~/ DeviceStorage.bytesPerSecond ~/ 60,
-      );
+      storage = DeviceStorage.fromStatus(st, hw: h.hw, opusKbps: values[cfgOpusKbpsKey]);
       lastSeen = DateTime.now();
       await _saveCache();
     } catch (_) {
@@ -166,6 +193,7 @@ class DeviceSettings extends ChangeNotifier {
       jsonEncode({
         'values': values.map((k, v) => MapEntry('$k', v)),
         'firmware': firmware,
+        'hw': hw,
         'battery': batteryPct,
         'used': storage?.usedPercent,
         'free': storage?.freeMinutes,
@@ -182,6 +210,7 @@ class DeviceSettings extends ChangeNotifier {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       values = (j['values'] as Map).map((k, v) => MapEntry(int.parse(k as String), v as int));
       firmware = j['firmware'] as int?;
+      hw = j['hw'] as int?;
       batteryPct = j['battery'] as int?;
       if (j['used'] != null) {
         storage = DeviceStorage(usedPercent: j['used'] as int, freeMinutes: j['free'] as int);

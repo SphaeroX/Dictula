@@ -27,16 +27,19 @@ class FakeRecording {
 }
 
 class FakeDevice implements ByteLink {
-  FakeDevice({this.maxWrite = 244, this.bootId = 3, this.fw = 8, List<FakeRecording>? recordings})
-    : recordings = recordings ?? [];
+  FakeDevice({this.maxWrite = 244, this.bootId = 3, this.fw = 8, this.hw = 0, List<FakeRecording>? recordings})
+    : recordings = recordings ?? [] {
+    if (hw == 1) config.addAll({2: 1, 7: 24}); // Task_35: V2 schläft tief, Opus 24 kbps
+  }
 
   /// Neue Verbindung zum selben Gerät (gleicher Speicher, frischer Link).
   FakeDevice reconnect() {
     final old = config; // Konfiguration liegt im NVS des Geräts und überlebt Verbindungen
     // nach erfolgreichem Update startet das Gerät mit der nächsten Build-Nummer
-    return FakeDevice(maxWrite: maxWrite, bootId: bootId, fw: otaEnded ? fw + 1 : fw, recordings: recordings)
+    return FakeDevice(maxWrite: maxWrite, bootId: bootId, fw: otaEnded ? fw + 1 : fw, hw: hw, recordings: recordings)
       ..corruptCommit = corruptCommit
       ..batteryPct = batteryPct
+      ..charging = charging
       ..sleepMode = sleepMode
       ..config.addAll(old)
       ..restartAfterOta = restartAfterOta;
@@ -46,6 +49,12 @@ class FakeDevice implements ByteLink {
   final int maxWrite;
   final int bootId;
   final int fw;
+
+  /// Task_35: Hardware-Version im HELLO (0 = V1 ohne hw-Byte wie ältere Firmware, 1 = V2).
+  final int hw;
+
+  /// Task_35: STATUS-Bit 4 (V2 lädt).
+  bool charging = false;
   final _rx = StreamController<Uint8List>.broadcast();
   final _parser = FrameParser();
 
@@ -177,7 +186,7 @@ class FakeDevice implements ByteLink {
     const le = Endian.little;
     switch (f.type) {
       case cmdHello:
-        final b = ByteData(18)
+        final b = ByteData(hw == 0 ? 18 : 19)
           ..setUint8(0, stOk)
           ..setUint8(1, 1)
           ..setUint32(2, fw, le)
@@ -186,6 +195,7 @@ class FakeDevice implements ByteLink {
           ..setUint8(14, timeState)
           ..setUint8(15, 0)
           ..setUint16(16, 4096, le);
+        if (hw != 0) b.setUint8(18, hw);
         return b.buffer.asUint8List();
       case cmdSetTime:
         lastSetTimeMs = p.getUint64(0, le);
@@ -202,7 +212,7 @@ class FakeDevice implements ByteLink {
           ..setUint8(9, 0)
           ..setUint8(10, batteryPct)
           ..setUint32(11, 3600, le)
-          ..setUint8(15, timeState == 2 ? 0x04 : 0)
+          ..setUint8(15, (timeState == 2 ? 0x04 : 0) | (charging ? 0x10 : 0))
           ..setUint8(16, sleepMode);
         return b.buffer.asUint8List();
       case cmdConfigGet:

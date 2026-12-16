@@ -3,11 +3,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "batt_meter.h"
 #include "battery_model.h"
 #include "brownout_guard.h"
 #include "dconfig.h"
 #include "devtime.h"
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -17,6 +19,8 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal_batt.h"
+#include "hal_haptic.h"
 #include "hal_imu.h"
 #include "hal_nor.h"
 #include "hal_pins.h"
@@ -24,17 +28,24 @@
 #include "power_fsm.h"
 #include "rtcmem.h"
 #include "sleep_pins.h"
+#include "soc/soc_caps.h"
 #include "storage.h"
 #include "sync.h"
 
 static const char *TAG = "power";
 
 /* Pinplan des Kerns (sleep_pins.h) muss zum Pinout der HAL passen */
+#if HAL_HW_V2
+_Static_assert(SLEEP_V2_SD_PWR_EN == HAL_PIN_SD_PWR_EN, "SD_PWR_EN");
+#define deep_pins sleep_pins_deep_v2
+#else
 _Static_assert(SLEEP_PIN_NOR_CS == HAL_PIN_NOR_CS, "CS");
 _Static_assert(SLEEP_PIN_NOR_CLK == HAL_PIN_NOR_CLK, "CLK");
 _Static_assert(SLEEP_PIN_NOR_MOSI == HAL_PIN_NOR_MOSI, "MOSI");
 _Static_assert(SLEEP_PIN_I2S_SCK == HAL_PIN_I2S_SCK, "SCK");
 _Static_assert(SLEEP_PIN_I2S_WS == HAL_PIN_I2S_WS, "WS");
+#define deep_pins sleep_pins_deep
+#endif
 
 /* Brownout-Wächter (Task_27): überlebt den Deep Sleep, Prüfwert gegen Müll nach Kaltstart */
 static RTC_NOINIT_ATTR bog_state_t s_bog;
@@ -46,7 +57,15 @@ static esp_pm_lock_handle_t s_nosleep; /* Hauptschleife: wach bleiben */
 static esp_pm_lock_handle_t s_busy_cpu, s_busy_nosleep;
 static bool s_nosleep_held;
 static TaskHandle_t s_main_task;
+static void go_deep(uint64_t timer_us, bool imu_wake);
 static battery_model_t s_bm;
+static uint32_t s_vsys_mv;
+#if HAL_HW_V2
+/* Hardware V2 (Task_35): gemessene Akkuspannung statt Modell */
+static batt_meter_t s_meter;
+static int64_t s_meter_us;
+#define METER_PERIOD_MS 5000u
+#endif
 static int64_t s_last_us, s_usb_seen_us, s_batt_saved_us;
 static int64_t s_force_until_us;
 static bool s_waited;
@@ -130,6 +149,19 @@ static void battery_save(void)
     nvs_commit(h);
 }
 
+#if HAL_HW_V2
+static void meter_sample(bool usb)
+{
+    uint32_t adc = 0;
+    if (hal_batt_read_adc_mv(&adc) != ESP_OK) {
+        return;
+    }
+    s_vsys_mv = bmeter_vsys_mv(adc);
+    bmeter_sample(&s_meter, s_vsys_mv, usb, hal_batt_chg_low(), devtime_ms());
+    s_meter_us = esp_timer_get_time();
+}
+#endif
+
 void power_init(void)
 {
     s_main_task = xTaskGetCurrentTaskHandle();
@@ -143,10 +175,12 @@ void power_init(void)
 
     /* Button weckt aus dem Light Sleep (Level LOW) und meldet sich per Interrupt */
     gpio_sleep_sel_dis(HAL_PIN_BUTTON); /* Pull-up im Schlaf behalten */
+#if !HAL_HW_V2
     gpio_sleep_sel_dis(HAL_PIN_NOR_CS); /* CS bleibt HIGH: Flash bleibt abgewählt */
     /* CLK/MOSI behalten den SPI-Ruhepegel statt zu floaten (REVIEW.md C3) */
     gpio_sleep_sel_dis(HAL_PIN_NOR_CLK);
     gpio_sleep_sel_dis(HAL_PIN_NOR_MOSI);
+#endif
     gpio_wakeup_enable(HAL_PIN_BUTTON, GPIO_INTR_LOW_LEVEL);
     esp_sleep_enable_gpio_wakeup();
     gpio_install_isr_service(0);
@@ -169,7 +203,16 @@ void power_init(void)
         ESP_LOGI(TAG, "SLEEPTEST result: %s", s_test_result);
     }
     s_test_magic = 0;
+#if HAL_HW_V2
+    bmeter_init(&s_meter);
+    if (hal_batt_init() == ESP_OK) {
+        meter_sample(usb_serial_jtag_is_connected());
+    }
+    ESP_LOGI(TAG, "Akku gemessen %u %% (SYS %lu mV)%s", bmeter_percent(&s_meter),
+             (unsigned long)s_vsys_mv, bmeter_low(&s_meter) ? " (niedrig)" : "");
+#else
     ESP_LOGI(TAG, "Akku geschätzt %u %%%s", bm_percent(&s_bm), bm_low(&s_bm) ? " (niedrig)" : "");
+#endif
 }
 
 bool power_usb_connected(void)
@@ -209,6 +252,17 @@ bool power_update(power_inputs_t *in)
         s_batt_saved_us = now;
     }
 
+#if HAL_HW_V2
+    if (now - s_meter_us > (int64_t)METER_PERIOD_MS * 1000) {
+        meter_sample(in->usb_connected);
+    }
+    /* Akku am Ende: nichts mehr aufnehmen, Deep Sleep bis zum nächsten Tastendruck */
+    if (bmeter_cutoff(&s_meter) && !in->usb_connected && !in->recording) {
+        ESP_LOGW(TAG, "Akku leer (SYS %lu mV): Deep Sleep", (unsigned long)s_vsys_mv);
+        storage_lock();
+        go_deep(PFSM_SAFETY_WAKE_US, true);
+    }
+#endif
     deep_mode_update(in);
 
     bool can = power_can_sleep(in);
@@ -237,6 +291,9 @@ void power_rearm_button(void)
 
 uint8_t power_battery_set_full(void)
 {
+#if HAL_HW_V2
+    return bmeter_percent(&s_meter); /* V2 misst: nichts zu setzen */
+#endif
     bm_set_full(&s_bm);
     battery_save();
     ESP_LOGI(TAG, "Akku als voll gemeldet (App)");
@@ -245,12 +302,34 @@ uint8_t power_battery_set_full(void)
 
 uint8_t power_battery_percent(void)
 {
+#if HAL_HW_V2
+    return bmeter_percent(&s_meter);
+#else
     return bm_percent(&s_bm);
+#endif
 }
 
 bool power_battery_low(void)
 {
+#if HAL_HW_V2
+    return bmeter_low(&s_meter);
+#else
     return bm_low(&s_bm);
+#endif
+}
+
+bool power_charging(void)
+{
+#if HAL_HW_V2
+    return bmeter_charging(&s_meter);
+#else
+    return false;
+#endif
+}
+
+uint32_t power_vsys_mv(void)
+{
+    return s_vsys_mv;
 }
 
 void power_busy_acquire(void)
@@ -327,12 +406,14 @@ void power_early_init(void)
 {
     /* Flash- und I2S-Pins wurden im Deep Sleep gehalten: Pegel setzen, dann Hold lösen */
     size_t n = 0;
-    const sleep_pin_t *pins = sleep_pins_deep(&n);
+    const sleep_pin_t *pins = deep_pins(&n);
     for (size_t i = 0; i < n; i++) {
         gpio_set_level(pins[i].gpio, pins[i].level);
         gpio_hold_dis(pins[i].gpio);
     }
+#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP
     gpio_deep_sleep_hold_dis();
+#endif
 }
 
 void power_mark_ready(void)
@@ -363,7 +444,8 @@ static pfsm_wake_t wake_kind_impl(void)
         return PFSM_WAKE_COLD;
     }
     uint32_t causes = esp_sleep_get_wakeup_causes();
-    if (causes & BIT(ESP_SLEEP_WAKEUP_GPIO)) {
+    /* V1: IMU-INT1 (GPIO-Wake); V2: Taster (EXT1). Beides ist ein Weckereignis von außen. */
+    if (causes & (BIT(ESP_SLEEP_WAKEUP_GPIO) | BIT(ESP_SLEEP_WAKEUP_EXT1))) {
         return PFSM_WAKE_IMU;
     }
     return causes & BIT(ESP_SLEEP_WAKEUP_TIMER) ? PFSM_WAKE_TIMER : PFSM_WAKE_COLD;
@@ -405,6 +487,11 @@ static void deep_wake_restore(void)
 /* IMU je nach Modus: DEEP_IMU -> Wake-up-Erkennung aktiv, sonst aus. */
 static void imu_apply(const dconfig_t *c)
 {
+#if HAL_HW_V2
+    s_imu_armed = true; /* V2: Deep Sleep weckt über den Taster, keine IMU */
+    s_cfg_thr = c->imu_threshold;
+    return;
+#endif
     if (!s_imu_ok) {
         return;
     }
@@ -425,6 +512,12 @@ static bool enter_deep_sleep(uint64_t timer_us, bool ignore_stuck)
 {
     const dconfig_t *c = sync_config();
     storage_lock(); /* kein Schreibvorgang darf laufen */
+#if HAL_HW_V2
+    (void)c;
+    (void)ignore_stuck;
+    go_deep(timer_us, true);
+    return true;
+#endif
     bool wu = false;
     hal_imu_wake_config(dcfg_imu_wk_ths(c->imu_threshold), dcfg_imu_wake_dur(c->imu_threshold));
     hal_imu_wake_ack(&wu);
@@ -450,7 +543,7 @@ static void enter_deep_sleep_latched(uint64_t timer_us)
 static void hold_sleep_pins(void)
 {
     size_t n = 0;
-    const sleep_pin_t *pins = sleep_pins_deep(&n);
+    const sleep_pin_t *pins = deep_pins(&n);
     for (size_t i = 0; i < n; i++) {
         gpio_set_level(pins[i].gpio, pins[i].level); /* vorab: kein Glitch beim Umschalten */
         gpio_config_t g = {.pin_bit_mask = 1ULL << pins[i].gpio, .mode = GPIO_MODE_OUTPUT};
@@ -458,21 +551,34 @@ static void hold_sleep_pins(void)
         gpio_set_level(pins[i].gpio, pins[i].level);
         gpio_hold_en(pins[i].gpio);
     }
+#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP /* C3: global; C6: gpio_hold_en je Pin genügt */
     gpio_deep_sleep_hold_en();
+#endif
 }
 
 static void go_deep(uint64_t timer_us, bool imu_wake)
 {
     hal_nor_power_down();
+    storage_power_off(); /* V2: SD-Treiber lösen, Leitungen LOW, Versorgung aus (vor den Schlafpins)
+                          */
     battery_save();
     rtc_state_t *r = rtcmem();
     r->sleep_at_ms = devtime_ms();
     rtc_state_seal(r, storage_boot_id(), (uint32_t)s_bm.level_uah);
     hold_sleep_pins();
+#if HAL_HW_V2
+    hal_haptic_set(0);
+    if (imu_wake) { /* V2: Taster an LP-GPIO2, interner Pull-up bleibt im Deep Sleep an */
+        rtc_gpio_pullup_en(HAL_PIN_BUTTON);
+        rtc_gpio_pulldown_dis(HAL_PIN_BUTTON);
+        esp_sleep_enable_ext1_wakeup_io(BIT64(HAL_PIN_BUTTON), ESP_EXT1_WAKEUP_ANY_LOW);
+    }
+#else
     if (imu_wake) {
         esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(BIT64(HAL_PIN_IMU_INT1),
                                                             ESP_GPIO_WAKEUP_GPIO_HIGH);
     }
+#endif
     esp_sleep_enable_timer_wakeup(timer_us);
     s_wake_due_ms = r->sleep_at_ms + (uint32_t)(timer_us / 1000);
     ESP_LOGI(TAG, "DEEP SLEEP (timer %llu s)", (unsigned long long)(timer_us / 1000000));

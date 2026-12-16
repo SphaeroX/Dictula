@@ -1,0 +1,113 @@
+(footprint "D_SOD-323_1N5819WS"
+	(version 20241229)
+	(generator "dictula_easyeda_import")
+	(layer "F.Cu")
+	(descr "1N5819WS (C191023), JLCPCB/EasyEDA land pattern SOD-323_L1.8-W1.3-LS2.5-RD, converted by tools/scripts/easyeda_import.py")
+	(property "Reference" "REF**"
+		(at 0 -1.6 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Value" "D_SOD-323_1N5819WS"
+		(at 0 1.6 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "LCSC" "C191023"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 0.6 0.6)
+				(thickness 0.1)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start 0.9013 0.7263)
+		(end 0.9013 0.5201)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.9013 -0.7261)
+		(end 0.9013 -0.5299)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.8512 -0.7261)
+		(end 0.9013 -0.7261)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.8512 0.7263)
+		(end 0.9013 0.7263)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.4467 -0.7261)
+		(end -0.4467 0.7263)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_rect
+		(start -1.325 -0.6499)
+		(end 1.325 0.6501)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+	)
+	(fp_rect
+		(start -1.82 -0.8)
+		(end 1.82 0.8)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(pad "1" smd rect
+		(at -1.1725 0)
+		(size 1 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd rect
+		(at 1.1725 0)
+		(size 1 0.7)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+)

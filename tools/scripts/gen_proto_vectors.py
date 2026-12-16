@@ -77,8 +77,17 @@ ENTRY_C = dict(
     note_off=3,
 )
 HELLO = dict(
-    status=0, proto=1, fw=8, boot_id=4, rtc_ms=123456, time_state=2, codec=0, max_payload=4096
+    status=0,
+    proto=1,
+    fw=8,
+    boot_id=4,
+    rtc_ms=123456,
+    time_state=2,
+    codec=0,
+    max_payload=4096,
+    hw=0,  # Task_35: 0 = Hardware V1, 1 = V2; fehlt bei älterer Firmware (dann 0)
 )
+HELLO_V2 = dict(HELLO, fw=20, hw=1)
 STATUS = dict(
     status=0,
     sectors_total=4096,
@@ -114,12 +123,17 @@ CONFIG_CASES = [
     (6, 0, 0, 0),  # 0 = automatischer Abschluss aus
     (6, -5, 0, 0),
     (6, 999, 0, 60),
+    (7, 24, 0, 24),  # Task_35: opus_kbps, nur 16/24/32
+    (7, 16, 0, 16),
+    (7, 32, 0, 32),
+    (7, 20, 2, 0),
     (99, 1, 2, 0),
 ]
 
 
 def main() -> None:
-    hello_resp = struct.pack("<BBIIIBBH", *HELLO.values())
+    hello_resp = struct.pack("<BBIIIBBHB", *HELLO.values())
+    hello_v2 = struct.pack("<BBIIIBBHB", *HELLO_V2.values())
     status_resp = struct.pack("<BHHHHBBIBB", *STATUS.values())
     list_resp = struct.pack("<BB", 0, 2) + list_entry(ENTRY_A) + list_entry(ENTRY_B)
     read_resp = struct.pack("<BII", 0, 7, 2048) + bytes(range(16))
@@ -205,6 +219,7 @@ def main() -> None:
             dict(fields=ENTRY_C, bytes=list_entry(ENTRY_C).hex()),
         ],
         hello=dict(fields=HELLO, bytes=hello_resp.hex()),
+        hello_v2=dict(fields=HELLO_V2, bytes=hello_v2.hex()),
         status=dict(fields=STATUS, bytes=status_resp.hex()),
         config=[
             dict(
@@ -255,6 +270,7 @@ def main() -> None:
             f"#define PV_ENTRY{i}_INIT {{" + ", ".join(f".{k} = {v}u" for k, v in e.items()) + "}\n"
         )
     h.append(carr("pv_hello", hello_resp))
+    h.append(carr("pv_hello_v2", hello_v2))
     h.append(carr("pv_status", status_resp))
     h.append(
         "typedef struct { uint16_t key; int32_t value; uint8_t status; int32_t stored; }"

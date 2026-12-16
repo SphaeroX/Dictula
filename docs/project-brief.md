@@ -18,7 +18,7 @@ Taschen-Diktiergerät (ESP32-C3, 2 MEMS-Mics, IMU, 16 MB Flash, 200 mAh) mit And
 
 ## Nicht-Ziele
 
-Siehe `Roadmap/README.md`: keine Hardware-Änderungen, kein iOS, kein Wi-Fi-Transfer (vorerst), keine Audioverarbeitung durch Claude, keine Mehrbenutzer-Funktionen.
+Siehe `Roadmap/README.md`: keine Änderungen an der gefertigten Platine V1 (eine Hardware V2 wird daneben geplant, `docs/hardware/v2/README.md`), kein iOS, kein Wi-Fi-Transfer (vorerst), keine Audioverarbeitung durch Claude, keine Mehrbenutzer-Funktionen.
 
 ## Rahmenbedingungen
 

@@ -9,18 +9,40 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "hal_nor.h"
+#include "hal_sd.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "rtcmem.h"
 
 static const char *TAG = "storage";
 
+#if HAL_HW_V2
+#define SD_MAX_RECS 512u          /* nicht synchronisierte Aufnahmen im RAM-Index (~14 KB) */
+#define SD_IDLE_OFF_US 10000000LL /* SD-NAND nach 10 s ohne Zugriff abschalten */
+static sdlog_t s_log;
+static sdlog_rec_t s_recs[SD_MAX_RECS];
+static int64_t s_sd_last_us;
+#else
 static dlog_t s_log;
 static dlog_sector_t s_idx[HAL_NOR_SIZE / HAL_NOR_SECTOR];
+#endif
 static SemaphoreHandle_t s_lock;
 static uint32_t s_boot_id;
 static nvs_handle_t s_nvs;
 
+#if HAL_HW_V2
+static int sd_read(void *ctx, uint32_t lba, void *b, uint32_t n)
+{
+    (void)ctx;
+    return hal_sd_read(lba, b, n) == ESP_OK ? 0 : -1;
+}
+
+static int sd_write(void *ctx, uint32_t lba, const void *b, uint32_t n)
+{
+    (void)ctx;
+    return hal_sd_write(lba, b, n) == ESP_OK ? 0 : -1;
+}
+#else
 static int f_read(void *ctx, uint32_t a, void *b, size_t n)
 {
     (void)ctx;
@@ -46,15 +68,16 @@ static const dlog_flash_t k_flash = {
     .ctx = NULL,
     .sectors = HAL_NOR_SIZE / HAL_NOR_SECTOR,
 };
+#endif
 
 static void log_stats(const char *what, int64_t us)
 {
     dlog_stats_t st;
-    dlog_stats(&s_log, &st);
+    rlog_stats(&s_log, &st);
     ESP_LOGI(TAG, "%s %lld ms: total=%lu used=%lu pool=%lu free=%lu bad=%lu recs=%lu", what,
              (long long)(us / 1000), (unsigned long)st.total, (unsigned long)st.used,
              (unsigned long)st.erased, (unsigned long)st.free, (unsigned long)st.bad,
-             (unsigned long)dlog_rec_count(&s_log));
+             (unsigned long)rlog_rec_count(&s_log));
 }
 
 static void nvs_setup(void)
@@ -102,61 +125,104 @@ void storage_note_next_rec(void)
 void storage_lock(void)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
+#if !HAL_HW_V2
     hal_nor_power_up(); /* aus Deep Power-Down (3 µs) */
+#endif
 }
 
 void storage_unlock(void)
 {
+#if HAL_HW_V2
+    s_sd_last_us = esp_timer_get_time(); /* SD-NAND schaltet sich beim Zugriff selbst ein */
+#else
     hal_nor_power_down(); /* ~1 µA statt ~10 µA Standby */
+#endif
     xSemaphoreGive(s_lock);
+}
+
+void storage_idle(void)
+{
+#if HAL_HW_V2
+    if (hal_sd_is_on() && esp_timer_get_time() - s_sd_last_us > SD_IDLE_OFF_US &&
+        xSemaphoreTake(s_lock, 0) == pdTRUE) {
+        if (!s_log.rec_open) {
+            hal_sd_power_off();
+        }
+        xSemaphoreGive(s_lock);
+    }
+#endif
+}
+
+void storage_power_off(void)
+{
+#if HAL_HW_V2
+    hal_sd_power_off();
+#endif
 }
 
 bool storage_init(void)
 {
     s_lock = xSemaphoreCreateMutex();
     nvs_setup();
+    int64_t t0 = esp_timer_get_time();
+#if HAL_HW_V2
+    if (hal_sd_power_on() != ESP_OK) {
+        return false;
+    }
+    sdlog_dev_t dev = {.read = sd_read, .write = sd_write, .ctx = NULL, .blocks = hal_sd_blocks()};
+    int err = sdlog_mount(&s_log, &dev, s_recs, SD_MAX_RECS);
+#else
     if (hal_nor_init() != ESP_OK) {
         return false;
     }
-    int64_t t0 = esp_timer_get_time();
     int err = dlog_mount(&s_log, &k_flash, s_idx);
+#endif
     uint32_t next_rec = 0, next_seq = 0;
     if (s_nvs) {
         nvs_get_u32(s_nvs, "next_rec", &next_rec);
         nvs_get_u32(s_nvs, "next_seq", &next_seq);
-        dlog_set_id_floor(&s_log, next_rec, next_seq);
+        rlog_set_id_floor(&s_log, next_rec, next_seq);
     }
     if (err == DLOG_OK) {
         /* Notizen, die vor dem Neustart/Deep Sleep offen waren, gelten als abgeschlossen. */
-        int n = dlog_close_dangling_notes(&s_log);
+        int n = rlog_close_dangling_notes(&s_log);
         ESP_LOGI(TAG, "notes closed after boot: %d", n);
     }
     ESP_LOGI(TAG, "boot_id=%lu next_rec=%lu", (unsigned long)s_boot_id,
              (unsigned long)s_log.next_rec);
     log_stats(err == DLOG_OK ? "MOUNT ok" : "MOUNT FAIL", esp_timer_get_time() - t0);
+#if HAL_HW_V2
+    s_sd_last_us = esp_timer_get_time();
+#else
     hal_nor_power_down();
+#endif
     return err == DLOG_OK;
 }
 
-dlog_t *storage_log(void)
+rlog_t *storage_log(void)
 {
     return &s_log;
 }
 
 bool storage_maintain(unsigned n)
 {
+#if HAL_HW_V2
+    (void)n; /* SD-NAND: kein Löschen nötig (Format 3) */
+    return false;
+#endif
     storage_lock();
     dlog_stats_t st;
-    dlog_stats(&s_log, &st);
+    rlog_stats(&s_log, &st);
     bool more = false;
     if (st.erased < DLOG_POOL_TARGET && st.free > 0) {
-        int k = dlog_maintain(&s_log, n);
+        int k = rlog_maintain(&s_log, n);
         more = k > 0 && st.erased + (uint32_t)k < DLOG_POOL_TARGET && st.free > (uint32_t)k;
     }
     storage_unlock();
     return more;
 }
 
+#if !HAL_HW_V2
 static uint32_t pattern_word(uint32_t addr)
 {
     uint32_t x = addr * 2654435761u ^ 0xA5C35A3Cu;
@@ -208,24 +274,26 @@ static void nor_test(void)
              (unsigned long)crc32_final(rd_crc), (errors == 0 && mismatch == 0) ? "OK" : "FAIL");
 }
 
+#endif
+
 static void dlog_fill(uint32_t frames)
 {
     dlog_meta_t meta = {.codec = 0xEE, .boot_id = 0, .rtc_ms = 0, .unix_est = 0};
     uint32_t id;
     uint8_t buf[40];
     int64_t t0 = esp_timer_get_time();
-    int err = dlog_rec_begin(&s_log, &meta, &id);
+    int err = rlog_rec_begin(&s_log, &meta, &id);
     uint32_t i = 0;
     for (; err == DLOG_OK && i < frames; i++) {
         for (uint32_t k = 0; k < sizeof buf; k++) {
             buf[k] = (uint8_t)(id * 31u + i * 7u + k);
         }
-        err = dlog_rec_append(&s_log, buf, sizeof buf, (uint32_t)(esp_timer_get_time() / 1000));
+        err = rlog_rec_append(&s_log, buf, sizeof buf, (uint32_t)(esp_timer_get_time() / 1000));
         if (i % 500 == 0) {
             ESP_LOGI(TAG, "DLOGFILL rec=%lu frames=%lu", (unsigned long)id, (unsigned long)i);
         }
     }
-    int end = dlog_rec_end(&s_log);
+    int end = rlog_rec_end(&s_log);
     ESP_LOGI(TAG, "DLOGFILL rec=%lu frames=%lu err=%d end=%d %lld ms", (unsigned long)id,
              (unsigned long)i, err, end, (long long)((esp_timer_get_time() - t0) / 1000));
 }
@@ -236,7 +304,7 @@ static void dlog_check(void)
     static uint8_t buf[512];
     dlog_rec_info_t info;
     uint32_t after = 0, recs = 0, bad = 0;
-    while (dlog_rec_next(&s_log, after, &info) == DLOG_OK) {
+    while (rlog_rec_next(&s_log, after, &info) == DLOG_OK) {
         after = info.rec_id;
         recs++;
         uint32_t off = 0, got = 0, frames = 0, fpos = 0, flen = 0, fidx = 0;
@@ -244,7 +312,7 @@ static void dlog_check(void)
         int err = DLOG_OK;
         bool ok = true;
         while (off < info.bytes && err == DLOG_OK) {
-            err = dlog_read(&s_log, info.rec_id, off, buf, sizeof buf, &got);
+            err = rlog_read(&s_log, info.rec_id, off, buf, sizeof buf, &got);
             /* Frames parsen und Testmuster (codec 0xEE) prüfen */
             for (uint32_t i = 0; i < got; i++, fpos++) {
                 if (fpos < 2) {
@@ -283,11 +351,14 @@ bool storage_command(const char *line)
     unsigned long n = 0;
     bool handled = true;
     storage_lock();
-    if (strcmp(line, "NORTEST") == 0) {
+    if (false) {
+#if !HAL_HW_V2
+    } else if (strcmp(line, "NORTEST") == 0) {
         nor_test();
         int64_t t0 = esp_timer_get_time();
         dlog_mount(&s_log, &k_flash, s_idx);
         log_stats("REMOUNT", esp_timer_get_time() - t0);
+#endif
     } else if (sscanf(line, "DLOGFILL %lu", &n) == 1) {
         dlog_fill((uint32_t)n);
     } else if (strcmp(line, "DLOGSTAT") == 0) {
@@ -297,16 +368,18 @@ bool storage_command(const char *line)
         /* Entwicklung: alle Aufnahmen verwerfen (Sektoren werden im Leerlauf gelöscht) */
         dlog_rec_info_t info;
         uint32_t k = 0;
-        while (dlog_rec_next(&s_log, 0, &info) == DLOG_OK &&
-               dlog_mark_discarded(&s_log, info.rec_id) == DLOG_OK) {
+        while (rlog_rec_next(&s_log, 0, &info) == DLOG_OK &&
+               rlog_mark_discarded(&s_log, info.rec_id) == DLOG_OK) {
             k++;
         }
         ESP_LOGI(TAG, "DLOGWIPE discarded=%lu", (unsigned long)k);
+#if !HAL_HW_V2
     } else if (sscanf(line, "DLOGPOOL %lu", &n) == 1) {
         int64_t t0 = esp_timer_get_time();
         int k = dlog_maintain(&s_log, (uint32_t)n);
         ESP_LOGI(TAG, "DLOGPOOL erased=%d", k);
         log_stats("POOL", esp_timer_get_time() - t0);
+#endif
     } else {
         handled = false;
     }

@@ -42,6 +42,7 @@ const _names = {
   cfgImuSourceKey: 'Wecken durch',
   cfgAwakeWindowKey: 'Wachfenster',
   cfgNoteTimeoutKey: 'Notiz abschließen',
+  cfgOpusKbpsKey: 'Audioqualität',
 };
 
 class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
@@ -148,6 +149,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                         : 'Verbunden',
                   ),
                   _Row(title: 'Firmware', value: s.firmware != null ? 'Build ${s.firmware}' : '–'),
+                  _Row(title: 'Hardware', value: s.hw == null ? '–' : (s.isV2 ? 'V2' : 'V1')),
                   _Meter(
                     title: 'Speicher',
                     value: s.storage == null
@@ -157,9 +159,15 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                   ),
                   _Meter(
                     title: 'Akku',
-                    value: s.batteryPct == null ? 'unbekannt' : 'ca. ${s.batteryPct} %',
+                    value: s.batteryPct == null
+                        ? 'unbekannt'
+                        : s.isV2
+                        ? '${s.batteryPct} %${s.charging ? ' · lädt' : ''}'
+                        : 'ca. ${s.batteryPct} %',
                     fraction: (s.batteryPct ?? 0) / 100,
-                    note: 'Schätzung aus der Nutzungszeit – das Gerät kann die Spannung nicht messen.',
+                    note: s.isV2
+                        ? 'Gemessen an der Akkuspannung.'
+                        : 'Schätzung aus der Nutzungszeit – das Gerät kann die Spannung nicht messen.',
                   ),
                 ],
               ),
@@ -181,6 +189,23 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                         _set(cfgHoldMsKey, (v * 1000).round());
                       },
                     ),
+                    // Task_35: Opus-Bitrate (CONFIG-Schlüssel 7), ab Firmware mit Hardware-Erkennung.
+                    if (s.values.containsKey(cfgOpusKbpsKey))
+                      _Block(
+                        children: [
+                          Text('Audioqualität', style: t.bodyLarge),
+                          _Segments(
+                            values: [for (final k in opusKbpsChoices) (k, '$k kbps')],
+                            selected: s.values[cfgOpusKbpsKey]!,
+                            busy: s.saving == cfgOpusKbpsKey,
+                            onSelect: (v) => _set(cfgOpusKbpsKey, v),
+                          ),
+                          Text(
+                            'Höher klingt besser und braucht mehr Speicher. Gilt ab der nächsten Aufnahme.',
+                            style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
                     // Task_26: mehrmals halten = eine Notiz; Tipp, Sync oder dieses Zeitfenster schließt sie ab.
                     // 0 = automatischer Abschluss aus, die Notiz bleibt offen bis Tipp oder Synchronisieren.
                     if (s.values.containsKey(cfgNoteTimeoutKey)) ...[
@@ -237,12 +262,17 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       children: [
                         Text('Schlafmodus', style: t.bodyLarge),
                         _Segments(
-                          values: const [(0, 'Knopf'), (1, 'Bewegung')],
+                          values: s.isV2
+                              ? const [(0, 'Knopf'), (1, 'Tiefschlaf')]
+                              : const [(0, 'Knopf'), (1, 'Bewegung')],
                           selected: mode,
                           busy: s.saving == cfgSleepModeKey,
                           onSelect: (v) => _set(cfgSleepModeKey, v),
                         ),
-                        Text(standbyText(mode), style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+                        Text(
+                          standbyText(mode, v2: s.isV2),
+                          style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                        ),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -250,7 +280,10 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                             const SizedBox(width: DictulaSpace.s2),
                             Expanded(
                               child: Text(
-                                mode == 1
+                                mode == 1 && s.isV2
+                                    ? 'Im Tiefschlaf ist das Gerät für das Handy erst nach einem Knopfdruck sichtbar. '
+                                          'Die Aufnahme startet nach dem Wecken etwas später.'
+                                    : mode == 1
                                     ? 'Im Tiefschlaf ist das Gerät für das Handy erst nach Bewegung oder Knopfdruck '
                                           'sichtbar. Die Aufnahme startet nach dem Wecken etwa 0,4 s später.'
                                     : 'Aufnahme startet sofort. Für das Handy sichtbar nach einem Kurzklick oder '
@@ -263,40 +296,43 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       ],
                     ),
                     if (mode == 1) ...[
-                      _Block(
-                        children: [
-                          Text('Empfindlichkeit', style: t.bodyLarge),
-                          _Segments(
-                            values: const [(0, 'Hoch'), (1, 'Mittel'), (2, 'Niedrig')],
-                            selected: s.values[cfgImuThresholdKey] ?? 1,
-                            busy: s.saving == cfgImuThresholdKey,
-                            onSelect: (v) => _set(cfgImuThresholdKey, v),
-                          ),
-                          Text(
-                            const [
-                              'Hoch: schon leichte Bewegung weckt.',
-                              'Mittel: leichtes Anheben weckt, Liegen auf dem Tisch nicht.',
-                              'Niedrig: nur deutliche Bewegung weckt.',
-                            ][s.values[cfgImuThresholdKey] ?? 1],
-                            style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                      _Block(
-                        children: [
-                          Text('Wecken durch', style: t.bodyLarge),
-                          _Segments(
-                            values: const [(0, 'Bewegung'), (1, 'Tippen'), (2, 'Beides')],
-                            selected: 0,
-                            enabled: const {0},
-                            onSelect: (_) {},
-                          ),
-                          Text(
-                            'Tippen folgt mit einem späteren Firmware-Update.',
-                            style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
+                      // V1 weckt über die IMU; V2 hat keine (Task_35): nur das Wachfenster bleibt.
+                      if (!s.isV2) ...[
+                        _Block(
+                          children: [
+                            Text('Empfindlichkeit', style: t.bodyLarge),
+                            _Segments(
+                              values: const [(0, 'Hoch'), (1, 'Mittel'), (2, 'Niedrig')],
+                              selected: s.values[cfgImuThresholdKey] ?? 1,
+                              busy: s.saving == cfgImuThresholdKey,
+                              onSelect: (v) => _set(cfgImuThresholdKey, v),
+                            ),
+                            Text(
+                              const [
+                                'Hoch: schon leichte Bewegung weckt.',
+                                'Mittel: leichtes Anheben weckt, Liegen auf dem Tisch nicht.',
+                                'Niedrig: nur deutliche Bewegung weckt.',
+                              ][s.values[cfgImuThresholdKey] ?? 1],
+                              style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                        _Block(
+                          children: [
+                            Text('Wecken durch', style: t.bodyLarge),
+                            _Segments(
+                              values: const [(0, 'Bewegung'), (1, 'Tippen'), (2, 'Beides')],
+                              selected: 0,
+                              enabled: const {0},
+                              onSelect: (_) {},
+                            ),
+                            Text(
+                              'Tippen folgt mit einem späteren Firmware-Update.',
+                              style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ],
                       _Slider(
                         title: 'Wach bleiben nach dem Wecken',
                         value: _window ?? (s.values[cfgAwakeWindowKey] ?? 60).toDouble(),
@@ -319,30 +355,32 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
               const SectionLabel('WARTUNG'),
               _Card(
                 children: [
-                  _Block(
-                    children: [
-                      Text('Akku voll geladen?', style: t.bodyLarge),
-                      Text(
-                        'Nach dem Laden über Nacht setzt das die Schätzung auf 100 %.',
-                        style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton.tonal(
-                          onPressed: offline
-                              ? null
-                              : () async {
-                                  final pct = await s.batteryFull();
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(SnackBar(content: Text('Akku auf $pct % gesetzt')));
-                                  }
-                                },
-                          child: const Text('Akku ist voll'),
+                  // V2 misst die Akkuspannung: nichts zu setzen (Task_35)
+                  if (!s.isV2)
+                    _Block(
+                      children: [
+                        Text('Akku voll geladen?', style: t.bodyLarge),
+                        Text(
+                          'Nach dem Laden über Nacht setzt das die Schätzung auf 100 %.',
+                          style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
                         ),
-                      ),
-                    ],
-                  ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonal(
+                            onPressed: offline
+                                ? null
+                                : () async {
+                                    final pct = await s.batteryFull();
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(SnackBar(content: Text('Akku auf $pct % gesetzt')));
+                                    }
+                                  },
+                            child: const Text('Akku ist voll'),
+                          ),
+                        ),
+                      ],
+                    ),
                   widget.firmwareUpdate ??
                       const _Row(title: 'Firmware-Update', subtitle: 'Kommt später (über Bluetooth)'),
                   _Block(

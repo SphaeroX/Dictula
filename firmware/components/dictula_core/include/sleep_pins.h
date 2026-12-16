@@ -18,3 +18,9 @@ typedef struct {
 } sleep_pin_t;
 
 const sleep_pin_t *sleep_pins_deep(size_t *count);
+
+/* Hardware V2 (Task_35, docs/hardware/v2/README.md): SD-NAND stromlos (SD_PWR_EN HIGH) und
+ * seine Leitungen LOW (keine Rückspeisung), PDM-Takt LOW, Motor aus, RGB-LED aus (aktiv LOW).
+ * Taster (GPIO2, Weckquelle), USB, Messteiler und PDM-Daten bleiben unberührt. */
+#define SLEEP_V2_SD_PWR_EN 14
+const sleep_pin_t *sleep_pins_deep_v2(size_t *count);

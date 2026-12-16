@@ -4,6 +4,8 @@
 
 Die Platine ist gefertigt und final (Diktiergerät V3, EasyEDA-Projekt, Originaldateien verloren). Nichts hier wird geändert; `kicad/` ist eine Rekonstruktion für Dokumentation und eine spätere Revision.
 
+**Hardware V2** (zweite Generation, in Planung seit 2026-12-15) liegt getrennt unter [`v2/`](v2/README.md): Anforderungen, Entscheidungen des Nutzers, Grobkonzept, Stückliste und Pin-Entwurf.
+
 | Datei | Inhalt |
 |---|---|
 | `schematic.png` | Schaltplan „Diktiergerät V3“: ESP32-C3-MINI-1-N4, 2× ICS-43434, LSM6DSL, W25Q128JV, 2 LEDs, USB-C, TP4054 + LDO |

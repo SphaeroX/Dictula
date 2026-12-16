@@ -37,7 +37,7 @@ Version 1. Transportunabhängig: dieselben Rahmen laufen über USB-Serial-JTAG (
 
 | type | Name | Anfrage | Antwort (nach `status`) |
 |---|---|---|---|
-| 0x01 | HELLO | – | `proto` u8, `fw` u32 (Build-Nummer), `boot_id` u32, `rtc_ms` u32, `time_state` u8, `codec` u8, `max_payload` u16 |
+| 0x01 | HELLO | – | `proto` u8, `fw` u32 (Build-Nummer), `boot_id` u32, `rtc_ms` u32, `time_state` u8, `codec` u8, `max_payload` u16, `hw` u8 (Task_35: 0 = Hardware V1, 1 = V2; fehlt bei älterer Firmware → 0) |
 | 0x02 | SET_TIME | `unix_ms` u64 | `time_state` u8 |
 | 0x03 | STATUS | – | `sectors_total` u16, `sectors_used` u16, `sectors_free` u16, `recs` u16, `recording` u8, `battery_pct` u8 (255 = unbekannt), `uptime_s` u32, `flags` u8, `sleep_mode` u8 |
 | 0x04 | LIST | `after_id` u32, `max` u8 | `count` u8, dann `count` × Eintrag (32 B) |
@@ -86,13 +86,16 @@ Das Gerät berechnet die CRC über den gesamten Frame-Strom der Aufnahme und mar
 | key | Name | Bereich | Default | Wirkung |
 |---|---|---|---|---|
 | 1 | hold_ms | 500 … 2000 (begrenzt) | 1000 | Haltezeit bis Aufnahmestart |
-| 2 | sleep_mode | 0 = LIGHT_BUTTON, 1 = DEEP_IMU | 0 | beim nächsten Einschlafen |
+| 2 | sleep_mode | 0 = LIGHT_BUTTON, 1 = DEEP_IMU (V2: Deep Sleep mit Taster-Wake) | V1: 0, V2: 1 | beim nächsten Einschlafen |
 | 3 | imu_wake_threshold | 0 = empfindlich (62,5 mg), 1 = mittel (156 mg), 2 = unempfindlich (312 mg) | 1 | beim nächsten Deep Sleep |
 | 4 | imu_wake_source | 0 = Bewegung (Tap reserviert, siehe `docs/research/Task_10-deep-sleep-imu.md`) | 0 | – |
 | 5 | awake_window_s | 15 … 600 (begrenzt) | 60 | Wachfenster nach Wake im DEEP_IMU-Modus |
 | 6 | note_timeout_min | 0 = aus, 1 … 60 (begrenzt, negativ → 0) | 10 | offene Notiz nach so vielen Minuten ohne Aktivität abschließen (Task_26); 0 = nie automatisch, nur Tipp, `NOTE_CLOSE`, USB, Speicher voll oder Neustart |
+| 7 | opus_kbps | 16, 24, 32 (andere → BAD_ARG) | V1: 16, V2: 24 | Opus-Bitrate ab der nächsten Aufnahme (Task_35, Entscheidung E7) |
 
-Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_source) → BAD_ARG; Bereichswerte werden begrenzt und der gespeicherte Wert zurückgegeben. Alle Werte liegen in NVS und überleben Resets.
+Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_source, opus_kbps) → BAD_ARG; Bereichswerte werden begrenzt und der gespeicherte Wert zurückgegeben. Alle Werte liegen in NVS und überleben Resets.
+
+**Hardware V2 (Task_35):** `hw` steht am Ende von HELLO, damit ältere Hosts (feste Länge) es überlesen. Auf V2 ist `battery_pct` gemessen (Spannung an SYS, `dictula_core/batt_meter`), mit USB der letzte Wert vor dem Einstecken bzw. 100 nach Ladeende. `sleep_mode` 1 heißt auf V2 Deep Sleep mit Wecken über den Taster (keine IMU); die Schlüssel 3 und 4 haben dort keine Wirkung, Host-Oberflächen blenden sie aus. **Speicher (Task_36):** `sectors_total`/`sectors_used`/`sectors_free` zählen auf V2 Segmente à 64 KB (Flash-Format 3, `docs/flash-format.md`), auf V1 Sektoren à 4 KB; `sectors_free` sind auf V2 die noch beschreibbaren Segmente des Rings. Hosts rechnen die freie Zeit mit `hw` und der Opus-Bitrate (Bytes/s = kbps × 125 + 100). Frame-Strom, LIST, READ und COMMIT sind auf beiden Boards gleich.
 
 ### STATUS-flags
 
@@ -102,6 +105,7 @@ Werte außerhalb einer Aufzählung (sleep_mode, imu_wake_threshold, imu_wake_sou
 | 1 | Akku niedrig (Schätzung) |
 | 2 | Uhr in dieser Boot-Sitzung synchronisiert |
 | 3 | Notiz offen: ihre Segmente fehlen in LIST, bis Tipp auf den Taster, `NOTE_CLOSE`, Zeitfenster, USB oder Neustart sie abschließt (Task_26) |
+| 4 | Lädt: Hardware V2 am USB, Ladestatus STAT2 stabil LOW (Task_35); V1 immer 0 |
 
 ## Zeitbasis
 

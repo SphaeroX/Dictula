@@ -181,7 +181,7 @@ static void writer_task(void *arg)
                     .note_id = notes_current(), /* Task_26: an offene Notiz anhängen */
                 };
                 storage_lock();
-                int err = dlog_rec_begin(storage_log(), &meta, &rec_id);
+                int err = rlog_rec_begin(storage_log(), &meta, &rec_id);
                 storage_note_next_rec();
                 storage_unlock();
                 if (err == DLOG_OK) {
@@ -196,7 +196,7 @@ static void writer_task(void *arg)
             }
             if (keep) {
                 storage_lock();
-                int err = dlog_rec_append(storage_log(), &it[1], (uint16_t)(len - 1), devtime_ms());
+                int err = rlog_rec_append(storage_log(), &it[1], (uint16_t)(len - 1), devtime_ms());
                 storage_unlock();
                 if (err == DLOG_OK) {
                     frames++;
@@ -211,9 +211,9 @@ static void writer_task(void *arg)
         } else if (it[0] == 'E') {
             if (open) {
                 storage_lock();
-                dlog_rec_end(storage_log());
+                rlog_rec_end(storage_log());
                 if (s_end == END_DISCARD) {
-                    dlog_mark_discarded(storage_log(), rec_id);
+                    rlog_mark_discarded(storage_log(), rec_id);
                 }
                 storage_unlock();
                 ESP_LOGI(TAG,

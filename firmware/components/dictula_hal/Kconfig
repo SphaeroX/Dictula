@@ -1,0 +1,33 @@
+menu "Dictula"
+
+    choice DICTULA_BOARD
+        prompt "Hardware-Generation"
+        default DICTULA_BOARD_V2 if IDF_TARGET_ESP32C6
+        default DICTULA_BOARD_V1
+        help
+            Folgt dem Ziel: esp32c3 = Hardware V1, esp32c6 = Hardware V2 (Task_35).
+
+        config DICTULA_BOARD_V1
+            bool "V1: ESP32-C3, I2S-Mikrofone, NOR, IMU"
+            depends on IDF_TARGET_ESP32C3
+
+        config DICTULA_BOARD_V2
+            bool "V2: ESP32-C6, PDM-Mikrofone, SD-NAND, RGB-LED, Motor, Akkumessung"
+            depends on IDF_TARGET_ESP32C6
+    endchoice
+
+    config DICTULA_PDM_CLK_1536K
+        bool "PDM-Takt 1,536 MHz statt 768 kHz (Low-Power)"
+        depends on DICTULA_BOARD_V2
+        default n
+        help
+            Rückfall, falls 768 kHz am C6 nicht sauber läuft (docs/research/Task_35-pdm-dezimierung.md).
+
+    config DICTULA_PDM_LSB_FIRST
+        bool "PDM: ältestes Bit im LSB des 16-Bit-Worts"
+        depends on DICTULA_BOARD_V2
+        default n
+        help
+            Bitreihenfolge des Rohmodus ist ungeprüft; im Bring-up (Task_37) festlegen.
+
+endmenu

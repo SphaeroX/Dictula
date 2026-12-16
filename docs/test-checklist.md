@@ -102,6 +102,43 @@ Dateien und Montagefolge: `docs/hardware/README.md`, Abschnitt „Gehäuse V2“
 
 Erst nach 4.1–4.4 den Deckel verkleben.
 
+## 6. Gehäuse V3 für Hardware V2 (Druck und Passprobe, Task_34)
+
+Erst wenn die V2-Platinen da sind (Task_37). Dateien und Montage: `docs/hardware/v2/README.md`, Abschnitt „Gehäuse V3“. Druck mit 0,6-mm-Düse, ohne Stützen: `Gehaeuse_V3_Druck.3mf` (beide Teile liegen schon auf ihrer Druckfläche).
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 6.1 | Platine einlegen | Platine mit der Front (LED-Seite) nach unten in die Schale legen, USB-Buchse zuerst | liegt plan auf Antennenleiste, Dichtringen und Stützen; USB-Buchse mittig in der Öffnung; kaum seitliches Spiel |
+| 6.2 | Taster | auf den Punkt an der Seite drücken (Platine eingelegt, Deckel lose auf) | klarer Klick bei leichtem Druck, Zunge federt zurück; ohne Druck kein Dauerdruck (Firmware: Taster nicht gedrückt). Klickt es gar nicht oder ist der Taster dauernd gedrückt: Maß notieren, Parameter `taster_luft` anpassen |
+| 6.3 | USB | USB-C-Kabel einstecken | rastet vollständig ein, Laden funktioniert |
+| 6.4 | Akku und Deckel | Akku mit Schaumpolster (0,3 mm) auf die Bauteile legen, Deckel aufsetzen | Deckel schließt bündig; nichts klappert; Akku drückt die Platine nicht krumm |
+| 6.5 | Mikrofone | Hörprobe wie 1.4 und Links/Rechts wie 1.5 im geschlossenen Gehäuse | beide Kanäle gleich laut, kein Dröhnen oder Pfeifen (Dichtringe dicht) |
+| 6.6 | LED | Gerät einschalten | Farbe durch das Fenster gut zu sehen |
+
+Erst nach 6.1–6.4 den Deckel verkleben (zwei Tropfen Sekundenkleber oder dünnes doppelseitiges Klebeband auf dem Steg).
+
+## 7. Firmware auf Hardware V2 (Task_35)
+
+Erst wenn die V2-Platinen da sind (Task_37). Bauen und flashen aus `firmware/`: `..\tools\scripts\idf.ps1 -B build_v2 -D SDKCONFIG=sdkconfig.v2 -p COMx flash`. Speicher: SD-NAND mit Flash-Format 3 (Task_36). Mikrofon-Mitschnitt wie 1.4 mit `uv run dictula dump-pcm`.
+
+| # | Prüfung | So geht's | Erwartet |
+|---|---|---|---|
+| 7.1 | Start | flashen, Log mitschneiden | Log meldet Hardware V2 und Akkuspannung; `uv run dictula status --port COMx` zeigt „Hardware V2“ |
+| 7.2 | PDM-Kanäle | `dump-pcm` 10 s, abwechselnd links und rechts ans Mikrofon klopfen | Klopfen links nur im linken Kanal, rechts nur im rechten. Vertauscht: Kanalzuordnung in `hal_mic.c` tauschen |
+| 7.3 | PDM-Bitreihenfolge | Sprache aufnehmen, anhören | klar und laut. Nur Rauschen oder sehr leise: `CONFIG_DICTULA_PDM_LSB_FIRST` umschalten (menuconfig, Dictula) und neu prüfen |
+| 7.4 | Pegel und Rauschen | 10 s Stille, dann normale Sprache in 30 cm | Stille ohne Brummen oder Pfeifen, Sprache ähnlich laut wie V1. Bei Klirren oder Rauschen 1,536 MHz Takt testen (`CONFIG_DICTULA_PDM_CLK_1536K`) |
+| 7.5 | Akku-Anzeige | `status` am Akku, Spannung am Akku mit Multimeter messen | Prozent passt zur Spannung (Kurve in `batt_meter.c`); weicht die gemessene Spannung > 50 mV ab, Faktor/Kalibrierung notieren |
+| 7.6 | Laden | USB einstecken | `status` zeigt „lädt“, nach Ladeende 100 %; ohne Akku flackert die Anzeige nicht |
+| 7.7 | Deep Sleep | Gerät abstecken, liegen lassen, Strom in der Akkuleitung messen (µA-Meter) | ~17 µA (gerechnet); ein Tastendruck weckt, das Handy sieht das Gerät danach |
+| 7.8 | Motor | einmal halten und loslassen | Doppelpuls (gespeichert) erst nach dem Loslassen, nicht während der Taster gehalten ist; kein hörbares Pfeifen |
+| 7.9 | Motor in der Aufnahme | aufnehmen, dabei nichts vibriert; danach anhören | kein Brummen in der Aufnahme; Doppelpuls nach dem Speichern |
+| 7.10 | RGB-LED | kurz drücken, laden, Fehler | Farben wie V1 (grün, rot, gelb), keine Fehlfarbe |
+| 7.11 | SD-NAND erkannt | flashen, Log mitschneiden | `hal_sd: SD-NAND an: … Blöcke` (~7,5 Mio. bei 4 GB), `MOUNT ok`; `status` zeigt ~61 400 Segmente |
+| 7.12 | Aufnahme und Sync | 3 Aufnahmen (eine > 30 s), dann `uv run dictula pull --port COMx --out v2test` | alle drei als Ogg vollständig, Wiedergabe ohne Lücken; danach `status` 0 Aufnahmen |
+| 7.13 | Aufnahmebeginn nach Leerlauf | 20 s nichts tun (SD-NAND schaltet ab), dann sofort aufnehmen | Anfang der Aufnahme vollständig (kein abgeschnittenes erstes Wort); sonst Ausschaltzeit `SD_IDLE_OFF_US` oder Recorder-Queue anpassen |
+| 7.14 | Stromausfall (Risiko K2, MLC) | 20× während einer Aufnahme den Akku abziehen (Testpad), wieder anschließen, `uv run dictula console --port COMx DLOGSTAT --until DLOGSTAT` | jedes Mal `DLOGSTAT … OK`; ältere Aufnahmen intakt, die abgerissene endet höchstens ~1,3 s vor dem Abriss. Schlägt es fehl: Ergebnis notieren, SLC-Teil (512 MB) erwägen |
+| 7.15 | Ruhestrom mit SD-NAND | nach 7.12 abstecken, 30 s warten, Strom messen | wie 7.7 (~17 µA im Deep Sleep): SD-NAND ist stromlos |
+
 ## 5. Platine nachmessen (Elektronik-Review, Task_25)
 
 Hintergrund: `docs/hardware/kicad/REVIEW.md`. Die Ergebnisse fließen in das KiCad-Projekt (`tools/scripts/kicad_build.py`) und in die Kennzahlen (`docs/architecture.md`) ein. Mit 5.1 anfangen, das ist sicherheitsrelevant.

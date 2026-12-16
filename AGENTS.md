@@ -28,10 +28,12 @@ uv run pytest                                    # CLI-Tests
 uv run dictula dump-pcm --port COM5 --seconds 10 --out x.wav   # Mikrofon-Mitschnitt (Gerät per USB)
 uv run dictula pull --port COM5 --out recordings   # Aufnahmen holen (Ogg Opus + JSON), auf dem Gerät als synchronisiert markieren
 uv run dictula ota firmware/build/dictula.bin --port COM5   # Firmware-Update über das Protokoll (USB/BLE)
+uv run dictula flash-inspect karte.img            # Kartenabbild der Hardware V2 lesen (Flash-Format 3)
 uv run dictula r2 inbox                          # offene Transkripte im R2-Bucket (DICTULA_R2_* in der Shell)
 uv run ruff check . && uv run ruff format --check .   # Python Lint/Format prüfen
 cmake -S tests/firmware -B tests/firmware/build -G Ninja && cmake --build tests/firmware/build && ctest --test-dir tests/firmware/build --output-on-failure   # Firmware-Kern (ab Task_03)
 cd firmware; ..\tools\scripts\idf.ps1 build     # Firmware bauen (PowerShell-Wrapper, setzt ESP-IDF v6.1.1 + Python 3.12)
+cd firmware; ..\tools\scripts\idf.ps1 -B build_v2 -D SDKCONFIG=sdkconfig.v2 build   # Hardware V2 (ESP32-C6), erstes Mal vorher set-target esp32c6
 cd firmware; ..\tools\scripts\idf.ps1 -p COM5 flash   # Flashen über USB-Serial-JTAG; Log: tools/scripts/serial_capture.py (docs/testing.md)
 uv run clang-format --dry-run --Werror <dateien>    # C-Format prüfen
 cd tests/app && flutter test                     # App-Tests
@@ -50,6 +52,7 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 - [docs/conventions.md](docs/conventions.md) – Lies das bei Benennung, neuen Komponenten, Secrets und Commits.
 - [docs/project-brief.md](docs/project-brief.md) – Lies das, wenn Ziel, Umfang oder Nicht-Ziele unklar sind.
 - [docs/hardware/README.md](docs/hardware/README.md) – Lies das, wenn du Schaltplan, Gehäuse oder Platinenmaße brauchst.
+- [docs/hardware/v2/README.md](docs/hardware/v2/README.md) – Lies das, bevor du an der Hardware V2 arbeitest (Anforderungen, Entscheidungen, Konzept, Stückliste, Pin-Entwurf).
 - [docs/design.md](docs/design.md) – Lies das, bevor du an der Oberfläche der App arbeitest (abgenommene Tokens, Komponenten, Screens).
 - [docs/flash-format.md](docs/flash-format.md) – Lies das, bevor du den Aufnahmespeicher (`dlog`) oder das Auslesen anfasst.
 - [docs/protocol.md](docs/protocol.md) – Lies das, bevor du Protokoll, Zeitbasis, einen Transport (USB/BLE) oder die Gegenseite in CLI/App anfasst.
@@ -62,7 +65,7 @@ Lies nur die Dateien, die für deine aktuelle Aufgabe relevant sind:
 
 ## Grenzen
 
-- Die Hardware ist final: keine Vorschläge oder Aufgaben, die Platinenänderungen voraussetzen.
+- Die gefertigte Hardware V1 ist final: keine Vorschläge oder Aufgaben, die Änderungen an ihr voraussetzen. Eine zweite Generation (V2) wird auf Wunsch des Nutzers (2026-12-15) daneben geplant, nur über die Roadmap (Task_29 ff.) und unter `docs/hardware/v2/`; die Firmware muss V1 weiter unterstützen.
 - Das Repository ist öffentlich: nie Secrets (R2-Keys, Tokens), `.env`-Dateien oder echte Sprachaufnahmen committen.
 - Konsole/Logs nur über USB-Serial-JTAG; GPIO20/21 sind Flash-Pins, nie als UART konfigurieren.
 - Protokoll- und Flash-Format-Änderungen nur zusammen mit Spezifikation und Testvektoren in allen drei Sprachen.

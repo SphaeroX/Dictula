@@ -1,6 +1,6 @@
-# Flash-Format: Aufnahme-Log auf dem W25Q128JV
+# Flash-Format: Aufnahme-Log auf dem W25Q128JV (V1) und dem SD-NAND (V2)
 
-> Wann lesen: bevor du `dictula_core/dlog`, den NOR-Simulator, das Auslesen über das Protokoll oder Testvektoren unter `tests/vectors/flash/` anfasst. Begründung: `docs/research/Task_06-nor-log-ring.md`.
+> Wann lesen: bevor du `dictula_core/dlog` oder `dictula_core/sdlog`, die Speicher-Simulatoren, das Auslesen über das Protokoll oder Testvektoren unter `tests/vectors/flash/` anfasst. Begründung: `docs/research/Task_06-nor-log-ring.md` (V1), `docs/research/Task_36-sd-nand-log.md` (V2). Version 1/2 gelten für den NOR (V1), Version 3 für das SD-NAND (Abschnitt am Ende).
 
 Version 2 (Notiz-Felder, Task_26; Sektoren mit Version 1 werden weiter gelesen und gelten als abgeschlossene Ein-Segment-Notizen). Alle Zahlen Little Endian. CRC = CRC-32/ISO-HDLC (`crc32_compute`, Check-Wert `0xCBF43926`). „Gesetzt“ heißt bei Markerbytes genau `0x00`; jeder andere Wert gilt als nicht gesetzt.
 
@@ -95,6 +95,113 @@ Eine Notiz besteht aus einer oder mehreren Aufnahmen („Segmenten“), je eine 
 ## Eindeutige IDs
 
 `rec_id` und `sector_seq` werden beim Mount aus dem Maximum der vorhandenen Header abgeleitet. Sind alle Sektoren einer alten Aufnahme gelöscht, könnte eine `rec_id` erneut vergeben werden. Die Firmware hält deshalb den nächsten Wert zusätzlich in NVS und setzt ihn mit `dlog_set_id_floor` nach dem Mount.
+
+## Version 3: SD-NAND auf Hardware V2 (Task_36)
+
+Modul `dictula_core/sdlog`. Nach außen gleich: dieselbe `rec_id`-, Notiz- und Frame-Strom-Semantik (LIST/READ/COMMIT unverändert). Alle Zahlen Little Endian, CRC wie oben. Einheit ist der **Block** zu 512 B (logische Blocknummer der Karte, SPI-Modus).
+
+### Aufteilung
+
+| Blöcke | Inhalt |
+|---|---|
+| 0 | Checkpoint A |
+| 1 | Checkpoint B |
+| 2 … 127 | reserviert (nicht benutzt) |
+| 128 + 128·p … | Segment an Position p, p = 0 … `nseg` − 1, `nseg` = ⌊(Blöcke − 128) / 128⌋ |
+
+Ein **Segment** (64 KB = 128 Blöcke) ist ein Chunk genau einer Aufnahme. Jedes geschriebene Segment bekommt die nächste Sequenznummer `seq` (u32, ab 0, lückenlos) und liegt an Position `seq mod nseg`. Eine Aufnahme belegt aufeinanderfolgende Sequenzen mit `chunk_idx` 0, 1, 2 ….
+
+### Segment-Layout
+
+| Block im Segment | Inhalt |
+|---|---|
+| 0 | Kopf |
+| 1 | Status A |
+| 2 | Status B |
+| 3 … 127 | Daten (125 Blöcke à 504 B Nutzdaten + 8 B Trailer = **63 000 B** je Segment) |
+
+**Kopf (Block 0), geschrieben beim Öffnen des Segments:**
+
+| Offset | Größe | Feld |
+|---|---|---|
+| 0 | 4 | `magic` = `0x33474C44` („DLG3“) |
+| 4 | 1 | `version` = 3 |
+| 5 | 1 | `codec` (wie oben) |
+| 6 | 2 | `hdr_size` = 40 |
+| 8 | 4 | `seg_seq` |
+| 12 | 4 | `rec_id` |
+| 16 | 2 | `chunk_idx` |
+| 18 | 2 | `note_off` (wie Version 2) |
+| 20 | 4 | `boot_id` |
+| 24 | 4 | `rtc_ms` |
+| 28 | 4 | `unix_est` |
+| 32 | 1 | `time_flags` |
+| 33 | 3 | reserviert `0x00` |
+| 36 | 4 | `hdr_crc` = CRC über Bytes 0–35 |
+| 40 | 472 | `0x00` |
+
+Gültig nur mit passender Magic, `version` 3, richtiger CRC und `seg_seq mod nseg` = Position.
+
+**Status (Blöcke 1 und 2), zwei Kopien:**
+
+| Offset | Größe | Feld |
+|---|---|---|
+| 0 | 4 | `magic` = `0x33534C44` („DLS3“) |
+| 4 | 4 | `seg_seq` (muss zum Kopf passen) |
+| 8 | 4 | `counter` (1, 2, 3 …; Kopie = Block 1 + ((`counter` − 1) mod 2), also 1 → A, 2 → B) |
+| 12 | 1 | `flags`: Bit 0 `closed`, Bit 1 `synced`, Bit 2 `discarded`, Bit 3 `note_end` |
+| 13 | 3 | reserviert `0x00` |
+| 16 | 4 | `payload_bytes` (Länge des Frame-Stroms im Segment) |
+| 20 | 4 | `frame_count` |
+| 24 | 4 | `crc` über Bytes 0–23 |
+| 28 | 484 | `0x00` |
+
+Es gilt die gültige Kopie mit dem größeren `counter`. Eine neue Fassung wird gelesen, ergänzt und mit `counter` + 1 in die **andere** Kopie geschrieben; Flags werden nur gesetzt, nie gelöscht. `synced`, `discarded` und `note_end` stehen nur im ersten Segment (`chunk_idx` 0 bzw. dem ersten vorhandenen) einer Aufnahme; `closed`, `payload_bytes` und `frame_count` in jedem Segment.
+
+**Datenblock (Blöcke 3 … 127):** Bytes 0–503 Daten, dann Trailer:
+
+| Offset | Größe | Feld |
+|---|---|---|
+| 504 | 2 | `fill`: belegte Datenbytes (1 … 504), Rest der Daten `0x00` |
+| 506 | 2 | Index des Datenblocks im Segment (0 … 124) |
+| 508 | 4 | CRC über `seg_seq` (4 B), Index (2 B), `fill` (2 B), Daten[0 … fill) |
+
+Datenblöcke werden lückenlos ab Index 0 belegt; nur der letzte eines Segments darf `fill` < 504 haben. Der Frame-Strom ist wie oben `[len u16][payload]`, `len` 1 … 1 024; Frames dürfen Block-, aber keine Segmentgrenzen überschreiten.
+
+**Checkpoint (Blöcke 0 und 1 der Karte):**
+
+| Offset | Größe | Feld |
+|---|---|---|
+| 0 | 4 | `magic` = `0x33434C44` („DLC3“) |
+| 4 | 1 | `version` = 3 |
+| 5 | 3 | reserviert `0x00` |
+| 8 | 4 | `counter` (Kopie = Block `counter` mod 2) |
+| 12 | 4 | `tail_seq`: erstes Segment der ältesten nicht erledigten Aufnahme (= `next_seq`, wenn keine) |
+| 16 | 4 | `next_seq` |
+| 20 | 4 | `next_rec` |
+| 24 | 4 | `nseg` (passt sie nicht zur Karte, ist der Checkpoint ungültig) |
+| 28 | 4 | `crc` über Bytes 0–27 |
+| 32 | 480 | `0x00` |
+
+### Schreibreihenfolge
+
+1. **Öffnen** (beim ersten Frame bzw. wenn ein Frame nicht mehr ins Segment passt): nur wenn `next_seq` − `tail_seq` < `nseg`, sonst „voll“. Kopf schreiben.
+2. **Anhängen:** Frames im RAM sammeln; volle Datenblöcke in Schüben zu 8 Blöcken schreiben (ein Mehrblock-Befehl).
+3. **Schließen:** letzten Teilblock und Rest des Schubs schreiben, dann Status mit `closed`, `payload_bytes`, `frame_count`.
+4. **Aufnahmeende:** Checkpoint schreiben.
+5. **Markieren** (`synced`, `discarded`, `note_end`): Status des ersten Segments neu schreiben; bei `synced`/`discarded` danach `tail_seq` weiterschieben und Checkpoint schreiben.
+
+Erledigte Segmente werden nie gelöscht, sondern beim nächsten Ringdurchlauf überschrieben. Daten aus älteren Durchläufen fallen an der Sequenz in Kopf, Status und Datenblock-CRC durch.
+
+### Start (Recovery)
+
+1. Checkpoints lesen; es gilt der gültige mit dem größeren `counter`.
+2. Ohne gültigen Checkpoint: Ist Position 0 ungültig, aber Position `nseg` − 1 gültig, endet der Ring dort; sonst Binärsuche nach der letzten Position mit der Durchlaufnummer (`seq` div `nseg`) von Position 0. Gelesen wird dann ab der ältesten möglichen Sequenz. Ist auch Position 0 ungültig, ist der Log leer (`next_seq` = 0, `next_rec` = 1).
+3. Segmente ab `tail_seq` aufsteigend lesen (Kopf und Status, ein Lesebefehl über 3 Blöcke). Ein Segment gehört dazu, wenn sein Kopf gültig ist und `seg_seq` gleich der erwarteten Sequenz. Vor `next_seq` des Checkpoints werden ungültige Segmente übersprungen (beschädigt), ab `next_seq` beendet das erste ungültige den Ring.
+4. Segment ohne gültigen Status: Datenblöcke ab Index 0 lesen bis zum ersten mit falscher CRC oder `fill` < 504 (einschließlich), nur vollständige Frames zählen, Status mit `closed` schreiben. Ein Segment ohne Frames zählt nicht; eine Aufnahme ohne Frames gilt als erledigt.
+5. Aufnahmen gruppieren (gleiche `rec_id` in aufeinanderfolgenden Segmenten), `next_rec` = max(Checkpoint, größte `rec_id` + 1), `next_seq` = max(Checkpoint, letztes Segment + 1), `tail_seq` neu bestimmen, Checkpoint schreiben, wenn sich etwas geändert hat. Danach schließt `close_dangling_notes` offene Notizen wie bei Version 2.
+
+Testvektoren: `tests/vectors/flash/format3.{json,h}` (erzeugt von `tools/scripts/gen_flash3_vectors.py`), geprüft in C (`test_sdlog_vectors.c`) und Python (`tests/tools/test_flash3.py`, `uv run dictula flash-inspect <abbild>` liest ein Kartenabbild). Die App liest das Format nicht (nur den unveränderten Frame-Strom über READ).
 
 ---
 Pflege: Jede Formatänderung erhöht `version`, wird hier zuerst beschrieben und mit Testvektoren in allen Sprachen abgesichert (`AGENTS.md`, Grenzen).

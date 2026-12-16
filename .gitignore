@@ -3,6 +3,8 @@ firmware/build/
 firmware/managed_components/
 firmware/sdkconfig
 firmware/sdkconfig.old
+firmware/sdkconfig.v2
+firmware/sdkconfig.v2.old
 firmware/dependencies.lock.bak
 
 # --- Host tests (CMake) ---
@@ -67,3 +69,4 @@ fp-info-cache
 *.lck
 _autosave-*
 \#auto_saved_files\#
+*.kicad_pcb.best

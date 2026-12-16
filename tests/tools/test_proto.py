@@ -128,3 +128,31 @@ def test_note_close_command_task26() -> None:
     v = {c["name"]: c for c in VEC["cases"]}
     assert proto.NOTE_CLOSE == 0x0C == v["note_close_req"]["type"]
     assert v["note_close_busy_resp"]["payload"] == "05"
+
+
+def test_hello_hardware_version() -> None:
+    """Task_35: hw am Ende von HELLO; ältere Firmware schickt es nicht (dann V1)."""
+    h = Hello.from_payload(bytes.fromhex(VEC["hello_v2"]["bytes"]))
+    f = dict(VEC["hello_v2"]["fields"])
+    f.pop("status")
+    assert h.__dict__ == f
+    assert h.hw == Hello.HW_V2
+    old = bytes.fromhex(VEC["hello"]["bytes"])[:-1]
+    assert Hello.from_payload(old).hw == Hello.HW_V1
+    assert Status.FLAG_CHARGING == 0x10
+
+
+def test_cli_hardware_texts_task35() -> None:
+    """Task_35: CLI nennt die Hardware und unterscheidet Schätzung (V1) von Messung (V2)."""
+    from dictula_cli.cli import battery_text, hardware_name
+    from dictula_cli.proto import CONFIG_KEYS
+
+    assert CONFIG_KEYS["opus_kbps"] == 7
+    assert hardware_name(Hello.HW_V1) == "V1" and hardware_name(Hello.HW_V2) == "V2"
+    s = Status.from_payload(bytes.fromhex(VEC["status"]["bytes"]))
+    assert battery_text(s, Hello.HW_V1) == "unbekannt"
+    s.battery_pct = 80
+    assert battery_text(s, Hello.HW_V1) == "80 % (geschätzt)"
+    assert battery_text(s, Hello.HW_V2) == "80 % (gemessen)"
+    s.flags |= Status.FLAG_CHARGING
+    assert battery_text(s, Hello.HW_V2) == "80 % (gemessen), lädt"

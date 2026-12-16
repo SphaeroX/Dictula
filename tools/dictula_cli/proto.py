@@ -4,6 +4,7 @@ import struct
 import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import ClassVar
 
 MAGIC = b"\xd1\xc7"
 VERSION = 1
@@ -91,6 +92,7 @@ CONFIG_KEYS = {
     "imu_wake_source": 4,
     "awake_window_s": 5,
     "note_timeout_min": 6,
+    "opus_kbps": 7,  # Task_35: 16, 24 oder 32
 }
 SLEEP_MODES = {"LIGHT_BUTTON": 0, "DEEP_IMU": 1}
 
@@ -166,10 +168,15 @@ class Hello:
     time_state: int
     codec: int
     max_payload: int
+    hw: int = 0  # Task_35: 0 = Hardware V1, 1 = V2; ältere Firmware schickt es nicht
+
+    HW_V1: ClassVar[int] = 0
+    HW_V2: ClassVar[int] = 1
 
     @classmethod
     def from_payload(cls, p: bytes) -> "Hello":
-        return cls(*struct.unpack_from("<BIIIBBH", p, 1))
+        hw = p[18] if len(p) > 18 else cls.HW_V1
+        return cls(*struct.unpack_from("<BIIIBBH", p, 1), hw)
 
 
 @dataclass
@@ -188,6 +195,7 @@ class Status:
     FLAG_BATTERY_LOW = 0x02
     FLAG_TIME_SYNCED = 0x04
     FLAG_NOTE_OPEN = 0x08
+    FLAG_CHARGING = 0x10  # Task_35: Hardware V2 lädt
 
     @classmethod
     def from_payload(cls, p: bytes) -> "Status":
