@@ -1,31 +1,30 @@
 <div align="center">
 
-<img src="docs/media/hardware/dictula_closed.png" alt="Dictula pocket voice recorder" width="560">
+<img src="docs/hardware/v2/kicad/render/platine_3d.png" alt="Dictula V2 PCB render: ESP32-C6 module, two PDM microphones, USB-C" width="560">
 
 # Dictula
 
 **A pocket voice recorder that turns spoken thoughts into sorted, actionable notes, with speech recognition and AI running on your phone.**
 
-ESP32-C3 firmware in C · Flutter Android app · on-device ASR + LLM · Cloudflare R2 · Claude routine
+ESP32-C6 firmware in C · Flutter Android app · on-device ASR + LLM · Cloudflare R2 · Claude routine
 
 </div>
 
 ---
 
-Hold the button for a second and talk. Let go and the recording is saved, Opus-compressed, on 16 MB of flash. The next time your phone is nearby, the Android app pulls the recordings over Bluetooth LE. It transcribes them **locally** with a speech model, and a **local** language model gives each note a title and files it into one of your folders. Then the app uploads audio and transcript to your own Cloudflare R2 bucket, where a scheduled Claude routine writes summaries, to-dos and appointments.
+Hold the button for a second and talk. Let go and the recording is saved, Opus-compressed, on 4 GB of SD-NAND, and a short vibration confirms it. The next time your phone is nearby, the Android app pulls the recordings over Bluetooth LE. It transcribes them **locally** with a speech model, and a **local** language model gives each note a title and files it into one of your folders. Then the app uploads audio and transcript to your own Cloudflare R2 bucket, where a scheduled Claude routine writes summaries, to-dos and appointments.
 
 No audio leaves the phone for transcription, and the device itself needs no Wi-Fi, account or cloud service.
 
-<div align="center">
-<img src="docs/media/hardware/dictula_turntable.gif" alt="Dictula enclosure turning and opening to show the PCB" width="640">
-<br><sub>Enclosure V2 with the scanned PCB inside · <a href="docs/media/hardware/dictula_turntable.mp4">full-resolution video (MP4)</a></sub>
-</div>
+> **Hardware V2 is designed but not built yet.** Schematic, layout, manufacturing files, enclosure and firmware support are done; the boards still have to be ordered and brought up. All pictures of V2 are renders, and all V2 battery figures are calculated. The first board (V1, ESP32-C3) is built and in daily use; the firmware supports both. See [Hardware V1](#hardware-v1) below.
 
 ## Highlights
 
 - **Push-to-talk:** hold 1 s to record (0.5 to 2 s, configurable), with a pre-roll buffer so the first word isn't cut off. Clips under 1 s are discarded.
-- **Weeks of standby** on a 200 mAh cell: automatic light sleep with button wake (about 33 days, calculated) or deep sleep with motion wake through the IMU (about 50 to 74 days, calculated).
-- **About 132 minutes** of speech on the 16 MB NOR flash: Opus at 16 kbps, 16 kHz mono, both MEMS microphones mixed. If power fails mid-recording, the log ring recovers every complete frame already written.
+- **Pocket-sized:** about 25 × 36 × 11 mm, roughly half the volume of V1. Two PDM microphones face forward, the button sits on the side under your thumb.
+- **Months of standby** on a 150 mAh cell: deep sleep with button wake about 10 months, light sleep with instant wake about 4 months (calculated).
+- **About 340 hours** of speech on 4 GB SD-NAND: Opus at 24 kbps (16/32 selectable), 16 kHz mono, both microphones mixed. If power fails mid-recording, the log ring recovers every complete block already written.
+- **Feedback without looking:** a vibration motor confirms saved, discarded and error states after you let go (never while the microphones run), and one RGB LED on the front shows status. The battery voltage is measured.
 - **BLE-first sync** using a binary CRC-framed protocol with bonding (LE Secure Connections), pipelined reads (about 50 KB/s) and resume. The same protocol also runs over USB.
 - **On-device AI:** speech recognition with NVIDIA Parakeet TDT v3 or Canary 180M Flash through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), plus titles and folder sorting with Qwen3.5 (2B or 0.8B) through llama.cpp. Everything runs offline on the phone.
 - **Claude routine:** a scheduled prompt picks up new transcripts from R2 and writes a summary, a task checklist, appointments and a cleaned-up transcript. Folders can carry their own instruction, such as "write this as an email to my team".
@@ -64,12 +63,50 @@ Models are downloaded on demand from Hugging Face, checked against their SHA-256
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/hardware/dictula_exploded.png" alt="Exploded view: lid, PCB with battery in the base, button cap"></td>
-<td width="50%"><img src="docs/media/hardware/pcb_scan.png" alt="3D scan of the assembled PCB with the LiPo cell underneath"></td>
+<td width="50%"><img src="docs/hardware/v2/kicad/render/platine_top.png" alt="V2 PCB, battery side: ESP32-C6-MINI module, charger, SD-NAND, USB-C"></td>
+<td width="50%"><img src="docs/hardware/v2/kicad/render/platine_bottom.png" alt="V2 PCB, front side: RGB LED, passives, test pads"></td>
 </tr>
 <tr>
-<td><sub><b>Enclosure V2</b>, 53.25 × 27.65 × 12.15 mm, three printed parts: base, glued-on lid and button cap. The PCB and battery are a 3D scan of the real board.</sub></td>
-<td><sub><b>The PCB</b> as a 3D scan (about 40 × 27 mm), with USB-C, the ESP32-C3-MINI module, the flash chip and the LiPo cell underneath.</sub></td>
+<td><sub><b>Battery side.</b> ESP32-C6-MINI module with the antenna end kept free, the two microphones in the upper corners (they listen through holes in the board), charger, regulator, SD-NAND and the mid-mount USB-C socket. The LiPo cell sits directly behind this side.</sub></td>
+<td><sub><b>Front.</b> Only flat parts: the RGB LED behind a window in the lid, 0402 passives and test pads. 22 × 33 × 0.8 mm, 4 layers, assembled on both sides by JLCPCB.</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<img src="docs/hardware/v2/mechanics/Gehaeuse_V3_Front.png" alt="Enclosure V3, front with microphone ports and LED window" width="420">
+<br><sub><b>Enclosure V3</b>, 24.7 × 35.7 × 10.95 mm, two printed parts (shell and back lid). Front with the two microphone ports and the LED window; the button is a flexible tongue in the side wall.</sub>
+</div>
+
+| Function | Part |
+|---|---|
+| MCU | ESP32-C6-MINI-1-N4 (RISC-V 160 MHz, BLE 5, 4 MB flash), 32 kHz crystal for low-power BLE sleep |
+| Microphones | 2× Infineon IM73D122V01 PDM MEMS (73 dB SNR, bottom port), one data line, decimated in software |
+| Audio storage | 4 GB SD-NAND (CSNP32GCR01-BOW, SPI mode) behind a load switch, off when idle |
+| UI | one side button, RGB LED on the front, coin vibration motor |
+| Power | 1S LiPo 402025 ~150 mAh, BQ25185 power-path charger with undervoltage cut-off, RT9080 LDO (2 µA Iq), battery voltage sense, USB-C with ESD protection (also console and flashing) |
+
+Schematic, layout, pin map, BOM, ordering notes for JLCPCB, the enclosure and the bring-up plan are in [`docs/hardware/v2/`](docs/hardware/v2/README.md) (in German); the schematic as PDF: [`dictula_v2_schaltplan.pdf`](docs/hardware/v2/kicad/fab/dictula_v2_schaltplan.pdf).
+
+### Hardware V1
+
+The first board, built and in use. Same app, same protocol, same firmware (built for the ESP32-C3).
+
+<details>
+<summary><b>Pictures, parts and schematic of V1</b> (click to expand)</summary>
+
+<div align="center">
+<img src="docs/media/hardware/dictula_turntable.gif" alt="Dictula V1 enclosure turning and opening to show the PCB" width="560">
+<br><sub>Enclosure V2 with the scanned V1 PCB inside · <a href="docs/media/hardware/dictula_turntable.mp4">full-resolution video (MP4)</a></sub>
+</div>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/hardware/dictula_exploded.png" alt="Exploded view: lid, PCB with battery in the base, button cap"></td>
+<td width="50%"><img src="docs/media/hardware/pcb_scan.png" alt="3D scan of the assembled V1 PCB with the LiPo cell underneath"></td>
+</tr>
+<tr>
+<td><sub><b>Enclosure V2</b>, 53.25 × 27.65 × 12.15 mm, three printed parts: base, glued-on lid and button cap.</sub></td>
+<td><sub><b>The V1 PCB</b> as a 3D scan (about 37 × 23 mm), with USB-C, the ESP32-C3-MINI module, the flash chip and the LiPo cell underneath.</sub></td>
 </tr>
 </table>
 
@@ -78,25 +115,24 @@ Models are downloaded on demand from Hugging Face, checked against their SHA-256
 | MCU | ESP32-C3-MINI-1-N4 (RISC-V 160 MHz, BLE 5, 4 MB flash) |
 | Microphones | 2× ICS-43434 I2S MEMS (left + right, mixed to mono) |
 | Motion wake | LSM6DSL IMU (I2C, INT1 wakes the chip from deep sleep) |
-| Audio storage | W25Q128JV, 16 MB SPI NOR flash |
+| Audio storage | W25Q128JV, 16 MB SPI NOR flash (about 132 min at 16 kbps) |
 | UI | one push button, red + green LED |
 | Power | 1S LiPo 200 mAh, TP4054 charger, LDO, USB-C (also console and flashing) |
 
-<details>
-<summary><b>Schematic</b> (click to expand)</summary>
+Standby about 33 days (light sleep) or 50 to 74 days (deep sleep with motion wake), calculated.
 
-![Schematic Dictula V3](docs/hardware/schematic.png)
+![Schematic Dictula V1](docs/hardware/schematic.png)
+
+Print files, assembly steps and enclosure notes: [`docs/hardware/`](docs/hardware/README.md) (in German).
 
 </details>
-
-The board is final. Print files (STL, 3MF, STEP), assembly steps and the enclosure design notes are in [`docs/hardware/`](docs/hardware/README.md) (in German).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Device["Dictula (ESP32-C3)"]
-        MIC["2× MEMS mic<br/>I2S 16 kHz"] --> DSP["DSP<br/>mix · HPF · limiter"] --> OPUS["Opus 16 kbps"] --> RING[("16 MB flash<br/>log ring")]
+    subgraph Device["Dictula V2 (ESP32-C6)"]
+        MIC["2× PDM mic<br/>decimated to 16 kHz"] --> DSP["DSP<br/>mix · HPF · limiter"] --> OPUS["Opus 24 kbps"] --> RING[("4 GB SD-NAND<br/>log ring")]
     end
     subgraph Phone["Android app (Flutter)"]
         SYNC["BLE sync"] --> ASR["ASR on-device<br/>Parakeet / Canary<br/>(sherpa-onnx)"] --> LLM["LLM on-device<br/>Qwen3.5<br/>(llama.cpp)"] --> UP["Upload"]
@@ -110,7 +146,7 @@ flowchart LR
 
 | Part | Folder | Stack |
 |---|---|---|
-| Firmware | [`firmware/`](firmware/) | C11, ESP-IDF v6.1.1, NimBLE, `esp_pm`; a portable core (`dictula_core`) that is unit-tested on the host |
+| Firmware | [`firmware/`](firmware/) | C11, ESP-IDF v6.1.1, NimBLE, `esp_pm`; one firmware for both boards (V1 ESP32-C3, V2 ESP32-C6), with a portable core (`dictula_core`) that is unit-tested on the host |
 | CLI | [`tools/dictula_cli/`](tools/dictula_cli/) | Python ≥ 3.12 with uv. Reference client for PCM dumps, pulling recordings, OTA, config and R2 |
 | App | [`app/`](app/) | Flutter, Android only: `universal_ble`, `sherpa_onnx`, `llamadart`, `just_audio` |
 | Pipeline | [`pipeline/routine.md`](pipeline/routine.md) | Prompt for a scheduled Claude routine that reads and writes R2 |
@@ -121,7 +157,8 @@ Specs: [protocol](docs/protocol.md) · [flash format](docs/flash-format.md) · [
 
 ```bash
 uv sync                                                        # Python dev environment (.venv)
-cd firmware; ..\tools\scripts\idf.ps1 build                    # build firmware (ESP-IDF v6.1.1)
+cd firmware; ..\tools\scripts\idf.ps1 build                    # build firmware for V1 (ESP-IDF v6.1.1)
+cd firmware; ..\tools\scripts\idf.ps1 -B build_v2 -D SDKCONFIG=sdkconfig.v2 build   # build for V2 (once before: set-target esp32c6)
 cd firmware; ..\tools\scripts\idf.ps1 -p COM5 flash            # flash over USB
 uv run dictula pull --port COM5 --out recordings               # pull recordings (Ogg Opus + JSON)
 uv run dictula ota firmware/build/dictula.bin --port COM5      # firmware update over the protocol
@@ -144,6 +181,6 @@ Details are in [`docs/testing.md`](docs/testing.md).
 
 ## Status
 
-A personal project for a single user, device and phone. Firmware, sync, app, on-device transcription, the AI assistant, R2 upload and OTA are done. Some hardware and phone checks are still open (see [`docs/test-checklist.md`](docs/test-checklist.md)). Battery figures are calculated from datasheet values and haven't been measured yet. Progress is tracked in [`Roadmap/`](Roadmap/README.md).
+A personal project for a single user, device and phone. Firmware, sync, app, on-device transcription, the AI assistant, R2 upload and OTA are done and run on V1. Hardware V2 is fully designed (schematic, layout, manufacturing files, enclosure, firmware support including the SD-NAND log); ordering and bring-up are next ([`docs/hardware/v2/bring-up.md`](docs/hardware/v2/bring-up.md)). Some hardware and phone checks are still open (see [`docs/test-checklist.md`](docs/test-checklist.md)). Battery figures are calculated from datasheet values and haven't been measured yet. Progress is tracked in [`Roadmap/`](Roadmap/README.md).
 
 The documentation in `docs/` and the code comments are in German; this README is the English overview.
